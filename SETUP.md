@@ -150,6 +150,7 @@ If you prefer separate terminal windows:
 |---|---|---|
 | **Frontend** | [http://localhost:3000](http://localhost:3000) | React SPA (Vite + TanStack Router) |
 | **Backend API** | [http://localhost:4000](http://localhost:4000) | Express REST API server |
+| **Swagger Docs** | [http://localhost:4000/api-docs](http://localhost:4000/api-docs) | Interactive Swagger UI API documentation |
 | **Health Check** | [http://localhost:4000/api/health](http://localhost:4000/api/health) | API health check status |
 | **PostgreSQL** | `localhost:5432` | Database (`user: postgres`, `password: password`) |
 | **Prisma Studio** | [http://localhost:5555](http://localhost:5555) | Web UI database visualizer |
