@@ -44,7 +44,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <span className="text-slate-600">Online herní stoly (WebRTC)</span>
+                <span className="text-slate-500">Online herní stoly s videem</span>
               </li>
             </ul>
           </div>
@@ -61,7 +61,7 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <span className="text-slate-600">Rezervace stolů & místností</span>
+                <span className="text-slate-500">Rezervace stolů & místností</span>
               </li>
               <li>
                 <Link to="/market" className="hover:text-amber-400 transition-colors">
@@ -76,26 +76,24 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Column: Pluginy & Vývoj */}
+          {/* Column: Komunita & Rozšíření */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-              Vývojáři & Pluginy
+              Komunita & Rozšíření
             </h3>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
-                <span className="text-slate-400">Systém herních UI pluginů</span>
+                <span className="text-slate-400">Herní rozhraní & pluginy</span>
               </li>
               <li>
-                <span className="text-slate-400">JSON Schema specifikace</span>
+                <span className="text-slate-400">Vlastní herní layouty</span>
               </li>
               <li>
-                <a href="/api/docs" target="_blank" rel="noreferrer" className="hover:text-amber-400 transition-colors">
-                  Swagger REST API
-                </a>
+                <span className="text-slate-400">Pravidla a doporučení</span>
               </li>
               <li>
-                <span className="inline-flex items-center gap-1.5 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-400 border border-amber-500/20">
-                  PWA Ready
+                <span className="inline-flex items-center gap-1.5 rounded bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400 border border-emerald-500/20">
+                  Připraveno pro mobily
                 </span>
               </li>
             </ul>

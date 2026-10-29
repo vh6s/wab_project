@@ -28,7 +28,7 @@ export function Navbar() {
   // Primary navigation links (always visible on desktop)
   const primaryNavLinks = [
     { name: 'Katalog', href: '/games', icon: DiceIcon },
-    { name: 'Sezení', href: '/sessions', icon: SwordsIcon, badge: 'Živě' },
+    { name: 'Sezení', href: '/sessions', icon: SwordsIcon },
     { name: 'Herny', href: '/venues', icon: StoreIcon },
   ]
 
