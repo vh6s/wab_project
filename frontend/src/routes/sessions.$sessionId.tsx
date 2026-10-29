@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, type FormEvent } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
 import { SwordsIcon, DiceIcon, PlusCircleIcon } from '../components/icons'
+import { SessionVideoCall } from '../components/SessionVideoCall'
 import { api, ApiError } from '../lib/api'
 import type { GameSession, SessionMessage } from '../types/api'
 
@@ -259,6 +260,11 @@ function SessionRoomPage() {
               </div>
             </div>
           </div>
+
+          {/* Live Video Call & Screen Sharing Component */}
+          {isParticipant && (
+            <SessionVideoCall sessionId={sessionId} isParticipant={isParticipant} />
+          )}
 
           {/* Participants Card */}
           <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-8 backdrop-blur-sm space-y-4">
