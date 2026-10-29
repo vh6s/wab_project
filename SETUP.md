@@ -109,6 +109,22 @@ npm run db:push
 ```
 *(Or manually via `cd backend && npx prisma db push`)*
 
+### 5. Seed the Database (Recommended for Development)
+Populate your database with initial data:
+
+```bash
+# Option A: Full development seed (Roles, 20 real BoardGameGeek games, demo users)
+npm run db:seed
+
+# Option B: Production seed only (Essential system roles only)
+npm run db:seed:prod
+```
+
+> **Granular seed commands (run inside `backend/`):**
+> - `npm run db:seed:roles` – Seed only system roles (`USER`, `BUSINESS`, `ADMIN`)
+> - `npm run db:seed:games` – Seed only the 20 real board games catalog
+> - `npm run db:seed:users` – Seed only the development demo accounts (Password: `Password123`)
+
 ---
 
 ## ⚡ Running Backend & Frontend Together
@@ -159,6 +175,10 @@ If you prefer separate terminal windows:
 
 ## 🔧 Useful Development Commands
 
+- **Seed Database with Sample Data:**
+  ```bash
+  npm run db:seed
+  ```
 - **Open Prisma Studio** (visual database browser):
   ```bash
   cd backend

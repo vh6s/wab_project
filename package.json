@@ -13,6 +13,8 @@
     "db:up": "docker compose up -d",
     "db:down": "docker compose down",
     "db:push": "npm run db:push --prefix backend",
+    "db:seed": "npm run db:seed --prefix backend",
+    "db:seed:prod": "npm run db:seed:prod --prefix backend",
     "db:studio": "npm run db:studio --prefix backend"
   },
   "devDependencies": {

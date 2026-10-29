@@ -67,7 +67,7 @@ const options: swaggerJSDoc.Options = {
         },
         UserRole: {
           type: 'string',
-          enum: ['USER', 'BUSINESS', 'ADMIN'],
+          enum: ['USER', 'BUSINESS_OWNER', 'BUSINESS_EMPLOYEE', 'ADMIN'],
           example: 'USER',
         },
         Role: {

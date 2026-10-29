@@ -11,7 +11,7 @@ export const registerSchema = z.object({
     .max(30, 'Username cannot exceed 30 characters.')
     .regex(/^[a-zA-Z0-9_-]+$/, 'Username can only contain alphanumeric characters, underscores, and hyphens.'),
   password: z.string().min(6, 'Password must be at least 6 characters long.'),
-  role: z.enum(['USER', 'BUSINESS', 'ADMIN']).optional().default('USER'),
+  role: z.enum(['USER', 'BUSINESS_OWNER', 'BUSINESS_EMPLOYEE', 'ADMIN']).optional().default('USER'),
 });
 
 /**

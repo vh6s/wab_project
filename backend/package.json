@@ -11,7 +11,11 @@
     "dev": "tsx watch src/index.ts",
     "postinstall": "prisma generate --schema=prisma/schema.prisma || exit 0",
     "db:push": "prisma db push --schema=prisma/schema.prisma",
-    "db:seed": "prisma db seed",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:seed:prod": "tsx prisma/seed.ts --prod",
+    "db:seed:roles": "tsx prisma/seeds/roles.seed.ts",
+    "db:seed:games": "tsx prisma/seeds/games.seed.ts",
+    "db:seed:users": "tsx prisma/seeds/dev-users.seed.ts",
     "db:studio": "prisma studio --schema=prisma/schema.prisma"
   },
   "keywords": [],
