@@ -82,6 +82,19 @@ export interface GameAnalytics {
   }>
 }
 
+export interface SessionMessage {
+  id: string
+  sessionId: string
+  senderId: string
+  sender: {
+    id: string
+    username: string
+    avatarUrl: string | null
+  }
+  content: string
+  createdAt: string
+}
+
 export interface GameSession {
   id: string
   title: string
@@ -118,6 +131,10 @@ export interface GameSession {
     }
   }>
   createdAt: string
+  _count?: {
+    participants?: number
+    messages?: number
+  }
 }
 
 export interface ApiErrorResponse {
