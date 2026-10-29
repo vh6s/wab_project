@@ -15,6 +15,43 @@ export interface AuthenticatedSocket extends Socket {
 }
 
 /**
+ * Public STUN servers to assist in WebRTC NAT traversal (ICE negotiation).
+ */
+export const DEFAULT_ICE_SERVERS = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun3.l.google.com:19302' },
+  { urls: 'stun:stun4.l.google.com:19302' },
+];
+
+export interface CallParticipant {
+  socketId: string;
+  userId: string;
+  username: string;
+  avatarUrl: string | null;
+  isAudioMuted: boolean;
+  isVideoMuted: boolean;
+  isScreenSharing: boolean;
+  joinedCallAt: string;
+}
+
+/**
+ * In-memory registry tracking live WebRTC video call participants per gaming session.
+ * Map: sessionId -> Map<socketId, CallParticipant>
+ */
+const sessionCallParticipants = new Map<string, Map<string, CallParticipant>>();
+
+/**
+ * Returns active WebRTC call participants for a given session.
+ */
+export function getCallParticipants(sessionId: string): CallParticipant[] {
+  const participantsMap = sessionCallParticipants.get(sessionId);
+  if (!participantsMap) return [];
+  return Array.from(participantsMap.values());
+}
+
+/**
  * Initializes Socket.io on the HTTP server with JWT authentication and room handlers.
  */
 export function setupSocketIO(server: HTTPServer): SocketIOServer {
@@ -186,8 +223,245 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       }
     );
 
+    // =========================================================================
+    // 5. WebRTC Peer-to-Peer Video Call & Screen Sharing Signalling
+    // =========================================================================
+
+    /**
+     * User announces entry into the WebRTC video/voice call for a session.
+     */
+    socket.on(
+      'webrtc:joinCall',
+      async (
+        payload: {
+          sessionId: string;
+          isAudioMuted?: boolean;
+          isVideoMuted?: boolean;
+        },
+        callback?: (response: {
+          status: string;
+          iceServers?: typeof DEFAULT_ICE_SERVERS;
+          existingParticipants?: CallParticipant[];
+          error?: string;
+        }) => void
+      ) => {
+        try {
+          const { sessionId, isAudioMuted = false, isVideoMuted = false } = payload || {};
+
+          if (!sessionId) {
+            if (callback) callback({ status: 'error', error: 'Session ID is required.' });
+            return;
+          }
+
+          // Verify user is a registered participant in this gaming session
+          const participant = await prisma.sessionParticipant.findUnique({
+            where: {
+              sessionId_userId: {
+                sessionId,
+                userId: user.id,
+              },
+            },
+            include: {
+              user: {
+                select: {
+                  username: true,
+                  avatarUrl: true,
+                },
+              },
+            },
+          });
+
+          if (!participant) {
+            if (callback) {
+              callback({
+                status: 'error',
+                error: 'You must join the session before entering the video call.',
+              });
+            }
+            return;
+          }
+
+          // Ensure session room exists in memory registry
+          if (!sessionCallParticipants.has(sessionId)) {
+            sessionCallParticipants.set(sessionId, new Map());
+          }
+
+          const callMap = sessionCallParticipants.get(sessionId)!;
+
+          // Retrieve list of existing peers currently in the call
+          const existingParticipants = Array.from(callMap.values());
+
+          const newParticipant: CallParticipant = {
+            socketId: socket.id,
+            userId: user.id,
+            username: participant.user.username,
+            avatarUrl: participant.user.avatarUrl,
+            isAudioMuted,
+            isVideoMuted,
+            isScreenSharing: false,
+            joinedCallAt: new Date().toISOString(),
+          };
+
+          // Register new caller
+          callMap.set(socket.id, newParticipant);
+
+          // Join socket.io call room
+          socket.join(`session:${sessionId}:call`);
+
+          console.log(
+            `📹 [WebRTC] User ${participant.user.username} joined video call in session ${sessionId}`
+          );
+
+          // Notify existing participants in the session room that a new peer has joined the call
+          socket.to(`session:${sessionId}`).emit('webrtc:userJoinedCall', newParticipant);
+
+          if (callback) {
+            callback({
+              status: 'ok',
+              iceServers: DEFAULT_ICE_SERVERS,
+              existingParticipants,
+            });
+          }
+        } catch (err: any) {
+          console.error('[WebRTC] joinCall error:', err);
+          if (callback) callback({ status: 'error', error: 'Failed to join video call.' });
+        }
+      }
+    );
+
+    /**
+     * Relays a WebRTC SDP Offer to a specific peer socket.
+     */
+    socket.on(
+      'webrtc:offer',
+      (payload: {
+        targetSocketId: string;
+        sdp: any;
+      }) => {
+        const { targetSocketId, sdp } = payload || {};
+        if (!targetSocketId || !sdp) return;
+
+        io?.to(targetSocketId).emit('webrtc:offer', {
+          fromSocketId: socket.id,
+          fromUserId: user.id,
+          sdp,
+        });
+      }
+    );
+
+    /**
+     * Relays a WebRTC SDP Answer back to the initiating peer socket.
+     */
+    socket.on(
+      'webrtc:answer',
+      (payload: {
+        targetSocketId: string;
+        sdp: any;
+      }) => {
+        const { targetSocketId, sdp } = payload || {};
+        if (!targetSocketId || !sdp) return;
+
+        io?.to(targetSocketId).emit('webrtc:answer', {
+          fromSocketId: socket.id,
+          fromUserId: user.id,
+          sdp,
+        });
+      }
+    );
+
+    /**
+     * Relays ICE candidates between negotiating peers.
+     */
+    socket.on(
+      'webrtc:iceCandidate',
+      (payload: {
+        targetSocketId: string;
+        candidate: any;
+      }) => {
+        const { targetSocketId, candidate } = payload || {};
+        if (!targetSocketId || !candidate) return;
+
+        io?.to(targetSocketId).emit('webrtc:iceCandidate', {
+          fromSocketId: socket.id,
+          candidate,
+        });
+      }
+    );
+
+    /**
+     * Syncs audio mute, camera toggle, or screen share status with all call members.
+     */
+    socket.on(
+      'webrtc:mediaState',
+      (payload: {
+        sessionId: string;
+        isAudioMuted?: boolean;
+        isVideoMuted?: boolean;
+        isScreenSharing?: boolean;
+      }) => {
+        const { sessionId, isAudioMuted, isVideoMuted, isScreenSharing } = payload || {};
+        if (!sessionId) return;
+
+        const callMap = sessionCallParticipants.get(sessionId);
+        if (callMap && callMap.has(socket.id)) {
+          const current = callMap.get(socket.id)!;
+          if (typeof isAudioMuted === 'boolean') current.isAudioMuted = isAudioMuted;
+          if (typeof isVideoMuted === 'boolean') current.isVideoMuted = isVideoMuted;
+          if (typeof isScreenSharing === 'boolean') current.isScreenSharing = isScreenSharing;
+
+          socket.to(`session:${sessionId}`).emit('webrtc:mediaStateChanged', {
+            socketId: socket.id,
+            userId: user.id,
+            isAudioMuted: current.isAudioMuted,
+            isVideoMuted: current.isVideoMuted,
+            isScreenSharing: current.isScreenSharing,
+          });
+        }
+      }
+    );
+
+    /**
+     * User leaves the video call without necessarily leaving the gaming session.
+     */
+    socket.on('webrtc:leaveCall', ({ sessionId }: { sessionId: string }) => {
+      if (!sessionId) return;
+
+      const callMap = sessionCallParticipants.get(sessionId);
+      if (callMap && callMap.has(socket.id)) {
+        callMap.delete(socket.id);
+        socket.leave(`session:${sessionId}:call`);
+
+        console.log(`📹 [WebRTC] User ${user.email} left video call in session ${sessionId}`);
+
+        socket.to(`session:${sessionId}`).emit('webrtc:userLeftCall', {
+          socketId: socket.id,
+          userId: user.id,
+        });
+
+        if (callMap.size === 0) {
+          sessionCallParticipants.delete(sessionId);
+        }
+      }
+    });
+
+    // Handle user disconnect (clean up active calls across all sessions)
     socket.on('disconnect', () => {
       console.log(`🔌 [Socket.io] User disconnected: ${user.email}`);
+
+      for (const [sessionId, callMap] of sessionCallParticipants.entries()) {
+        if (callMap.has(socket.id)) {
+          callMap.delete(socket.id);
+
+          io?.to(`session:${sessionId}`).emit('webrtc:userLeftCall', {
+            socketId: socket.id,
+            userId: user.id,
+          });
+
+          if (callMap.size === 0) {
+            sessionCallParticipants.delete(sessionId);
+          }
+        }
+      }
     });
   });
 
@@ -200,4 +474,5 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
 export function getIO(): SocketIOServer | null {
   return io;
 }
+
 

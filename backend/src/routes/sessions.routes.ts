@@ -14,6 +14,7 @@ import {
   finishSession,
   getSessionMessages,
   postSessionMessage,
+  getSessionCallInfo,
 } from '../controllers/sessions.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate } from '../middlewares/auth.js';
@@ -540,5 +541,74 @@ router.post(
   validate({ body: createSessionMessageSchema }),
   postSessionMessage
 );
+
+/**
+ * @openapi
+ * /api/sessions/{id}/call:
+ *   get:
+ *     tags:
+ *       - Sessions
+ *     summary: Get WebRTC video call credentials and active call participants
+ *     description: Returns STUN/TURN ICE server configuration, list of active callers, and Socket.io signaling event definitions for peer-to-peer video calls and screen sharing.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     responses:
+ *       200:
+ *         description: WebRTC video call details and active participants
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 sessionId:
+ *                   type: string
+ *                 sessionTitle:
+ *                   type: string
+ *                 locationType:
+ *                   type: string
+ *                 iceServers:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 activeParticipants:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                     properties:
+ *                       socketId:
+ *                         type: string
+ *                       userId:
+ *                         type: string
+ *                       username:
+ *                         type: string
+ *                       avatarUrl:
+ *                         type: string
+ *                         nullable: true
+ *                       isAudioMuted:
+ *                         type: boolean
+ *                       isVideoMuted:
+ *                         type: boolean
+ *                       isScreenSharing:
+ *                         type: boolean
+ *                       joinedCallAt:
+ *                         type: string
+ *                 activeCallCount:
+ *                   type: integer
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Must be a participant to access the video call
+ *       404:
+ *         description: Session not found
+ */
+router.get('/:id/call', authenticate, getSessionCallInfo);
 
 export default router;
