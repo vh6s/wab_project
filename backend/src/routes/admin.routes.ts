@@ -1,13 +1,203 @@
 import { Router } from 'express';
 import { adminGetPlugins, adminReviewPlugin } from '../controllers/plugins.controller.js';
+import {
+  adminGetUsers,
+  adminGetUserById,
+  adminBanUser,
+  adminUpdateUserRole,
+  adminDeleteUser,
+} from '../controllers/admin.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate, requireRole } from '../middlewares/auth.js';
 import { reviewPluginSchema } from '../schemas/plugins.schema.js';
+import { adminBanUserSchema, adminUpdateUserRoleSchema } from '../schemas/admin.schema.js';
 
 const router = Router();
 
 // Protect all admin routes with authentication and ADMIN role requirement
 router.use(authenticate, requireRole('ADMIN'));
+
+/* ==========================================================================
+   USER MANAGEMENT & MODERATION
+   ========================================================================== */
+
+/**
+ * @openapi
+ * /api/admin/users:
+ *   get:
+ *     tags:
+ *       - Admin
+ *     summary: List all users with moderation details
+ *     description: Returns a comprehensive list of all registered users, including suspension status, role, and activity counters. Requires ADMIN role.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: Search query matching username or email
+ *       - in: query
+ *         name: role
+ *         schema:
+ *           type: string
+ *         description: Filter by role name (USER, BUSINESS_OWNER, ADMIN, etc.)
+ *       - in: query
+ *         name: isBanned
+ *         schema:
+ *           type: boolean
+ *         description: Filter by suspension status (true = banned, false = active)
+ *     responses:
+ *       200:
+ *         description: List of users with moderation details
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden (Admin role required)
+ */
+router.get('/users', adminGetUsers);
+
+/**
+ * @openapi
+ * /api/admin/users/{id}:
+ *   get:
+ *     tags:
+ *       - Admin
+ *     summary: Get complete user profile and activity
+ *     description: Retrieves detailed user profile, recent activity, ban reason, and activity statistics. Requires ADMIN role.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: User UUID
+ *     responses:
+ *       200:
+ *         description: Detailed user profile
+ *       404:
+ *         description: User not found
+ */
+router.get('/users/:id', adminGetUserById);
+
+/**
+ * @openapi
+ * /api/admin/users/{id}/ban:
+ *   patch:
+ *     tags:
+ *       - Admin
+ *     summary: Ban or unban a user
+ *     description: Suspends or reinstates a user account. Banned users are immediately locked out from logging in and accessing authenticated API endpoints. Requires ADMIN role.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: User UUID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - isBanned
+ *             properties:
+ *               isBanned:
+ *                 type: boolean
+ *                 example: true
+ *               banReason:
+ *                 type: string
+ *                 example: Repeatedly harassing players in game sessions chat.
+ *     responses:
+ *       200:
+ *         description: User suspension status updated
+ *       400:
+ *         description: Bad request (cannot ban your own account)
+ *       404:
+ *         description: User not found
+ */
+router.patch('/users/:id/ban', validate({ body: adminBanUserSchema }), adminBanUser);
+
+/**
+ * @openapi
+ * /api/admin/users/{id}/role:
+ *   patch:
+ *     tags:
+ *       - Admin
+ *     summary: Change user role
+ *     description: Promotes or demotes a user by assigning a different role (USER, BUSINESS_OWNER, BUSINESS_EMPLOYEE, ADMIN). Requires ADMIN role.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: User UUID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - roleName
+ *             properties:
+ *               roleName:
+ *                 type: string
+ *                 enum: [USER, BUSINESS_OWNER, BUSINESS_EMPLOYEE, ADMIN]
+ *                 example: BUSINESS_OWNER
+ *     responses:
+ *       200:
+ *         description: Role updated successfully
+ *       400:
+ *         description: Bad request
+ *       404:
+ *         description: User or role not found
+ */
+router.patch('/users/:id/role', validate({ body: adminUpdateUserRoleSchema }), adminUpdateUserRole);
+
+/**
+ * @openapi
+ * /api/admin/users/{id}:
+ *   delete:
+ *     tags:
+ *       - Admin
+ *     summary: Permanently delete user account
+ *     description: Permanently removes a user account from the database. Requires ADMIN role.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: User UUID
+ *     responses:
+ *       200:
+ *         description: User deleted successfully
+ *       400:
+ *         description: Cannot delete your own account
+ *       404:
+ *         description: User not found
+ */
+router.delete('/users/:id', adminDeleteUser);
+
+/* ==========================================================================
+   PLUGIN APPROVAL QUEUE
+   ========================================================================== */
 
 /**
  * @openapi
@@ -91,4 +281,3 @@ router.get('/plugins', adminGetPlugins);
 router.patch('/plugins/:id/review', validate({ body: reviewPluginSchema }), adminReviewPlugin);
 
 export default router;
-

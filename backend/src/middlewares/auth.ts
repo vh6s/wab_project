@@ -1,14 +1,15 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { prisma } from '../db.js';
 import type { AuthUser } from '../types/express.d.ts';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
 
 /**
  * Middleware that verifies the Bearer JWT token from the Authorization header.
- * Attaches the decoded user payload to req.user.
+ * Attaches the decoded user payload to req.user and verifies active account status.
  */
-export function authenticate(req: Request, res: Response, next: NextFunction): void {
+export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -25,6 +26,21 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
   try {
     const payload = jwt.verify(token, JWT_SECRET) as AuthUser;
     req.user = payload;
+
+    // Check if the user has been banned by an administrator
+    const userRecord = await prisma.user.findUnique({
+      where: { id: payload.id },
+      select: { isBanned: true, banReason: true },
+    });
+
+    if (userRecord?.isBanned) {
+      res.status(403).json({
+        error: 'Your account has been suspended by an administrator.',
+        reason: userRecord.banReason || 'Violation of community guidelines.',
+      });
+      return;
+    }
+
     next();
   } catch (_err) {
     res.status(401).json({ error: 'Invalid or expired authorization token.' });

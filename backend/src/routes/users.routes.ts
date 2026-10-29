@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { getUsers, getUserById } from '../controllers/users.controller.js';
+import { getUsers, getUserById, deleteMyAccount } from '../controllers/users.controller.js';
+import { authenticate } from '../middlewares/auth.js';
 
 const router = Router();
 
@@ -21,7 +22,7 @@ const router = Router();
  *         name: role
  *         schema:
  *           $ref: '#/components/schemas/UserRole'
- *         description: Filter users by role (USER, BUSINESS, ADMIN)
+ *         description: Filter users by role (USER, BUSINESS_OWNER, ADMIN, etc.)
  *     responses:
  *       200:
  *         description: Successfully retrieved list of users
@@ -45,6 +46,36 @@ const router = Router();
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/', getUsers);
+
+/**
+ * @openapi
+ * /api/users/me:
+ *   delete:
+ *     tags:
+ *       - Users
+ *     summary: Delete own user account
+ *     description: Permanently deletes the currently authenticated user's account and all their personal data. Optional password confirmation can be passed in request body.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 example: SecurePass123
+ *     responses:
+ *       200:
+ *         description: Account deleted successfully
+ *       401:
+ *         description: Unauthorized or incorrect password
+ *       404:
+ *         description: User account not found
+ */
+router.delete('/me', authenticate, deleteMyAccount);
 
 /**
  * @openapi

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../db.js';
 
 /**
@@ -111,5 +112,39 @@ export async function getUserById(req: Request, res: Response): Promise<void> {
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     },
+  });
+}
+
+/**
+ * Permanently deletes the authenticated user's own account and associated records.
+ */
+export async function deleteMyAccount(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.id;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+  });
+
+  if (!user) {
+    res.status(404).json({ error: 'User account not found.' });
+    return;
+  }
+
+  // Optional password confirmation if supplied in body
+  const { password } = req.body || {};
+  if (password && typeof password === 'string') {
+    const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+    if (!isPasswordValid) {
+      res.status(401).json({ error: 'Incorrect password. Account deletion aborted.' });
+      return;
+    }
+  }
+
+  await prisma.user.delete({
+    where: { id: userId },
+  });
+
+  res.json({
+    message: 'Your account has been permanently deleted.',
   });
 }

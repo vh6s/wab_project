@@ -109,6 +109,14 @@ export async function login(req: Request<{}, {}, LoginInput>, res: Response): Pr
     return;
   }
 
+  if (user.isBanned) {
+    res.status(403).json({
+      error: 'Your account has been suspended by an administrator.',
+      reason: user.banReason || 'Violation of community guidelines.',
+    });
+    return;
+  }
+
   const token = jwt.sign(
     { id: user.id, email: user.email, role: user.role.name },
     JWT_SECRET,

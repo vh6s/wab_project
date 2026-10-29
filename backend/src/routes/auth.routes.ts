@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { register, login, getMe } from '../controllers/auth.controller.js';
+import { deleteMyAccount } from '../controllers/users.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate } from '../middlewares/auth.js';
 import { registerSchema, loginSchema } from '../schemas/auth.schema.js';
@@ -162,5 +163,35 @@ router.post('/login', validate({ body: loginSchema }), login);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/me', authenticate, getMe);
+
+/**
+ * @openapi
+ * /api/auth/me:
+ *   delete:
+ *     tags:
+ *       - Auth
+ *     summary: Delete own user account
+ *     description: Permanently deletes the authenticated user's account and all their personal data.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               password:
+ *                 type: string
+ *                 format: password
+ *                 example: SecurePass123
+ *     responses:
+ *       200:
+ *         description: Account deleted successfully
+ *       401:
+ *         description: Unauthorized or incorrect password
+ *       404:
+ *         description: User account not found
+ */
+router.delete('/me', authenticate, deleteMyAccount);
 
 export default router;

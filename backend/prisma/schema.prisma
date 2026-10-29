@@ -25,6 +25,8 @@ model User {
   role         Role     @relation(fields: [roleId], references: [id])
   avatarUrl    String?
   bio          String?
+  isBanned     Boolean  @default(false)
+  banReason    String?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -71,7 +73,7 @@ model Plugin {
   gameId          String
   game            Game         @relation(fields: [gameId], references: [id])
   authorId        String
-  author          User         @relation("AuthoredPlugins", fields: [authorId], references: [id])
+  author          User         @relation("AuthoredPlugins", fields: [authorId], references: [id], onDelete: Cascade)
   status          PluginStatus @default(PENDING)
   rejectionReason String?
   uiSchema        Json
@@ -125,7 +127,7 @@ model GameSession {
   pluginId        String?
   plugin          Plugin?             @relation(fields: [pluginId], references: [id])
   hostId          String
-  host            User                @relation("HostedSessions", fields: [hostId], references: [id])
+  host            User                @relation("HostedSessions", fields: [hostId], references: [id], onDelete: Cascade)
   isPublic        Boolean             @default(true)
   inviteCode      String              @unique
   startTime       DateTime
@@ -152,7 +154,7 @@ model SessionParticipant {
   sessionId String
   session   GameSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   userId    String
-  user      User              @relation(fields: [userId], references: [id])
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   role      ParticipantRole   @default(PLAYER)
   status    ParticipantStatus @default(JOINED)
   score     Int?
@@ -169,7 +171,7 @@ model SessionMessage {
   sessionId String
   session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   senderId  String
-  sender    User        @relation(fields: [senderId], references: [id])
+  sender    User        @relation(fields: [senderId], references: [id], onDelete: Cascade)
   content   String
   createdAt DateTime    @default(now())
 
