@@ -12,10 +12,13 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as GamesRouteImport } from './routes/games'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketRouteImport } from './routes/market'
+import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SessionsRouteImport } from './routes/sessions'
 import { Route as TournamentsRouteImport } from './routes/tournaments'
 import { Route as VenuesRouteImport } from './routes/venues'
+import { Route as GamesGameIdRouteImport } from './routes/games.$gameId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -32,9 +35,19 @@ const GamesRoute = GamesRouteImport.update({
   path: '/games',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MarketRoute = MarketRouteImport.update({
   id: '/market',
   path: '/market',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RegisterRoute = RegisterRouteImport.update({
+  id: '/register',
+  path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SessionsRoute = SessionsRouteImport.update({
@@ -52,34 +65,48 @@ const VenuesRoute = VenuesRouteImport.update({
   path: '/venues',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesGameIdRoute = GamesGameIdRouteImport.update({
+  id: '/$gameId',
+  path: '/$gameId',
+  getParentRoute: () => GamesRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/community': typeof CommunityRoute
-  '/games': typeof GamesRoute
+  '/games': typeof GamesRouteWithChildren
+  '/login': typeof LoginRoute
   '/market': typeof MarketRoute
+  '/register': typeof RegisterRoute
   '/sessions': typeof SessionsRoute
   '/tournaments': typeof TournamentsRoute
   '/venues': typeof VenuesRoute
+  '/games/$gameId': typeof GamesGameIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/community': typeof CommunityRoute
-  '/games': typeof GamesRoute
+  '/games': typeof GamesRouteWithChildren
+  '/login': typeof LoginRoute
   '/market': typeof MarketRoute
+  '/register': typeof RegisterRoute
   '/sessions': typeof SessionsRoute
   '/tournaments': typeof TournamentsRoute
   '/venues': typeof VenuesRoute
+  '/games/$gameId': typeof GamesGameIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/community': typeof CommunityRoute
-  '/games': typeof GamesRoute
+  '/games': typeof GamesRouteWithChildren
+  '/login': typeof LoginRoute
   '/market': typeof MarketRoute
+  '/register': typeof RegisterRoute
   '/sessions': typeof SessionsRoute
   '/tournaments': typeof TournamentsRoute
   '/venues': typeof VenuesRoute
+  '/games/$gameId': typeof GamesGameIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -87,35 +114,46 @@ export interface FileRouteTypes {
     | '/'
     | '/community'
     | '/games'
+    | '/login'
     | '/market'
+    | '/register'
     | '/sessions'
     | '/tournaments'
     | '/venues'
+    | '/games/$gameId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/community'
     | '/games'
+    | '/login'
     | '/market'
+    | '/register'
     | '/sessions'
     | '/tournaments'
     | '/venues'
+    | '/games/$gameId'
   id:
     | '__root__'
     | '/'
     | '/community'
     | '/games'
+    | '/login'
     | '/market'
+    | '/register'
     | '/sessions'
     | '/tournaments'
     | '/venues'
+    | '/games/$gameId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CommunityRoute: typeof CommunityRoute
-  GamesRoute: typeof GamesRoute
+  GamesRoute: typeof GamesRouteWithChildren
+  LoginRoute: typeof LoginRoute
   MarketRoute: typeof MarketRoute
+  RegisterRoute: typeof RegisterRoute
   SessionsRoute: typeof SessionsRoute
   TournamentsRoute: typeof TournamentsRoute
   VenuesRoute: typeof VenuesRoute
@@ -144,11 +182,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GamesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/market': {
       id: '/market'
       path: '/market'
       fullPath: '/market'
       preLoaderRoute: typeof MarketRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/register': {
+      id: '/register'
+      path: '/register'
+      fullPath: '/register'
+      preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sessions': {
@@ -172,14 +224,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VenuesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/$gameId': {
+      id: '/games/$gameId'
+      path: '/$gameId'
+      fullPath: '/games/$gameId'
+      preLoaderRoute: typeof GamesGameIdRouteImport
+      parentRoute: typeof GamesRoute
+    }
   }
 }
+
+interface GamesRouteChildren {
+  GamesGameIdRoute: typeof GamesGameIdRoute
+}
+
+const GamesRouteChildren: GamesRouteChildren = {
+  GamesGameIdRoute: GamesGameIdRoute,
+}
+
+const GamesRouteWithChildren = GamesRoute._addFileChildren(GamesRouteChildren)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CommunityRoute: CommunityRoute,
-  GamesRoute: GamesRoute,
+  GamesRoute: GamesRouteWithChildren,
+  LoginRoute: LoginRoute,
   MarketRoute: MarketRoute,
+  RegisterRoute: RegisterRoute,
   SessionsRoute: SessionsRoute,
   TournamentsRoute: TournamentsRoute,
   VenuesRoute: VenuesRoute,

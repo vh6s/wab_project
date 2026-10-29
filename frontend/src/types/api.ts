@@ -1,0 +1,126 @@
+export interface User {
+  id: string
+  email: string
+  username: string
+  role: string
+  avatarUrl: string | null
+  bio: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AuthResponse {
+  message: string
+  user: User
+  token: string
+}
+
+export interface Game {
+  id: string
+  title: string
+  description: string | null
+  minPlayers: number
+  maxPlayers: number
+  playTimeMinutes: number | null
+  minAge: number | null
+  category: string | null
+  imageUrl: string | null
+  createdAt: string
+  updatedAt: string
+  _count?: {
+    sessions?: number
+    plugins?: number
+  }
+}
+
+export interface GameAnalytics {
+  game: {
+    id: string
+    title: string
+    category: string | null
+    imageUrl: string | null
+    minPlayers: number
+    maxPlayers: number
+    estimatedPlaytimeMinutes: number | null
+    minAge: number | null
+    approvedPluginsCount: number
+    approvedPlugins: Array<{
+      id: string
+      name: string
+      version: string
+      description: string | null
+    }>
+  }
+  sessionMetrics: {
+    totalSessions: number
+    completedMatches: number
+    activeSessions: number
+    cancelledSessions: number
+    onlineSessionsCount: number
+    offlineSessionsCount: number
+  }
+  playerMetrics: {
+    uniquePlayersCount: number
+    averagePlayersPerSession: number
+    playerCountDistribution: Record<string, number>
+  }
+  playtimeMetrics: {
+    totalPlaytimeMinutes: number
+    totalPlaytimeHours: number
+    averageActualDurationMinutes: number | null
+    estimatedPlaytimeMinutes: number | null
+    durationDifferencePercent: number | null
+  }
+  hallOfFame: Array<{
+    userId: string
+    username: string
+    avatarUrl: string | null
+    wins: number
+    matchesPlayed: number
+    winRatePercent: number
+    averageScore: number | null
+  }>
+}
+
+export interface GameSession {
+  id: string
+  title: string
+  description: string | null
+  gameId: string
+  game: Game
+  pluginId: string | null
+  hostId: string
+  host: {
+    id: string
+    username: string
+    avatarUrl: string | null
+  }
+  inviteCode: string
+  startTime: string
+  endTime: string | null
+  locationType: 'OFFLINE' | 'ONLINE'
+  location: string | null
+  minPlayers: number
+  maxPlayers: number
+  status: 'OPEN' | 'FULL' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
+  experienceLevel: 'ALL' | 'BEGINNER' | 'EXPERIENCED' | 'COMPETITIVE'
+  participants: Array<{
+    id: string
+    userId: string
+    role: 'HOST' | 'PLAYER'
+    status: 'JOINED' | 'PENDING' | 'REJECTED'
+    score: number | null
+    isWinner: boolean
+    user: {
+      id: string
+      username: string
+      avatarUrl: string | null
+    }
+  }>
+  createdAt: string
+}
+
+export interface ApiErrorResponse {
+  error: string
+  details?: Array<{ field: string; message: string }>
+}
