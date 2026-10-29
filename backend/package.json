@@ -11,6 +11,7 @@
     "dev": "tsx watch src/index.ts",
     "postinstall": "prisma generate --schema=prisma/schema.prisma || exit 0",
     "db:push": "prisma db push --schema=prisma/schema.prisma",
+    "db:seed": "prisma db seed",
     "db:studio": "prisma studio --schema=prisma/schema.prisma"
   },
   "keywords": [],
@@ -46,6 +47,7 @@
     "typescript": "^7.0.2"
   },
   "prisma": {
-    "schema": "prisma/schema.prisma"
+    "schema": "prisma/schema.prisma",
+    "seed": "tsx prisma/seed.ts"
   }
 }

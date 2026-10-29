@@ -1,6 +1,5 @@
 import type { Request, Response } from 'express';
 import { prisma } from '../db.js';
-import type { Role } from '@prisma/client';
 
 /**
  * Retrieves a list of users from the database with optional search and role filtering.
@@ -9,15 +8,15 @@ export async function getUsers(req: Request, res: Response): Promise<void> {
   const { search, role } = req.query;
 
   const whereClause: {
-    role?: Role;
+    role?: { name: string };
     OR?: Array<{
       username?: { contains: string; mode: 'insensitive' };
       email?: { contains: string; mode: 'insensitive' };
     }>;
   } = {};
 
-  if (typeof role === 'string' && ['USER', 'BUSINESS', 'ADMIN'].includes(role)) {
-    whereClause.role = role as Role;
+  if (typeof role === 'string' && role.trim() !== '') {
+    whereClause.role = { name: role.trim() };
   }
 
   if (typeof search === 'string' && search.trim() !== '') {
@@ -33,20 +32,36 @@ export async function getUsers(req: Request, res: Response): Promise<void> {
       id: true,
       email: true,
       username: true,
-      role: true,
       avatarUrl: true,
       bio: true,
       createdAt: true,
       updatedAt: true,
+      role: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
     },
     orderBy: {
       createdAt: 'desc',
     },
   });
 
+  const formattedUsers = users.map((u) => ({
+    id: u.id,
+    email: u.email,
+    username: u.username,
+    role: u.role.name,
+    avatarUrl: u.avatarUrl,
+    bio: u.bio,
+    createdAt: u.createdAt,
+    updatedAt: u.updatedAt,
+  }));
+
   res.json({
-    total: users.length,
-    users,
+    total: formattedUsers.length,
+    users: formattedUsers,
   });
 }
 
@@ -67,11 +82,16 @@ export async function getUserById(req: Request, res: Response): Promise<void> {
       id: true,
       email: true,
       username: true,
-      role: true,
       avatarUrl: true,
       bio: true,
       createdAt: true,
       updatedAt: true,
+      role: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
     },
   });
 
@@ -80,5 +100,16 @@ export async function getUserById(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  res.json({ user });
+  res.json({
+    user: {
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      role: user.role.name,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    },
+  });
 }

@@ -8,10 +8,10 @@ const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
 
 /**
  * Handles user registration.
- * Checks for existing email/username, hashes password, creates user in DB, and generates a JWT.
+ * Finds or creates the requested role, creates user in DB, and generates a JWT.
  */
 export async function register(req: Request<{}, {}, RegisterInput>, res: Response): Promise<void> {
-  const { email, username, password, role } = req.body;
+  const { email, username, password, role = 'USER' } = req.body;
 
   const existingUser = await prisma.user.findFirst({
     where: {
@@ -28,6 +28,15 @@ export async function register(req: Request<{}, {}, RegisterInput>, res: Respons
     return;
   }
 
+  // Find or create the role in the dedicated roles table
+  const roleRecord = await prisma.role.upsert({
+    where: { name: role },
+    update: {},
+    create: {
+      name: role,
+    },
+  });
+
   const passwordHash = await bcrypt.hash(password, 10);
 
   const user = await prisma.user.create({
@@ -35,29 +44,37 @@ export async function register(req: Request<{}, {}, RegisterInput>, res: Respons
       email,
       username,
       passwordHash,
-      role: role || 'USER',
+      roleId: roleRecord.id,
     },
     select: {
       id: true,
       email: true,
       username: true,
-      role: true,
       avatarUrl: true,
       bio: true,
       createdAt: true,
       updatedAt: true,
+      role: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
     },
   });
 
   const token = jwt.sign(
-    { id: user.id, email: user.email, role: user.role },
+    { id: user.id, email: user.email, role: user.role.name },
     JWT_SECRET,
     { expiresIn: '7d' }
   );
 
   res.status(201).json({
     message: 'User registered successfully.',
-    user,
+    user: {
+      ...user,
+      role: user.role.name,
+    },
     token,
   });
 }
@@ -71,6 +88,14 @@ export async function login(req: Request<{}, {}, LoginInput>, res: Response): Pr
 
   const user = await prisma.user.findUnique({
     where: { email },
+    include: {
+      role: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
   });
 
   if (!user) {
@@ -85,7 +110,7 @@ export async function login(req: Request<{}, {}, LoginInput>, res: Response): Pr
   }
 
   const token = jwt.sign(
-    { id: user.id, email: user.email, role: user.role },
+    { id: user.id, email: user.email, role: user.role.name },
     JWT_SECRET,
     { expiresIn: '7d' }
   );
@@ -96,7 +121,7 @@ export async function login(req: Request<{}, {}, LoginInput>, res: Response): Pr
       id: user.id,
       email: user.email,
       username: user.username,
-      role: user.role,
+      role: user.role.name,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
       createdAt: user.createdAt,
@@ -121,11 +146,16 @@ export async function getMe(req: Request, res: Response): Promise<void> {
       id: true,
       email: true,
       username: true,
-      role: true,
       avatarUrl: true,
       bio: true,
       createdAt: true,
       updatedAt: true,
+      role: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
     },
   });
 
@@ -134,5 +164,10 @@ export async function getMe(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  res.json({ user });
+  res.json({
+    user: {
+      ...user,
+      role: user.role.name,
+    },
+  });
 }

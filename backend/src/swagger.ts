@@ -70,13 +70,20 @@ const options: swaggerJSDoc.Options = {
           enum: ['USER', 'BUSINESS', 'ADMIN'],
           example: 'USER',
         },
+        Role: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid', example: 'a1b2c3d4-e5f6-7890-abcd-ef1234567890' },
+            name: { type: 'string', example: 'USER' },
+          },
+        },
         User: {
           type: 'object',
           properties: {
             id: { type: 'string', format: 'uuid', example: 'c3f1b4a2-9e32-4e4b-9e6b-123456789abc' },
             email: { type: 'string', format: 'email', example: 'player@boardgames.com' },
             username: { type: 'string', example: 'meeple_master' },
-            role: { $ref: '#/components/schemas/UserRole' },
+            role: { type: 'string', example: 'USER' },
             avatarUrl: { type: 'string', nullable: true, example: 'https://example.com/avatar.png' },
             bio: { type: 'string', nullable: true, example: 'Board game enthusiast and deck-building fan.' },
             createdAt: { type: 'string', format: 'date-time' },

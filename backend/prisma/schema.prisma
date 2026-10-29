@@ -6,11 +6,13 @@ datasource db {
   provider = "postgresql"
 }
 
-/// User roles within the application
-enum Role {
-  USER
-  BUSINESS
-  ADMIN
+/// User roles within the application stored in a dedicated database table
+model Role {
+  id    String @id @default(uuid())
+  name  String @unique
+  users User[]
+
+  @@map("roles")
 }
 
 /// Registered user account
@@ -19,7 +21,8 @@ model User {
   email        String   @unique
   username     String   @unique
   passwordHash String
-  role         Role     @default(USER)
+  roleId       String
+  role         Role     @relation(fields: [roleId], references: [id])
   avatarUrl    String?
   bio          String?
   createdAt    DateTime @default(now())

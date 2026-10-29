@@ -1,6 +1,5 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import type { Role } from '@prisma/client';
 import type { AuthUser } from '../types/express.d.ts';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
@@ -35,7 +34,7 @@ export function authenticate(req: Request, res: Response, next: NextFunction): v
 /**
  * Middleware that ensures the authenticated user has one of the allowed roles.
  */
-export function requireRole(...roles: Role[]) {
+export function requireRole(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
       res.status(401).json({ error: 'User is not authenticated.' });
