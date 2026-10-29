@@ -27,3 +27,20 @@ model User {
 
   @@map("users")
 }
+
+/// Board game in the central catalog
+model Game {
+  id              String   @id @default(uuid())
+  title           String   @unique
+  description     String?
+  minPlayers      Int      @default(1)
+  maxPlayers      Int      @default(4)
+  playTimeMinutes Int?
+  minAge          Int?
+  category        String?
+  imageUrl        String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("games")
+}
