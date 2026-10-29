@@ -1,0 +1,260 @@
+import { useState } from 'react'
+import { Link } from '@tanstack/react-router'
+import {
+  DiceIcon,
+  SwordsIcon,
+  TrophyIcon,
+  StoreIcon,
+  ShoppingBagIcon,
+  UsersIcon,
+  SearchIcon,
+  BellIcon,
+  PlusCircleIcon,
+  MenuIcon,
+  XIcon,
+  UserIcon,
+  ChevronDownIcon,
+  BookOpenIcon,
+  ShieldIcon,
+} from './icons'
+
+export function Navbar() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false)
+
+  // Demo user data for initial UI presentation
+  const user = {
+    username: 'Deskoholic',
+    email: 'hrac@deskoverz.cz',
+    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
+    reputation: 1420,
+    activeSessions: 2,
+  }
+
+  const navLinks = [
+    { name: 'Katalog her', href: '/games', icon: DiceIcon },
+    { name: 'Herní sezení', href: '/sessions', icon: SwordsIcon, badge: 'Živě' },
+    { name: 'Turnaje', href: '/tournaments', icon: TrophyIcon },
+    { name: 'Herny & Podniky', href: '/venues', icon: StoreIcon },
+    { name: 'Bazar', href: '/market', icon: ShoppingBagIcon },
+    { name: 'Komunita', href: '/community', icon: UsersIcon },
+  ]
+
+  return (
+    <header className="sticky top-0 z-50 w-full border-b border-slate-800/80 bg-slate-900/90 backdrop-blur-md transition-colors">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        {/* Brand / Logo */}
+        <div className="flex items-center gap-8">
+          <Link to="/" className="flex items-center gap-2.5 group">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-amber-500 to-indigo-600 shadow-lg shadow-indigo-500/20 group-hover:scale-105 transition-transform duration-200">
+              <DiceIcon className="h-6 w-6 text-white" />
+            </div>
+            <div className="flex flex-col">
+              <span className="text-xl font-black tracking-tight text-white group-hover:text-amber-400 transition-colors">
+                Deskoverz
+              </span>
+              <span className="text-[10px] font-medium uppercase tracking-wider text-slate-400 -mt-1">
+                Komunita deskových her
+              </span>
+            </div>
+          </Link>
+
+          {/* Desktop Navigation Links */}
+          <nav className="hidden lg:flex items-center gap-1">
+            {navLinks.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all group"
+                  activeProps={{ className: 'bg-slate-800 text-amber-400 font-semibold' }}
+                >
+                  <Icon className="h-4 w-4 text-slate-400 group-hover:text-amber-400 transition-colors" />
+                  <span>{item.name}</span>
+                  {item.badge && (
+                    <span className="ml-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-400 border border-emerald-500/30">
+                      {item.badge}
+                    </span>
+                  )}
+                </Link>
+              )
+            })}
+          </nav>
+        </div>
+
+        {/* Right Action Tools */}
+        <div className="hidden md:flex items-center gap-3">
+          {/* Search Bar Input */}
+          <div className="relative">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Hledat hru, sezení či hernu..."
+              className="h-9 w-52 rounded-lg border border-slate-700/80 bg-slate-800/60 pl-9 pr-4 text-xs text-slate-200 placeholder-slate-400 transition-all focus:w-64 focus:border-indigo-500 focus:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          {/* Create Session CTA Button */}
+          <Link
+            to="/sessions"
+            className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 hover:shadow-amber-500/30 transition-all active:scale-95"
+          >
+            <PlusCircleIcon className="h-4 w-4" />
+            <span>Vytvořit stůl</span>
+          </Link>
+
+          {/* Notifications Button */}
+          <button
+            type="button"
+            className="relative rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
+            title="Upozornění"
+          >
+            <BellIcon className="h-5 w-5" />
+            <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+            </span>
+          </button>
+
+          {/* User Menu Dropdown Toggle */}
+          <div className="relative">
+            <button
+              onClick={() => setUserDropdownOpen(!userDropdownOpen)}
+              type="button"
+              className="flex items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-800/60 p-1.5 pr-2.5 hover:bg-slate-800 transition-colors focus:outline-none"
+            >
+              <img
+                src={user.avatar}
+                alt={user.username}
+                className="h-7 w-7 rounded-md object-cover ring-1 ring-slate-600"
+              />
+              <div className="flex flex-col text-left">
+                <span className="text-xs font-semibold text-slate-200 leading-tight">
+                  {user.username}
+                </span>
+                <span className="text-[10px] text-amber-400 leading-none">
+                  ★ {user.reputation} XP
+                </span>
+              </div>
+              <ChevronDownIcon className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+
+            {/* Dropdown Menu */}
+            {userDropdownOpen && (
+              <div
+                className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-700/80 bg-slate-900 py-2 shadow-2xl ring-1 ring-black/40 z-50 animate-in fade-in slide-in-from-top-1"
+                onMouseLeave={() => setUserDropdownOpen(false)}
+              >
+                <div className="border-b border-slate-800 px-4 py-2">
+                  <p className="text-xs font-medium text-slate-400">Přihlášen jako</p>
+                  <p className="truncate text-sm font-semibold text-white">{user.email}</p>
+                </div>
+                <div className="py-1">
+                  <a
+                    href="#profile"
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+                  >
+                    <UserIcon className="h-4 w-4 text-slate-400" />
+                    <span>Můj profil</span>
+                  </a>
+                  <a
+                    href="#collection"
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+                  >
+                    <BookOpenIcon className="h-4 w-4 text-slate-400" />
+                    <span>Herní deník & Sbírka</span>
+                  </a>
+                  <a
+                    href="#admin"
+                    className="flex items-center gap-2.5 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+                  >
+                    <ShieldIcon className="h-4 w-4 text-slate-400" />
+                    <span>Správa & Moderace</span>
+                  </a>
+                </div>
+                <div className="border-t border-slate-800 pt-1">
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors"
+                  >
+                    Odhlásit se
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Mobile menu button */}
+        <div className="flex md:hidden items-center gap-2">
+          <button
+            type="button"
+            className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          >
+            {mobileMenuOpen ? <XIcon className="h-6 w-6" /> : <MenuIcon className="h-6 w-6" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Menu Panel */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-b border-slate-800 bg-slate-900/98 px-4 pb-6 pt-2 space-y-3">
+          {/* Mobile Search */}
+          <div className="relative mt-2">
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Hledat hru či spoluhráče..."
+              className="h-10 w-full rounded-lg border border-slate-700 bg-slate-800 pl-9 pr-4 text-sm text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+            />
+          </div>
+
+          {/* Mobile Navigation Links */}
+          <div className="grid grid-cols-2 gap-1.5 pt-2">
+            {navLinks.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center gap-2 rounded-lg bg-slate-800/60 p-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800 transition-colors"
+                >
+                  <Icon className="h-4 w-4 text-amber-400" />
+                  <span>{item.name}</span>
+                </Link>
+              )
+            })}
+          </div>
+
+          {/* Mobile Profile & Actions */}
+          <div className="border-t border-slate-800 pt-3 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={user.avatar}
+                alt={user.username}
+                className="h-8 w-8 rounded-full ring-1 ring-slate-600"
+              />
+              <div>
+                <p className="text-xs font-semibold text-white">{user.username}</p>
+                <p className="text-[10px] text-amber-400">★ {user.reputation} XP</p>
+              </div>
+            </div>
+
+            <Link
+              to="/sessions"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950"
+            >
+              <PlusCircleIcon className="h-4 w-4" />
+              <span>Nový stůl</span>
+            </Link>
+          </div>
+        </div>
+      )}
+    </header>
+  )
+}
+
