@@ -148,3 +148,185 @@ export async function deleteMyAccount(req: Request, res: Response): Promise<void
     message: 'Your account has been permanently deleted.',
   });
 }
+
+/**
+ * Helper to compute player match history and lifetime statistics.
+ */
+async function computeUserMatchJournal(targetUserId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: targetUserId },
+    select: { id: true, username: true, avatarUrl: true, createdAt: true },
+  });
+
+  if (!user) return null;
+
+  const participations = await prisma.sessionParticipant.findMany({
+    where: {
+      userId: targetUserId,
+      session: {
+        status: 'COMPLETED',
+      },
+    },
+    include: {
+      session: {
+        include: {
+          game: {
+            select: {
+              id: true,
+              title: true,
+              category: true,
+              imageUrl: true,
+              playTimeMinutes: true,
+            },
+          },
+          participants: {
+            include: {
+              user: {
+                select: {
+                  id: true,
+                  username: true,
+                  avatarUrl: true,
+                },
+              },
+            },
+            orderBy: {
+              score: 'desc',
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      session: {
+        endTime: 'desc',
+      },
+    },
+  });
+
+  let totalWins = 0;
+  const totalMatches = participations.length;
+  let totalScore = 0;
+  let highestScore = 0;
+  let totalPlaytimeMinutes = 0;
+  const gameCounts = new Map<string, { title: string; count: number }>();
+
+  const matches = participations.map((p) => {
+    const s = p.session;
+    if (p.isWinner) totalWins += 1;
+    if (typeof p.score === 'number') {
+      totalScore += p.score;
+      if (p.score > highestScore) highestScore = p.score;
+    }
+
+    let durationMinutes: number | null = null;
+    if (s.startTime && s.endTime) {
+      durationMinutes = Math.round(
+        (new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / (1000 * 60)
+      );
+      if (durationMinutes > 0 && durationMinutes < 1440) {
+        totalPlaytimeMinutes += durationMinutes;
+      } else if (s.game.playTimeMinutes) {
+        durationMinutes = s.game.playTimeMinutes;
+        totalPlaytimeMinutes += s.game.playTimeMinutes;
+      }
+    } else if (s.game.playTimeMinutes) {
+      durationMinutes = s.game.playTimeMinutes;
+      totalPlaytimeMinutes += s.game.playTimeMinutes;
+    }
+
+    const gId = s.game.id;
+    if (!gameCounts.has(gId)) {
+      gameCounts.set(gId, { title: s.game.title, count: 0 });
+    }
+    gameCounts.get(gId)!.count += 1;
+
+    const fellowPlayers = s.participants.map((fp) => ({
+      userId: fp.user.id,
+      username: fp.user.username,
+      avatarUrl: fp.user.avatarUrl,
+      role: fp.role,
+      score: fp.score,
+      isWinner: fp.isWinner,
+    }));
+
+    return {
+      sessionId: s.id,
+      sessionTitle: s.title,
+      game: s.game,
+      locationType: s.locationType,
+      playedAt: s.endTime || s.startTime,
+      durationMinutes,
+      myResult: {
+        role: p.role,
+        score: p.score,
+        isWinner: p.isWinner,
+      },
+      playerCount: s.participants.length,
+      fellowPlayers,
+    };
+  });
+
+  const totalLosses = totalMatches - totalWins;
+  const winRatePercent = totalMatches > 0 ? Number(((totalWins / totalMatches) * 100).toFixed(1)) : 0;
+  const averageScore = totalMatches > 0 ? Number((totalScore / totalMatches).toFixed(1)) : null;
+
+  let favoriteGame: { title: string; matchesPlayed: number } | null = null;
+  for (const item of gameCounts.values()) {
+    if (!favoriteGame || item.count > favoriteGame.matchesPlayed) {
+      favoriteGame = { title: item.title, matchesPlayed: item.count };
+    }
+  }
+
+  return {
+    player: user,
+    stats: {
+      totalMatchesPlayed: totalMatches,
+      totalWins,
+      totalLosses,
+      winRatePercent,
+      highestScoreRecorded: highestScore,
+      averageScore,
+      totalPlaytimeMinutes,
+      totalPlaytimeHours: Number((totalPlaytimeMinutes / 60).toFixed(1)),
+      favoriteGame,
+    },
+    matches,
+  };
+}
+
+/**
+ * Retrieves match history and lifetime gaming statistics for the authenticated user.
+ */
+export async function getMyMatchHistory(req: Request, res: Response): Promise<void> {
+  const userId = req.user!.id;
+  const data = await computeUserMatchJournal(userId);
+
+  if (!data) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+
+  res.json(data);
+}
+
+/**
+ * Retrieves public match history and gaming statistics for a specific user ID.
+ */
+export async function getUserMatchHistory(req: Request, res: Response): Promise<void> {
+  const { id } = req.params;
+
+  if (!id || typeof id !== 'string') {
+    res.status(400).json({ error: 'A valid User ID string is required.' });
+    return;
+  }
+
+  const data = await computeUserMatchJournal(id);
+
+  if (!data) {
+    res.status(404).json({ error: 'User not found.' });
+    return;
+  }
+
+  res.json(data);
+}
+

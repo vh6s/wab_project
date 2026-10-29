@@ -18,6 +18,7 @@ import {
   getSessionTurn,
   nextSessionTurn,
   setSessionTurn,
+  transferHost,
 } from '../controllers/sessions.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate } from '../middlewares/auth.js';
@@ -28,6 +29,7 @@ import {
   createSessionMessageSchema,
   finishSessionSchema,
   setTurnSchema,
+  transferHostSchema,
 } from '../schemas/sessions.schema.js';
 
 const router = Router();
@@ -309,6 +311,56 @@ router.post('/:id/leave', authenticate, leaveSession);
  *         description: Session or participant not found
  */
 router.delete('/:id/participants/:userId', authenticate, kickParticipant);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/transfer-host:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Transfer session host ownership to another participant
+ *     description: Passes the HOST role to another active player in the session. The current host becomes a regular PLAYER. Broadcasts a real-time hostChanged event.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - newHostUserId
+ *             properties:
+ *               newHostUserId:
+ *                 type: string
+ *                 format: uuid
+ *                 description: UUID of the joined participant to promote to Host
+ *     responses:
+ *       200:
+ *         description: Host ownership successfully transferred
+ *       400:
+ *         description: Target user is already the host or invalid request
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - Only current host or admin can transfer ownership
+ *       404:
+ *         description: Session or target participant not found
+ */
+router.post(
+  '/:id/transfer-host',
+  authenticate,
+  validate({ body: transferHostSchema }),
+  transferHost
+);
 
 /**
  * @openapi

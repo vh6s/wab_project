@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import { getUsers, getUserById, deleteMyAccount } from '../controllers/users.controller.js';
+import {
+  getUsers,
+  getUserById,
+  deleteMyAccount,
+  getMyMatchHistory,
+  getUserMatchHistory,
+} from '../controllers/users.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 
 const router = Router();
@@ -79,6 +85,26 @@ router.delete('/me', authenticate, deleteMyAccount);
 
 /**
  * @openapi
+ * /api/users/me/matches:
+ *   get:
+ *     tags:
+ *       - Users
+ *     summary: Get my completed match history and personal gaming stats
+ *     description: Retrieves the authenticated user's gaming journal including all completed matches, win/loss record, total playtime, scores, favorite game, and fellow players.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Match history and lifetime personal gaming statistics
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: User not found
+ */
+router.get('/me/matches', authenticate, getMyMatchHistory);
+
+/**
+ * @openapi
  * /api/users/{id}:
  *   get:
  *     tags:
@@ -117,5 +143,31 @@ router.delete('/me', authenticate, deleteMyAccount);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/:id', getUserById);
+
+/**
+ * @openapi
+ * /api/users/{id}/matches:
+ *   get:
+ *     tags:
+ *       - Users
+ *     summary: Get public match history and gaming stats for a specific user
+ *     description: Retrieves the public gaming history and match journal of any player by their user ID.
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: User UUID
+ *     responses:
+ *       200:
+ *         description: Public match history and statistics
+ *       400:
+ *         description: Invalid user ID
+ *       404:
+ *         description: User not found
+ */
+router.get('/:id/matches', getUserMatchHistory);
 
 export default router;

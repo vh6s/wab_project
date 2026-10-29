@@ -53,10 +53,15 @@ export const setTurnSchema = z.object({
   turnTimeoutSeconds: z.number().int().min(5).max(3600).optional(),
 });
 
+export const transferHostSchema = z.object({
+  newHostUserId: z.string().uuid('Invalid user UUID for new host.'),
+});
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type UpdateSessionStatusInput = z.infer<typeof updateSessionStatusSchema>;
 export type UpdateGameStateInput = z.infer<typeof updateGameStateSchema>;
 export type CreateSessionMessageInput = z.infer<typeof createSessionMessageSchema>;
 export type FinishSessionInput = z.infer<typeof finishSessionSchema>;
 export type SetTurnInput = z.infer<typeof setTurnSchema>;
+export type TransferHostInput = z.infer<typeof transferHostSchema>;
 

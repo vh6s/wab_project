@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { prisma } from '../../db.js';
 import { getIO } from '../../realtime/socket.js';
+import type { TransferHostInput } from '../../schemas/sessions.schema.js';
 
 /**
  * Allows an authenticated user to join a session as a PLAYER.
@@ -226,4 +227,96 @@ export async function kickParticipant(req: Request, res: Response): Promise<void
     message: `Player ${participant.user.username} has been removed from the session.`,
   });
 }
+
+/**
+ * Transfers the HOST role to another active participant in the session.
+ */
+export async function transferHost(
+  req: Request<{ id: string }, {}, TransferHostInput>,
+  res: Response
+): Promise<void> {
+  const currentUserId = req.user!.id;
+  const currentUserRole = req.user!.role;
+  const { id: sessionId } = req.params;
+  const { newHostUserId } = req.body;
+
+  if (!sessionId || typeof sessionId !== 'string') {
+    res.status(400).json({ error: 'Session ID is required.' });
+    return;
+  }
+
+  const session = await prisma.gameSession.findUnique({
+    where: { id: sessionId },
+  });
+
+  if (!session) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
+  if (session.hostId !== currentUserId && currentUserRole !== 'ADMIN') {
+    res.status(403).json({ error: 'Only the current host or an administrator can transfer host ownership.' });
+    return;
+  }
+
+  if (newHostUserId === session.hostId) {
+    res.status(400).json({ error: 'The specified user is already the host of this session.' });
+    return;
+  }
+
+  const targetParticipant = await prisma.sessionParticipant.findUnique({
+    where: {
+      sessionId_userId: {
+        sessionId,
+        userId: newHostUserId,
+      },
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  });
+
+  if (!targetParticipant) {
+    res.status(404).json({ error: 'Target user is not a participant of this gaming session.' });
+    return;
+  }
+
+  // Atomically update session.hostId and participant roles
+  await prisma.$transaction([
+    prisma.gameSession.update({
+      where: { id: sessionId },
+      data: { hostId: newHostUserId },
+    }),
+    prisma.sessionParticipant.updateMany({
+      where: { sessionId, userId: session.hostId },
+      data: { role: 'PLAYER' },
+    }),
+    prisma.sessionParticipant.updateMany({
+      where: { sessionId, userId: newHostUserId },
+      data: { role: 'HOST' },
+    }),
+  ]);
+
+  getIO()?.to(`session:${sessionId}`).emit('session:hostChanged', {
+    sessionId,
+    previousHostId: session.hostId,
+    newHostId: newHostUserId,
+    newHostUsername: targetParticipant.user.username,
+    transferredBy: currentUserId,
+    timestamp: new Date().toISOString(),
+  });
+
+  res.json({
+    message: `Host role has been transferred to ${targetParticipant.user.username}.`,
+    newHostId: newHostUserId,
+    newHostUsername: targetParticipant.user.username,
+  });
+}
+
 
