@@ -116,6 +116,7 @@ export interface SessionTurnResponse {
   isMyTurn: boolean
   canPassTurn: boolean
   currentRound: number
+  isPaused?: boolean
 }
 
 export interface GameSession {

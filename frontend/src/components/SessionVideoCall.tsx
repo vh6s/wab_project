@@ -53,6 +53,17 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
   const localVideoRef = useRef<HTMLVideoElement | null>(null)
   const peerConnections = useRef<Map<string, RTCPeerConnection>>(new Map())
 
+  // Keep local video element synced with active local media stream
+  useEffect(() => {
+    const activeStream = isScreenSharing && screenStreamRef.current ? screenStreamRef.current : localStreamRef.current
+    if (localVideoRef.current && activeStream) {
+      if (localVideoRef.current.srcObject !== activeStream) {
+        localVideoRef.current.srcObject = activeStream
+        localVideoRef.current.play().catch(() => {})
+      }
+    }
+  }, [isInCall, isScreenSharing, spotlightId])
+
   // Track native fullscreen changes
   useEffect(() => {
     const handleFullscreenChange = () => {
@@ -160,8 +171,8 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
             isVideoMuted: false,
             isScreenSharing: false,
           }
-          existing.stream = remoteStream
-          updated.set(targetSocketId, existing)
+          const cloned = { ...existing, stream: remoteStream }
+          updated.set(targetSocketId, cloned)
           return updated
         })
       }
@@ -508,121 +519,267 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
       {/* Main Video Arena */}
       {isInCall ? (
         <div className="space-y-4 flex-1 flex flex-col justify-center">
-          {/* Spotlight View (If enlarged) */}
-          {spotlightId && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-semibold text-amber-400">
-                  🔍 Zvětšený náhled: {spotlightId === 'local' ? (isScreenSharing ? 'Vaše sdílená obrazovka' : 'Váš obraz') : spotlightParticipant?.username}
-                </span>
+          {/* Top Bar Switcher between Grid and Spotlight */}
+          <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-white">
+                {spotlightId ? '🔍 Režim zvětšení' : '⊞ Mřížka (Všichni stejně)'}
+              </span>
+              <span className="text-[11px] text-slate-500">
+                ({1 + remoteParticipants.size} {1 + remoteParticipants.size === 1 ? 'hráč' : 1 + remoteParticipants.size < 5 ? 'hráči' : 'hráčů'} u stolu)
+              </span>
+            </div>
+
+            {spotlightId && (
+              <button
+                type="button"
+                onClick={() => setSpotlightId(null)}
+                className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition-colors shadow-sm"
+              >
+                <span>⊞ Zobrazit všechny stejně</span>
+              </button>
+            )}
+          </div>
+
+          {/* SPOTLIGHT MODE: Main large stage + All thumbnails strip below */}
+          {spotlightId ? (
+            <div className="space-y-4">
+              {/* Main Spotlight Stage */}
+              <div className="relative aspect-video w-full rounded-2xl bg-slate-950 border border-slate-700 overflow-hidden shadow-2xl flex items-center justify-center max-h-[460px] sm:max-h-[500px]">
+                {spotlightId === 'local' ? (
+                  <>
+                    <video
+                      ref={(el) => {
+                        localVideoRef.current = el
+                        if (el) {
+                          const stream = isScreenSharing && screenStreamRef.current ? screenStreamRef.current : localStreamRef.current
+                          if (stream && el.srcObject !== stream) {
+                            el.srcObject = stream
+                            el.play().catch(() => {})
+                          }
+                        }
+                      }}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={`h-full w-full object-contain ${isVideoMuted && !isScreenSharing ? 'opacity-0' : 'opacity-100'}`}
+                    />
+
+                    {isVideoMuted && !isScreenSharing && (
+                      <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-2">
+                        <VideoOffIcon className="h-12 w-12 text-slate-600" />
+                        <span className="text-sm font-semibold">Vaše kamera je vypnutá</span>
+                      </div>
+                    )}
+
+                    <div className="absolute top-3 left-3 flex items-center gap-2 bg-slate-900/90 backdrop-blur-md px-3 py-1 rounded-xl text-xs font-bold text-white border border-slate-700 shadow-md">
+                      <span>Vy (Hlavní náhled)</span>
+                      {isScreenSharing && (
+                        <span className="text-[10px] text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded font-mono">
+                          Sdílení obrazovky
+                        </span>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <video
+                      ref={(el) => {
+                        if (el && spotlightParticipant?.stream) {
+                          if (el.srcObject !== spotlightParticipant.stream) {
+                            el.srcObject = spotlightParticipant.stream
+                          }
+                          el.play().catch(() => {})
+                        }
+                      }}
+                      autoPlay
+                      playsInline
+                      className={`h-full w-full object-contain ${spotlightParticipant?.isVideoMuted ? 'opacity-0' : 'opacity-100'}`}
+                    />
+
+                    {(!spotlightParticipant?.stream || spotlightParticipant?.isVideoMuted) && (
+                      <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-2">
+                        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-slate-800 text-xl font-bold text-slate-200 ring-2 ring-slate-700 shadow-inner">
+                          {spotlightParticipant?.username?.charAt(0).toUpperCase() || 'H'}
+                        </div>
+                        <span className="text-sm font-semibold text-white">{spotlightParticipant?.username || 'Hráč'}</span>
+                        <span className="text-xs text-slate-500">Kamera je vypnutá</span>
+                      </div>
+                    )}
+
+                    <div className="absolute top-3 left-3 flex items-center gap-2 bg-slate-900/90 backdrop-blur-md px-3 py-1 rounded-xl text-xs font-bold text-white border border-slate-700 shadow-md">
+                      <span>{spotlightParticipant?.username || 'Spoluhráč'} (Zvětšeno)</span>
+                      {spotlightParticipant?.isScreenSharing && (
+                        <span className="text-[10px] text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded font-mono">
+                          Sdílí obrazovku
+                        </span>
+                      )}
+                    </div>
+                  </>
+                )}
+
+                {/* Return to grid button in top-right */}
                 <button
                   type="button"
                   onClick={() => setSpotlightId(null)}
-                  className="text-slate-400 hover:text-white underline text-xs"
+                  className="absolute top-3 right-3 rounded-xl bg-slate-900/90 hover:bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-300 hover:text-white border border-slate-700 backdrop-blur-md transition-colors"
                 >
-                  Zpět do mřížky
+                  ✕ Zpět do mřížky
                 </button>
               </div>
 
-              <div className="relative aspect-video w-full rounded-2xl bg-slate-950 border border-slate-700 overflow-hidden shadow-2xl flex items-center justify-center max-h-[600px]">
-                {spotlightId === 'local' ? (
-                  <video
-                    ref={(el) => {
-                      if (el) {
-                        const stream = isScreenSharing && screenStreamRef.current ? screenStreamRef.current : localStreamRef.current
-                        if (stream) el.srcObject = stream
-                      }
-                    }}
-                    autoPlay
-                    playsInline
-                    muted
-                    className="h-full w-full object-contain"
-                  />
-                ) : spotlightParticipant?.stream ? (
-                  <video
-                    ref={(el) => {
-                      if (el && spotlightParticipant.stream) {
-                        el.srcObject = spotlightParticipant.stream
+              {/* Strip of ALL Participants Previews (Never hidden!) */}
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider pl-1">
+                  Náhledy všech hráčů u stolu (kliknutím přepnete zvětšení):
+                </span>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+                  {/* Local Thumbnail */}
+                  <div
+                    onClick={() => setSpotlightId(spotlightId === 'local' ? null : 'local')}
+                    className={`group relative aspect-video rounded-xl bg-slate-950 border overflow-hidden flex items-center justify-center shadow-inner cursor-pointer transition-all ${
+                      spotlightId === 'local'
+                        ? 'ring-2 ring-amber-400 border-amber-400 shadow-amber-400/20'
+                        : 'border-slate-800 hover:border-slate-600'
+                    }`}
+                    title="Kliknutím zvětšíte svůj náhled"
+                  >
+                    <video
+                      ref={(el) => {
+                        localVideoRef.current = el
+                        if (el) {
+                          const stream = isScreenSharing && screenStreamRef.current ? screenStreamRef.current : localStreamRef.current
+                          if (stream && el.srcObject !== stream) {
+                            el.srcObject = stream
+                            el.play().catch(() => {})
+                          }
+                        }
+                      }}
+                      autoPlay
+                      playsInline
+                      muted
+                      className={`h-full w-full object-cover ${isVideoMuted && !isScreenSharing ? 'opacity-0' : 'opacity-100'}`}
+                    />
+
+                    {isVideoMuted && !isScreenSharing && (
+                      <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-0.5 text-[10px]">
+                        <VideoOffIcon className="h-5 w-5 text-slate-600" />
+                        <span>Kamera vypnuta</span>
+                      </div>
+                    )}
+
+                    <div className="absolute top-1.5 left-1.5 flex items-center gap-1 bg-slate-900/80 backdrop-blur-md px-1.5 py-0.5 rounded text-[9px] font-semibold text-white border border-slate-800">
+                      <span>Vy</span>
+                      {spotlightId === 'local' && <span className="text-amber-400 font-bold">★</span>}
+                    </div>
+
+                    <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1 bg-slate-900/80 px-1 py-0.5 rounded text-[9px] border border-slate-800">
+                      {isAudioMuted ? <MicOffIcon className="h-2.5 w-2.5 text-red-400" /> : <MicIcon className="h-2.5 w-2.5 text-emerald-400" />}
+                    </div>
+                  </div>
+
+                  {/* Remote Participants Thumbnails */}
+                  {Array.from(remoteParticipants.values()).map((p) => (
+                    <RemoteVideoTile
+                      key={`strip-${p.socketId}`}
+                      participant={p}
+                      isSpotlighted={spotlightId === p.socketId}
+                      onToggleSpotlight={() => setSpotlightId(spotlightId === p.socketId ? null : p.socketId)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* EQUAL GRID MODE: All participants displayed with equal prominence */
+            <div
+              className={`grid gap-4 ${
+                remoteParticipants.size === 0
+                  ? 'grid-cols-1 max-w-lg mx-auto'
+                  : remoteParticipants.size === 1
+                  ? 'grid-cols-1 md:grid-cols-2'
+                  : remoteParticipants.size <= 3
+                  ? 'grid-cols-1 sm:grid-cols-2'
+                  : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+              }`}
+            >
+              {/* Local Player Tile */}
+              <div
+                onClick={() => setSpotlightId('local')}
+                className="group relative aspect-video rounded-2xl bg-slate-950 border border-slate-800 hover:border-amber-400/80 overflow-hidden flex items-center justify-center shadow-inner cursor-pointer transition-all"
+                title="Kliknutím zvětšíte na hlavní obrazovku"
+              >
+                <video
+                  ref={(el) => {
+                    localVideoRef.current = el
+                    if (el) {
+                      const stream = isScreenSharing && screenStreamRef.current ? screenStreamRef.current : localStreamRef.current
+                      if (stream && el.srcObject !== stream) {
+                        el.srcObject = stream
                         el.play().catch(() => {})
                       }
-                    }}
-                    autoPlay
-                    playsInline
-                    className="h-full w-full object-contain"
-                  />
-                ) : null}
+                    }
+                  }}
+                  autoPlay
+                  playsInline
+                  muted
+                  className={`h-full w-full object-cover ${isVideoMuted && !isScreenSharing ? 'opacity-0' : 'opacity-100'}`}
+                />
+
+                {isVideoMuted && !isScreenSharing && (
+                  <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-1.5 text-xs">
+                    <VideoOffIcon className="h-8 w-8 text-slate-600" />
+                    <span className="font-medium">Kamera je vypnutá</span>
+                  </div>
+                )}
+
+                {/* Top overlay */}
+                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md px-2.5 py-1 rounded-xl text-[11px] font-bold text-white border border-slate-700 shadow-md">
+                  <span>Vy</span>
+                  {isScreenSharing && (
+                    <span className="text-[10px] text-amber-400 bg-amber-500/20 px-1 rounded font-mono">
+                      Sdílíte
+                    </span>
+                  )}
+                </div>
+
+                {/* Audio icon */}
+                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 bg-slate-900/90 px-2 py-1 rounded-lg text-xs border border-slate-800 shadow">
+                  {isAudioMuted ? (
+                    <MicOffIcon className="h-3.5 w-3.5 text-red-400" />
+                  ) : (
+                    <MicIcon className="h-3.5 w-3.5 text-emerald-400" />
+                  )}
+                </div>
+
+                {/* Hover overlay hint */}
+                <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
+                  <span className="rounded-xl bg-slate-900/90 px-3 py-1.5 text-xs font-bold text-white border border-slate-700 shadow-lg">
+                    🔍 Zvětšit obraz
+                  </span>
+                </div>
               </div>
-            </div>
-          )}
 
-          {/* Grid / Thumbnails */}
-          <div className={`grid gap-4 ${spotlightId ? 'grid-cols-3 sm:grid-cols-4 lg:grid-cols-6' : 'grid-cols-1 md:grid-cols-2'}`}>
-            {/* Local Video Tile */}
-            <div
-              onClick={() => setSpotlightId(spotlightId === 'local' ? null : 'local')}
-              className={`group relative aspect-video rounded-2xl bg-slate-950 border overflow-hidden flex items-center justify-center shadow-inner cursor-pointer transition-all ${
-                spotlightId === 'local' ? 'ring-2 ring-amber-400 border-amber-400' : 'border-slate-800 hover:border-slate-600'
-              }`}
-              title="Kliknutím zvětšíte náhled"
-            >
-              <video
-                ref={localVideoRef}
-                autoPlay
-                playsInline
-                muted
-                className="h-full w-full object-cover"
-              />
+              {/* Remote Participants Tiles */}
+              {Array.from(remoteParticipants.values()).map((p) => (
+                <RemoteVideoTile
+                  key={p.socketId}
+                  participant={p}
+                  isSpotlighted={false}
+                  onToggleSpotlight={() => setSpotlightId(p.socketId)}
+                />
+              ))}
 
-              {isVideoMuted && !isScreenSharing && (
-                <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-1 text-xs">
-                  <VideoOffIcon className="h-8 w-8 text-slate-600" />
-                  <span>Kamera je vypnutá</span>
+              {/* Waiting placeholder when alone */}
+              {remoteParticipants.size === 0 && (
+                <div className="aspect-video rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 flex flex-col items-center justify-center p-6 text-center text-slate-500 space-y-2">
+                  <VideoIcon className="h-8 w-8 text-slate-700" />
+                  <p className="text-xs">Čeká se na připojení dalších spoluhráčů do hovoru...</p>
                 </div>
               )}
-
-              {/* Status overlay */}
-              <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-slate-900/80 backdrop-blur-md px-2 py-0.5 rounded-lg text-[10px] font-semibold text-white border border-slate-800">
-                <span>Vy</span>
-                {isScreenSharing && (
-                  <span className="text-[9px] text-amber-400 bg-amber-500/20 px-1 rounded">
-                    Sdílíte
-                  </span>
-                )}
-              </div>
-
-              <div className="absolute bottom-2 right-2 flex items-center gap-1 bg-slate-900/80 px-1.5 py-0.5 rounded text-xs border border-slate-800">
-                {isAudioMuted ? (
-                  <MicOffIcon className="h-3 w-3 text-red-400" />
-                ) : (
-                  <MicIcon className="h-3 w-3 text-emerald-400" />
-                )}
-              </div>
-
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                <span className="rounded-lg bg-slate-900/90 px-2 py-1 text-[10px] font-bold text-white border border-slate-700">
-                  {spotlightId === 'local' ? 'Zmenšit' : '🔍 Zvětšit'}
-                </span>
-              </div>
             </div>
-
-            {/* Remote Participants Video Tiles */}
-            {Array.from(remoteParticipants.values()).map((p) => (
-              <RemoteVideoTile
-                key={p.socketId}
-                participant={p}
-                isSpotlighted={spotlightId === p.socketId}
-                onToggleSpotlight={() => setSpotlightId(spotlightId === p.socketId ? null : p.socketId)}
-              />
-            ))}
-
-            {/* Empty room placeholder */}
-            {remoteParticipants.size === 0 && !spotlightId && (
-              <div className="aspect-video rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 flex flex-col items-center justify-center p-6 text-center text-slate-500 space-y-2">
-                <VideoIcon className="h-8 w-8 text-slate-700" />
-                <p className="text-xs">Čeká se na připojení dalších spoluhráčů do hovoru...</p>
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Bottom Call Controls Toolbar */}
           <div className="flex flex-wrap items-center justify-center gap-3 pt-3 border-t border-slate-800/80">
@@ -700,26 +857,36 @@ function RemoteVideoTile({
 
   useEffect(() => {
     if (videoRef.current && participant.stream) {
-      videoRef.current.srcObject = participant.stream
+      if (videoRef.current.srcObject !== participant.stream) {
+        videoRef.current.srcObject = participant.stream
+      }
       videoRef.current.muted = false
       videoRef.current.volume = 1.0
-      videoRef.current.play().catch((err) => {
-        console.warn('Playback of remote audio/video was prevented by browser policy', err)
-      })
+      videoRef.current.play().catch(() => {})
     }
-  }, [participant.stream])
+  }, [participant.stream, isSpotlighted])
 
   return (
     <div
       onClick={onToggleSpotlight}
-      className={`group relative aspect-video rounded-2xl bg-slate-950 border overflow-hidden flex items-center justify-center shadow-inner cursor-pointer transition-all ${
-        isSpotlighted ? 'ring-2 ring-amber-400 border-amber-400' : 'border-slate-800 hover:border-slate-600'
+      className={`group relative aspect-video rounded-xl sm:rounded-2xl bg-slate-950 border overflow-hidden flex items-center justify-center shadow-inner cursor-pointer transition-all ${
+        isSpotlighted
+          ? 'ring-2 ring-amber-400 border-amber-400 shadow-amber-400/20'
+          : 'border-slate-800 hover:border-slate-600'
       }`}
-      title="Kliknutím zvětšíte náhled"
+      title={isSpotlighted ? 'Kliknutím vrátíte do mřížky' : `Kliknutím zvětšíte náhled: ${participant.username}`}
     >
       {/* Video is always kept playing in the DOM so its audio track NEVER cuts out */}
       <video
-        ref={videoRef}
+        ref={(el) => {
+          videoRef.current = el
+          if (el && participant.stream && el.srcObject !== participant.stream) {
+            el.srcObject = participant.stream
+            el.muted = false
+            el.volume = 1.0
+            el.play().catch(() => {})
+          }
+        }}
         autoPlay
         playsInline
         className={`h-full w-full object-cover ${participant.isVideoMuted ? 'opacity-0' : 'opacity-100'}`}
@@ -727,10 +894,10 @@ function RemoteVideoTile({
 
       {participant.isVideoMuted && (
         <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-1 text-xs">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-slate-200 ring-1 ring-slate-700">
+          <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-slate-800 text-sm font-bold text-slate-200 ring-1 ring-slate-700 shadow-inner">
             {participant.username?.charAt(0).toUpperCase() || 'P'}
           </div>
-          <span className="text-[11px] mt-1 font-medium">{participant.username}</span>
+          <span className="text-[11px] mt-0.5 font-medium">{participant.username}</span>
         </div>
       )}
 
@@ -739,7 +906,7 @@ function RemoteVideoTile({
         <span>{participant.username}</span>
         {participant.isScreenSharing && (
           <span className="text-[9px] text-amber-400 bg-amber-500/20 px-1 rounded">
-            Sdílí obrazovku
+            Sdílí
           </span>
         )}
       </div>
@@ -756,7 +923,7 @@ function RemoteVideoTile({
       {/* Hover Hover Overlay */}
       <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
         <span className="rounded-lg bg-slate-900/90 px-2 py-1 text-[10px] font-bold text-white border border-slate-700">
-          {isSpotlighted ? 'Zmenšit' : '🔍 Zvětšit'}
+          {isSpotlighted ? '⊞ Zmenšit do mřížky' : '🔍 Zvětšit'}
         </span>
       </div>
     </div>

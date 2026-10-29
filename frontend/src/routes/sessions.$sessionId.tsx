@@ -23,6 +23,8 @@ function SessionRoomPage() {
   const [error, setError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
+  const [showFinishModal, setShowFinishModal] = useState(false)
+  const [participantScores, setParticipantScores] = useState<Record<string, { score: number; isWinner: boolean }>>({})
 
   // 1. Fetch Session details
   const fetchSession = useCallback(async () => {
@@ -62,10 +64,71 @@ function SessionRoomPage() {
     return () => clearInterval(interval)
   }, [fetchSession, fetchMessages])
 
+  // Synchronize initial participant scores when session changes
+  useEffect(() => {
+    if (session?.participants) {
+      const initial: Record<string, { score: number; isWinner: boolean }> = {}
+      for (const p of session.participants) {
+        initial[p.userId] = {
+          score: p.score ?? 0,
+          isWinner: Boolean(p.isWinner),
+        }
+      }
+      setParticipantScores(initial)
+    }
+  }, [session?.participants])
+
   // Check user role in this session
   const isHost = session?.hostId === user?.id
   const isParticipant = session?.participants?.some((p) => p.userId === user?.id)
   const freeSlots = session ? Math.max(0, session.maxPlayers - (session.participants?.length || 0)) : 0
+
+  // Action: Toggle Pause (Host only)
+  const handleTogglePause = async () => {
+    setActionError(null)
+    setActionLoading(true)
+    try {
+      const nextPaused = !session?.gameState?.isPaused
+      await api.patch(`/sessions/${sessionId}/state`, {
+        gameState: { isPaused: nextPaused },
+      })
+      await fetchSession()
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        setActionError(err.message)
+      } else {
+        setActionError('Nepodařilo se změnit stav pozastavení.')
+      }
+    } finally {
+      setActionLoading(false)
+    }
+  }
+
+  // Action: Finish game with scores and winner results
+  const handleFinishGame = async (e?: FormEvent) => {
+    if (e) e.preventDefault()
+    setActionError(null)
+    setActionLoading(true)
+    try {
+      const results = session?.participants?.map((p) => ({
+        userId: p.userId,
+        score: participantScores[p.userId]?.score ?? 0,
+        isWinner: Boolean(participantScores[p.userId]?.isWinner),
+      })) || []
+
+      await api.post(`/sessions/${sessionId}/finish`, { results })
+      setShowFinishModal(false)
+      await fetchSession()
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        setActionError(err.message)
+      } else {
+        setActionError('Nepodařilo se dokončit sezení a uložit výsledky.')
+      }
+    } finally {
+      setActionLoading(false)
+    }
+  }
 
   // Action: Join Session
   const handleJoin = async () => {
@@ -106,7 +169,7 @@ function SessionRoomPage() {
   }
 
   // Action: Update Session Status (Host only)
-  const handleStatusChange = async (newStatus: 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED') => {
+  const handleStatusChange = async (newStatus: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED') => {
     setActionError(null)
     setActionLoading(true)
     try {
@@ -220,10 +283,22 @@ function SessionRoomPage() {
                   session.status === 'OPEN'
                     ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                     : session.status === 'IN_PROGRESS'
-                    ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                    ? session.gameState?.isPaused
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse'
+                      : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                    : session.status === 'COMPLETED'
+                    ? 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
                     : 'bg-slate-800 text-slate-400 border-slate-700'
                 }`}>
-                  {session.status === 'OPEN' ? 'Otevřený stůl' : session.status === 'IN_PROGRESS' ? 'Právě se hraje' : session.status}
+                  {session.status === 'OPEN'
+                    ? 'Otevřený stůl'
+                    : session.status === 'IN_PROGRESS'
+                    ? session.gameState?.isPaused
+                      ? '⏸ Hra pozastavena'
+                      : 'Právě se hraje'
+                    : session.status === 'COMPLETED'
+                    ? '✓ Odehráno'
+                    : session.status}
                 </span>
               </div>
 
@@ -263,8 +338,77 @@ function SessionRoomPage() {
           </div>
 
           {/* Interactive Turn Tracker (Who is on turn?) */}
-          {isParticipant && (
-            <SessionTurnTracker sessionId={sessionId} isHost={isHost} isParticipant={isParticipant} />
+          {isParticipant && session.status !== 'COMPLETED' && (
+            <SessionTurnTracker
+              sessionId={sessionId}
+              isHost={isHost}
+              isParticipant={isParticipant}
+              isPaused={Boolean(session.gameState?.isPaused)}
+              onTogglePause={handleTogglePause}
+            />
+          )}
+
+          {/* Completed Session Results / Podium */}
+          {session.status === 'COMPLETED' && (
+            <div className="rounded-3xl border border-indigo-500/30 bg-gradient-to-tr from-slate-900/90 via-indigo-950/20 to-slate-900/90 p-8 backdrop-blur-sm space-y-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className="text-3xl">🏆</span>
+                  <div>
+                    <h2 className="text-xl font-black text-white">Výsledky odehrané hry</h2>
+                    <p className="text-xs text-slate-400">Oficiální pořadí a skóre zapsané hostitelem sezení</p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-indigo-500/20 px-3 py-1 text-xs font-bold text-indigo-300 border border-indigo-500/40">
+                  Partie ukončena
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                {[...(session.participants || [])]
+                  .sort((a, b) => (b.isWinner ? 1 : 0) - (a.isWinner ? 1 : 0) || ((b.score ?? 0) - (a.score ?? 0)))
+                  .map((p, index) => (
+                    <div
+                      key={p.id}
+                      className={`flex items-center justify-between rounded-2xl border p-4 ${
+                        p.isWinner
+                          ? 'border-amber-500/50 bg-amber-500/10 shadow-lg shadow-amber-500/10 ring-1 ring-amber-500/30'
+                          : 'border-slate-800 bg-slate-800/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`flex h-10 w-10 items-center justify-center rounded-xl text-base font-black ${
+                            p.isWinner
+                              ? 'bg-amber-500 text-slate-950 shadow-md shadow-amber-500/20'
+                              : index === 1
+                              ? 'bg-slate-700 text-slate-200'
+                              : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {p.isWinner ? '👑' : `#${index + 1}`}
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-white flex items-center gap-2">
+                            <span>{p.user?.username}</span>
+                            {p.isWinner && (
+                              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-400 border border-amber-500/30">
+                                VÍTĚZ
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-slate-400 capitalize">{p.role.toLowerCase()}</p>
+                        </div>
+                      </div>
+
+                      <div className="text-right">
+                        <span className="text-lg font-black text-white">{p.score ?? 0}</span>
+                        <span className="text-xs text-slate-400 ml-1">bodů</span>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
           )}
 
           {/* Live Video Call & Screen Sharing Component */}
@@ -358,14 +502,38 @@ function SessionRoomPage() {
                 )}
 
                 {session.status === 'IN_PROGRESS' && (
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={() => handleStatusChange('COMPLETED')}
-                    className="w-full rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition-colors"
-                  >
-                    ✓ Dokončit sezení
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={handleTogglePause}
+                      className={`w-full rounded-xl py-2.5 text-xs font-bold transition-all shadow-md ${
+                        session.gameState?.isPaused
+                          ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 shadow-amber-500/20 ring-1 ring-amber-400'
+                          : 'border border-amber-500/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20'
+                      }`}
+                    >
+                      {session.gameState?.isPaused ? '▶ Pokračovat ve hře' : '⏸ Pozastavit hru'}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => setShowFinishModal(true)}
+                      className="w-full rounded-xl bg-indigo-600 py-2.5 text-xs font-bold text-white hover:bg-indigo-500 transition-colors shadow-md shadow-indigo-600/20"
+                    >
+                      ✓ Dokončit sezení a zapsat skóre
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => handleStatusChange('OPEN')}
+                      className="w-full rounded-xl border border-slate-700 bg-slate-800 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
+                    >
+                      ↺ Vrátit do stavu otevřeno
+                    </button>
+                  </>
                 )}
 
                 <button
@@ -391,14 +559,26 @@ function SessionRoomPage() {
               </div>
             ) : (
               <div className="space-y-2">
-                <button
-                  type="button"
-                  disabled={actionLoading || freeSlots === 0 || session.status !== 'OPEN'}
-                  onClick={handleJoin}
-                  className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs font-bold text-slate-950 hover:from-amber-400 hover:to-amber-500 shadow-lg shadow-amber-500/20 disabled:opacity-50"
-                >
-                  {freeSlots === 0 ? 'Stůl je plný' : 'Připojit se ke stolu'}
-                </button>
+                {session.status === 'COMPLETED' || session.status === 'CANCELLED' ? (
+                  <p className="text-xs text-slate-400">Toto sezení již bylo ukončeno.</p>
+                ) : freeSlots === 0 ? (
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full rounded-xl bg-slate-800 py-3 text-xs font-bold text-slate-500 opacity-60 cursor-not-allowed"
+                  >
+                    Stůl je plně obsazen ({session.maxPlayers}/{session.maxPlayers})
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={handleJoin}
+                    className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs font-bold text-slate-950 hover:from-amber-400 hover:to-amber-500 shadow-lg shadow-amber-500/20 active:scale-95 transition-all"
+                  >
+                    {actionLoading ? 'Připojuji...' : 'Připojit se ke stolu'}
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -469,6 +649,112 @@ function SessionRoomPage() {
           </div>
         </div>
       </div>
+
+      {/* Modal: Record Match Results & Finish Game */}
+      {showFinishModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-3xl border border-slate-800 bg-slate-900 p-6 sm:p-8 shadow-2xl space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="text-2xl">🏆</span>
+                <div>
+                  <h3 className="text-lg font-bold text-white">Zadání výsledků a ukončení hry</h3>
+                  <p className="text-xs text-slate-400">Zapište skóre hráčů a označte vítěze partie</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowFinishModal(false)}
+                className="text-slate-400 hover:text-white text-lg font-bold p-1"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleFinishGame} className="space-y-4">
+              <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                {session.participants?.map((p) => {
+                  const currentScore = participantScores[p.userId]?.score ?? 0
+                  const isWinner = Boolean(participantScores[p.userId]?.isWinner)
+
+                  return (
+                    <div
+                      key={p.userId}
+                      className={`flex items-center justify-between gap-4 rounded-xl border p-3.5 transition-colors ${
+                        isWinner ? 'border-amber-500/50 bg-amber-500/10' : 'border-slate-800 bg-slate-800/40'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-700 text-xs font-bold text-white">
+                          {p.user?.username?.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <p className="text-xs font-bold text-white">{p.user?.username}</p>
+                          <label className="flex items-center gap-1.5 mt-1 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isWinner}
+                              onChange={(e) => {
+                                const checked = e.target.checked
+                                setParticipantScores((prev) => ({
+                                  ...prev,
+                                  [p.userId]: {
+                                    score: prev[p.userId]?.score ?? 0,
+                                    isWinner: checked,
+                                  },
+                                }))
+                              }}
+                              className="rounded border-slate-700 text-amber-500 focus:ring-amber-500"
+                            />
+                            <span className="text-[11px] font-semibold text-amber-400">Označit jako vítěze</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-400 font-medium">Body:</span>
+                        <input
+                          type="number"
+                          value={currentScore}
+                          onChange={(e) => {
+                            const val = parseInt(e.target.value, 10) || 0
+                            setParticipantScores((prev) => ({
+                              ...prev,
+                              [p.userId]: {
+                                isWinner: Boolean(prev[p.userId]?.isWinner),
+                                score: val,
+                              },
+                            }))
+                          }}
+                          className="w-20 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-right text-xs font-bold text-white focus:border-amber-500 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+
+              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-800">
+                <button
+                  type="submit"
+                  disabled={actionLoading}
+                  className="flex-1 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-2.5 text-xs font-bold text-slate-950 hover:from-amber-400 hover:to-amber-500 shadow-lg shadow-amber-500/20 transition-all"
+                >
+                  {actionLoading ? 'Ukládám...' : 'Uložit výsledky a dokončit'}
+                </button>
+                <button
+                  type="button"
+                  disabled={actionLoading}
+                  onClick={() => handleStatusChange('COMPLETED')}
+                  className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-300 hover:bg-slate-700 transition-colors"
+                >
+                  Dokončit bez výsledků
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

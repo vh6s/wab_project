@@ -77,10 +77,29 @@ export async function updateGameState(
     return;
   }
 
+  const existingSession = await prisma.gameSession.findUnique({
+    where: { id },
+    select: { gameState: true },
+  });
+
+  if (!existingSession) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
+  const current = (existingSession.gameState && typeof existingSession.gameState === 'object')
+    ? (existingSession.gameState as Record<string, any>)
+    : {};
+
+  const mergedState = {
+    ...current,
+    ...gameState,
+  };
+
   const session = await prisma.gameSession.update({
     where: { id },
     data: {
-      gameState: gameState as unknown as Prisma.InputJsonValue,
+      gameState: mergedState as unknown as Prisma.InputJsonValue,
     },
   });
 
@@ -200,12 +219,43 @@ export async function getSessionTurn(req: Request, res: Response): Promise<void>
 
   if (!turnState || !turnState.turnOrder || turnState.turnOrder.length === 0) {
     turnState = buildDefaultTurnState(session.participants, session.hostId);
+  } else {
+    // If new players have joined, ensure they appear in the turnOrder
+    const existingIds = new Set(turnState.turnOrder.map((p) => p.userId));
+    const missing = session.participants.filter((p) => !existingIds.has(p.userId));
+    if (missing.length > 0) {
+      const addedParticipants: SessionTurnParticipant[] = missing.map((p) => ({
+        userId: p.user.id,
+        username: p.user.username,
+        avatarUrl: p.user.avatarUrl,
+      }));
+      turnState = {
+        ...turnState,
+        turnOrder: [...turnState.turnOrder, ...addedParticipants],
+      };
+      await prisma.gameSession.update({
+        where: { id: sessionId },
+        data: {
+          gameState: {
+            ...rawState,
+            turn: turnState,
+          } as unknown as Prisma.InputJsonValue,
+        },
+      });
+    }
   }
+
+  const isHost = session.hostId === userId;
+  const isAdmin = req.user!.role === 'ADMIN';
+  const isMyTurn = turnState.currentUserId === userId;
 
   res.json({
     sessionId: session.id,
     turn: turnState,
-    isMyTurn: turnState.currentUserId === userId,
+    isMyTurn,
+    canPassTurn: isMyTurn || isHost || isAdmin,
+    currentRound: turnState.roundNumber,
+    isPaused: Boolean(rawState.isPaused),
   });
 }
 
@@ -254,6 +304,11 @@ export async function nextSessionTurn(req: Request, res: Response): Promise<void
   const rawState = (session.gameState && typeof session.gameState === 'object')
     ? (session.gameState as Record<string, any>)
     : {};
+
+  if (rawState.isPaused) {
+    res.status(400).json({ error: 'Hra je momentálně pozastavena. Pro pokračování v tazích nejprve obnovte hru.' });
+    return;
+  }
 
   let turnState: SessionTurnState = rawState.turn;
 

@@ -27,7 +27,7 @@ export async function joinSession(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  if (session.status !== 'OPEN') {
+  if (session.status !== 'OPEN' && session.status !== 'IN_PROGRESS') {
     res.status(400).json({ error: `Cannot join session with status "${session.status}".` });
     return;
   }

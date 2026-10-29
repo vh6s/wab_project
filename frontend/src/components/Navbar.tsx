@@ -92,7 +92,7 @@ export function Navbar() {
 
           {/* Create Session CTA Button */}
           <Link
-            to="/sessions"
+            to="/sessions/new"
             className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all active:scale-95"
           >
             <PlusCircleIcon className="h-4 w-4" />
@@ -208,22 +208,35 @@ export function Navbar() {
           )}
         </div>
 
-        {/* Mobile menu toggle */}
-        <div className="flex md:hidden items-center gap-2">
+        {/* Mobile & Tablet menu toggle (visible on all screens below lg) */}
+        <div className="flex lg:hidden items-center gap-2">
           <button
             type="button"
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white"
+            className="rounded-xl border border-slate-700/80 bg-slate-800/80 p-2 text-slate-300 hover:bg-slate-700 hover:text-white transition-colors"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label={mobileMenuOpen ? 'Zavřít menu' : 'Otevřít menu'}
           >
             {mobileMenuOpen ? <XIcon className="h-6 w-6" /> : <MenuIcon className="h-6 w-6" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Menu Panel */}
+      {/* Mobile & Tablet Menu Panel */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-b border-slate-800 bg-slate-900/98 px-4 pb-6 pt-2 space-y-3">
-          <div className="grid grid-cols-2 gap-1.5 pt-2">
+        <div className="lg:hidden border-b border-slate-800 bg-slate-900/98 px-4 pb-6 pt-3 space-y-4 shadow-2xl backdrop-blur-xl animate-in slide-in-from-top-2">
+          {/* Mobile search bar if on small screens */}
+          <div className="md:hidden">
+            <div className="relative">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Hledat hru či sezení..."
+                className="h-10 w-full rounded-xl border border-slate-700 bg-slate-800/80 pl-9 pr-4 text-xs text-slate-200 placeholder-slate-400 focus:border-amber-500 focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {navLinks.map((item) => {
               const Icon = item.icon
               return (
@@ -231,13 +244,31 @@ export function Navbar() {
                   key={item.name}
                   to={item.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex items-center gap-2 rounded-lg bg-slate-800/60 p-2.5 text-xs font-medium text-slate-200 hover:bg-slate-800"
+                  className="flex items-center gap-2.5 rounded-xl bg-slate-800/60 p-3 text-xs font-medium text-slate-200 hover:bg-slate-800 hover:text-amber-400 transition-colors border border-slate-700/40"
+                  activeProps={{ className: 'bg-slate-800 text-amber-400 font-semibold border-amber-500/40' }}
                 >
                   <Icon className="h-4 w-4 text-amber-400" />
                   <span>{item.name}</span>
+                  {item.badge && (
+                    <span className="ml-auto rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-bold text-emerald-400 border border-emerald-500/30">
+                      {item.badge}
+                    </span>
+                  )}
                 </Link>
               )
             })}
+          </div>
+
+          {/* Quick Create Table in Drawer for mobile */}
+          <div className="md:hidden pt-1">
+            <Link
+              to="/sessions/new"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-2.5 text-xs font-bold text-slate-950 shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all"
+            >
+              <PlusCircleIcon className="h-4 w-4" />
+              <span>Vytvořit stůl</span>
+            </Link>
           </div>
 
           <div className="border-t border-slate-800 pt-3 flex items-center justify-between">
@@ -260,9 +291,9 @@ export function Navbar() {
                     setMobileMenuOpen(false)
                     logout()
                   }}
-                  className="text-xs text-red-400 font-semibold"
+                  className="rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/20 border border-red-500/20 transition-colors"
                 >
-                  Odhlásit
+                  Odhlásit se
                 </button>
               </>
             ) : (
@@ -270,14 +301,14 @@ export function Navbar() {
                 <Link
                   to="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 text-center rounded-lg border border-slate-700 py-2 text-xs font-semibold text-white"
+                  className="flex-1 text-center rounded-xl border border-slate-700 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors"
                 >
                   Přihlásit se
                 </Link>
                 <Link
                   to="/register"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="flex-1 text-center rounded-lg bg-indigo-600 py-2 text-xs font-semibold text-white"
+                  className="flex-1 text-center rounded-xl bg-indigo-600 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition-colors"
                 >
                   Registrace
                 </Link>
