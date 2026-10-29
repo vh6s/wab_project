@@ -21,6 +21,14 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
+// Handle Chrome DevTools workspace and browser favicon probes quietly
+app.get('/.well-known/appspecific/com.chrome.devtools.json', (_req, res) => {
+  res.status(204).end();
+});
+app.get('/favicon.ico', (_req, res) => {
+  res.status(204).end();
+});
+
 // Swagger documentation endpoint at /api-docs and raw JSON spec at /api-docs.json
 setupSwagger(app);
 

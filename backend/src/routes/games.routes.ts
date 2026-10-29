@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getGames, getGameById, createGame } from '../controllers/games.controller.js';
+import { getGlobalGamesAnalytics, getGameStatisticsById } from '../controllers/games-analytics.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate } from '../middlewares/auth.js';
 import { createGameSchema } from '../schemas/games.schema.js';
@@ -61,6 +62,58 @@ router.get('/', getGames);
 
 /**
  * @openapi
+ * /api/games/analytics/overview:
+ *   get:
+ *     tags:
+ *       - Games
+ *     summary: Get platform-wide board game analytics and play statistics
+ *     description: Computes aggregate statistics across all gaming sessions, including top 10 most played games, most popular games by unique players, average playtime, actual vs estimated durations, and category breakdowns.
+ *     responses:
+ *       200:
+ *         description: Platform-wide board game analytics
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 summary:
+ *                   type: object
+ *                   properties:
+ *                     totalGamesCatalog:
+ *                       type: integer
+ *                     totalSessionsCount:
+ *                       type: integer
+ *                     completedMatchesCount:
+ *                       type: integer
+ *                     activeSessionsCount:
+ *                       type: integer
+ *                     uniquePlayersCount:
+ *                       type: integer
+ *                     platformTotalPlaytimeMinutes:
+ *                       type: integer
+ *                     platformTotalPlaytimeHours:
+ *                       type: number
+ *                 mostPlayedGames:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 mostPopularGamesByPlayers:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 trendingGames:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *                 categoryBreakdown:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ */
+router.get('/analytics/overview', getGlobalGamesAnalytics);
+
+/**
+ * @openapi
  * /api/games/{id}:
  *   get:
  *     tags:
@@ -99,6 +152,32 @@ router.get('/', getGames);
  *               $ref: '#/components/schemas/ErrorResponse'
  */
 router.get('/:id', getGameById);
+
+/**
+ * @openapi
+ * /api/games/{id}/statistics:
+ *   get:
+ *     tags:
+ *       - Games
+ *     summary: Get deep-dive play statistics and Hall of Fame for a specific game
+ *     description: Retrieves historical metrics for a specific board game, including total sessions, completed matches, player count distribution, average actual duration vs box estimate, online/offline ratio, and top players (Hall of Fame).
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Board game UUID
+ *     responses:
+ *       200:
+ *         description: Comprehensive statistics and analytics for the requested game
+ *       400:
+ *         description: Invalid game ID
+ *       404:
+ *         description: Game not found
+ */
+router.get('/:id/statistics', getGameStatisticsById);
 
 /**
  * @openapi
