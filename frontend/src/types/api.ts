@@ -126,6 +126,13 @@ export interface GameSession {
   gameId: string
   game: Game
   pluginId: string | null
+  plugin?: {
+    id: string
+    name: string
+    version: string
+    uiSchema: any
+    defaultState?: any
+  } | null
   hostId: string
   host: {
     id: string

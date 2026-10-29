@@ -83,10 +83,14 @@ export function Footer() {
             </h3>
             <ul className="mt-3 space-y-2 text-xs">
               <li>
-                <span className="text-slate-400">Herní rozhraní & pluginy</span>
+                <Link to="/plugins" className="hover:text-amber-400 transition-colors">
+                  Katalog herních pluginů
+                </Link>
               </li>
               <li>
-                <span className="text-slate-400">Vlastní herní layouty</span>
+                <Link to="/plugins/new" className="hover:text-amber-400 transition-colors">
+                  Vytvořit vlastní plugin
+                </Link>
               </li>
               <li>
                 <span className="text-slate-400">Pravidla a doporučení</span>

@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { SwordsIcon, DiceIcon, PlusCircleIcon } from '../components/icons'
 import { SessionVideoCall } from '../components/SessionVideoCall'
 import { SessionTurnTracker } from '../components/SessionTurnTracker'
+import { PluginRenderer } from '../components/plugins/PluginRenderer'
 import { api, ApiError } from '../lib/api'
 import type { GameSession, SessionMessage } from '../types/api'
 
@@ -101,6 +102,30 @@ function SessionRoomPage() {
       }
     } finally {
       setActionLoading(false)
+    }
+  }
+
+  // Action: Synchronize interactive Plugin state changes
+  const handlePluginStateChange = async (newPluginState: Record<string, any>) => {
+    if (!session) return
+
+    setSession((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        gameState: {
+          ...(prev.gameState ?? {}),
+          ...newPluginState,
+        },
+      }
+    })
+
+    try {
+      await api.patch(`/sessions/${sessionId}/state`, {
+        gameState: newPluginState,
+      })
+    } catch (err) {
+      console.error('Failed to sync plugin state:', err)
     }
   }
 
@@ -346,6 +371,49 @@ function SessionRoomPage() {
               isPaused={Boolean(session.gameState?.isPaused)}
               onTogglePause={handleTogglePause}
             />
+          )}
+
+          {/* Interactive Game Plugin / Custom Board Layout */}
+          {session.plugin?.uiSchema && (
+            <div className="rounded-3xl border border-amber-500/30 bg-slate-900/80 p-6 sm:p-8 backdrop-blur-sm shadow-xl space-y-5">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/10 text-xl text-amber-400 border border-amber-500/20">
+                    🧩
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+                      {session.plugin.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Digitální herní asistent pro {session.game.title} (v{session.plugin.version})
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-400 border border-emerald-500/20">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                    Multiplayer synchronizace
+                  </span>
+                </div>
+              </div>
+
+              <PluginRenderer
+                schema={session.plugin.uiSchema}
+                state={session.gameState?.pluginState ?? session.gameState ?? {}}
+                onStateChange={handlePluginStateChange}
+                readOnly={!isParticipant || session.status === 'COMPLETED'}
+                currentUserId={user?.id}
+                participants={session.participants
+                  .filter((p) => p.status === 'JOINED')
+                  .map((p) => ({
+                    id: p.userId,
+                    username: p.user.username,
+                    avatarUrl: p.user.avatarUrl,
+                  }))}
+              />
+            </div>
           )}
 
           {/* Completed Session Results / Podium */}

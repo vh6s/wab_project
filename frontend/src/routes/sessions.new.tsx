@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext'
 import { SwordsIcon, PlusCircleIcon } from '../components/icons'
 import { api, ApiError } from '../lib/api'
 import type { Game, GameSession } from '../types/api'
+import type { Plugin, PluginsListResponse } from '../types/plugin'
 
 export const Route = createFileRoute('/sessions/new')({
   component: CreateSessionPage,
@@ -20,6 +21,8 @@ function CreateSessionPage() {
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [gameId, setGameId] = useState('')
+  const [plugins, setPlugins] = useState<Plugin[]>([])
+  const [pluginId, setPluginId] = useState<string>('')
   const [locationType, setLocationType] = useState<'OFFLINE' | 'ONLINE'>('OFFLINE')
   const [location, setLocation] = useState('')
   const [startTime, setStartTime] = useState(() => {
@@ -50,6 +53,31 @@ function CreateSessionPage() {
     loadGames()
   }, [])
 
+  useEffect(() => {
+    if (!gameId) {
+      setPlugins([])
+      setPluginId('')
+      return
+    }
+
+    async function loadGamePlugins() {
+      try {
+        const res = await api.get<PluginsListResponse>('/plugins', { gameId })
+        const list = res.plugins || []
+        setPlugins(list)
+        if (list.length > 0) {
+          setPluginId(list[0].id)
+        } else {
+          setPluginId('')
+        }
+      } catch {
+        setPlugins([])
+        setPluginId('')
+      }
+    }
+    loadGamePlugins()
+  }, [gameId])
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -70,6 +98,7 @@ function CreateSessionPage() {
         title,
         description: description.trim() || undefined,
         gameId,
+        pluginId: pluginId || undefined,
         startTime: new Date(startTime).toISOString(),
         locationType,
         location: locationType === 'OFFLINE' ? (location.trim() || undefined) : undefined,
@@ -196,6 +225,37 @@ function CreateSessionPage() {
               ))}
             </select>
           )}
+        </div>
+
+        {/* Community Plugin Selector */}
+        <div>
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Herní rozhraní & Plugin stolu (volitelné)
+            </label>
+            {plugins.length > 0 && (
+              <span className="text-[11px] font-semibold text-emerald-400">
+                K dispozici {plugins.length} {plugins.length === 1 ? 'plugin' : 'pluginy'}
+              </span>
+            )}
+          </div>
+          <select
+            value={pluginId}
+            onChange={(e) => setPluginId(e.target.value)}
+            className="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+          >
+            <option value="" className="bg-slate-900 text-slate-400">
+              Žádný plugin (standardní stůl se základním zápisem)
+            </option>
+            {plugins.map((p) => (
+              <option key={p.id} value={p.id} className="bg-slate-900 text-white">
+                🧩 {p.name} (v{p.version})
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-[11px] text-slate-400">
+            Plugin přizpůsobí lobby stolu digitální hráčskou deskou, počítadly surovin nebo kostkami pro danou deskovku.
+          </p>
         </div>
 
         {/* Location Type */}

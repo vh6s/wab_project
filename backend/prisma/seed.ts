@@ -2,6 +2,7 @@ import { prisma } from '../src/db.js';
 import { seedRoles } from './seeds/roles.seed.js';
 import { seedGames } from './seeds/games.seed.js';
 import { seedDevUsers } from './seeds/dev-users.seed.js';
+import { seedPlugins } from './seeds/plugins.seed.js';
 
 async function main() {
   const isProdOnly = process.argv.includes('--prod');
@@ -21,6 +22,7 @@ async function main() {
   if (!isProdOnly) {
     await seedGames();
     await seedDevUsers();
+    await seedPlugins();
   }
 
   console.log('🎉 Seeding completed successfully!');

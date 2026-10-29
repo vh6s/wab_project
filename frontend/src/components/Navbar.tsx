@@ -7,6 +7,7 @@ import {
   TrophyIcon,
   StoreIcon,
   ShoppingBagIcon,
+  PuzzleIcon,
   UsersIcon,
   SearchIcon,
   BellIcon,
@@ -34,6 +35,7 @@ export function Navbar() {
 
   // Secondary navigation links (inlined on xl+ screens, grouped in "Více ▾" on lg screens)
   const secondaryNavLinks = [
+    { name: 'Pluginy', href: '/plugins', icon: PuzzleIcon },
     { name: 'Turnaje', href: '/tournaments', icon: TrophyIcon },
     { name: 'Bazar', href: '/market', icon: ShoppingBagIcon },
     { name: 'Komunita', href: '/community', icon: UsersIcon },

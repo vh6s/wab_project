@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { getIO } from '../../realtime/socket.js';
 import type {
@@ -55,6 +56,7 @@ export async function createSession(
   }
 
   // If a custom plugin was requested, verify it exists and is APPROVED
+  let initialGameState: Prisma.InputJsonValue | Prisma.NullableJsonNullValueInput = Prisma.JsonNull;
   if (pluginId) {
     const plugin = await prisma.plugin.findUnique({
       where: { id: pluginId },
@@ -73,6 +75,10 @@ export async function createSession(
     if (plugin.gameId !== gameId) {
       res.status(400).json({ error: 'The selected plugin is designed for a different board game.' });
       return;
+    }
+
+    if (plugin.defaultState) {
+      initialGameState = plugin.defaultState as Prisma.InputJsonValue;
     }
   }
 
@@ -100,6 +106,7 @@ export async function createSession(
       maxPlayers: maxPlayers ?? 4,
       isPublic: isPublic ?? true,
       experienceLevel: (experienceLevel as ExperienceLevel) || 'ALL',
+      gameState: initialGameState,
       status: 'OPEN',
       participants: {
         create: {
