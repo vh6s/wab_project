@@ -34,6 +34,7 @@ model User {
   sessionParticipations SessionParticipant[]
   sessionMessages       SessionMessage[]
   authoredPlugins       Plugin[]             @relation("AuthoredPlugins")
+  gameCollection        UserGameCollection[]
 
   @@map("users")
 }
@@ -52,10 +53,30 @@ model Game {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  sessions GameSession[]
-  plugins  Plugin[]
+  sessions        GameSession[]
+  plugins         Plugin[]
+  userCollections UserGameCollection[]
 
   @@map("games")
+}
+
+/// User personal board game collection, favorites, and wishlist
+model UserGameCollection {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gameId     String
+  game       Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  isOwned    Boolean  @default(false)
+  isFavorite Boolean  @default(false)
+  inWishlist Boolean  @default(false)
+  rating     Int?
+  notes      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, gameId])
+  @@map("user_game_collections")
 }
 
 enum PluginStatus {

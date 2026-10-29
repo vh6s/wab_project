@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useAuth } from '../context/AuthContext'
 import {
   DiceIcon,
   SwordsIcon,
@@ -8,7 +9,7 @@ import {
   PlusCircleIcon,
 } from '../components/icons'
 import { api, ApiError } from '../lib/api'
-import type { Game, GameAnalytics } from '../types/api'
+import type { Game, GameAnalytics, UserGameCollectionStatus } from '../types/api'
 
 export const Route = createFileRoute('/games/$gameId')({
   component: GameDetailPage,
@@ -16,10 +17,17 @@ export const Route = createFileRoute('/games/$gameId')({
 
 function GameDetailPage() {
   const { gameId } = Route.useParams()
+  const { isAuthenticated } = useAuth()
   const [game, setGame] = useState<Game | null>(null)
   const [analytics, setAnalytics] = useState<GameAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Personal collection & favorites state
+  const [collectionStatus, setCollectionStatus] = useState<UserGameCollectionStatus | null>(null)
+  const [updatingCollection, setUpdatingCollection] = useState(false)
+  const [showNotes, setShowNotes] = useState(false)
+  const [notesInput, setNotesInput] = useState('')
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -31,10 +39,21 @@ function GameDetailPage() {
 
       // 2. Fetch game analytics (if available)
       try {
-        const statsRes = await api.get<GameAnalytics>(`/games/${gameId}/analytics`)
+        const statsRes = await api.get<GameAnalytics>(`/games/${gameId}/statistics`)
         setAnalytics(statsRes)
       } catch {
         // Analytics may be empty if no sessions played yet, ignore error
+      }
+
+      // 3. Fetch personal collection status if user is logged in
+      if (isAuthenticated) {
+        try {
+          const colRes = await api.get<{ status: UserGameCollectionStatus }>(`/collection/games/${gameId}`)
+          setCollectionStatus(colRes.status)
+          setNotesInput(colRes.status.notes || '')
+        } catch {
+          // ignore if collection is uninitialized
+        }
       }
     } catch (err: unknown) {
       if (err instanceof ApiError) {
@@ -45,11 +64,55 @@ function GameDetailPage() {
     } finally {
       setLoading(false)
     }
-  }, [gameId])
+  }, [gameId, isAuthenticated])
 
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  const handleToggleCollection = async (field: 'isOwned' | 'isFavorite' | 'inWishlist') => {
+    if (!collectionStatus || updatingCollection) return
+    const newValue = !collectionStatus[field]
+    const nextStatus = { ...collectionStatus, [field]: newValue }
+    setCollectionStatus(nextStatus)
+    setUpdatingCollection(true)
+    try {
+      await api.put(`/collection/games/${gameId}`, { [field]: newValue })
+    } catch {
+      setCollectionStatus(collectionStatus)
+    } finally {
+      setUpdatingCollection(false)
+    }
+  }
+
+  const handleRatingChange = async (rating: number) => {
+    if (!collectionStatus || updatingCollection) return
+    const newRating = collectionStatus.rating === rating ? null : rating
+    const nextStatus = { ...collectionStatus, rating: newRating }
+    setCollectionStatus(nextStatus)
+    setUpdatingCollection(true)
+    try {
+      await api.put(`/collection/games/${gameId}`, { rating: newRating })
+    } catch {
+      setCollectionStatus(collectionStatus)
+    } finally {
+      setUpdatingCollection(false)
+    }
+  }
+
+  const handleSaveNotes = async () => {
+    if (!collectionStatus || updatingCollection) return
+    setUpdatingCollection(true)
+    try {
+      await api.put(`/collection/games/${gameId}`, { notes: notesInput.trim() || null })
+      setCollectionStatus({ ...collectionStatus, notes: notesInput.trim() || null })
+      setShowNotes(false)
+    } catch {
+      // ignore
+    } finally {
+      setUpdatingCollection(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -246,28 +309,173 @@ function GameDetailPage() {
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Action Box */}
+          {/* Action Box: Join / Create Session */}
           <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur-sm space-y-4">
             <h3 className="text-base font-bold text-white">Zapojit se do hraní</h3>
             <p className="text-xs text-slate-400 leading-relaxed">
               Chcete si tuto hru zahrát? Najděte otevřený stůl v lobby nebo vyzvěte své přátele.
             </p>
-            <div className="space-y-2 pt-2">
+            <div className="pt-2">
               <Link
                 to="/sessions"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors shadow-lg shadow-amber-500/20"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-xs font-bold text-slate-950 hover:from-amber-400 hover:to-amber-500 transition-colors shadow-lg shadow-amber-500/20 active:scale-95"
               >
                 <SwordsIcon className="h-4 w-4" />
                 <span>Hledat stůl pro tuto hru</span>
               </Link>
-
-              <button
-                type="button"
-                className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-xs font-semibold text-white hover:bg-slate-700 transition-colors"
-              >
-                + Přidat do mé sbírky
-              </button>
             </div>
+          </div>
+
+          {/* Personal Collection, Favorites & Rating Widget */}
+          <div className="rounded-3xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur-sm space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                <span>📦</span>
+                <span>Moje sbírka & hodnocení</span>
+              </h3>
+              {updatingCollection && (
+                <span className="text-[10px] text-amber-400 animate-pulse">Ukládání...</span>
+              )}
+            </div>
+
+            {isAuthenticated ? (
+              <div className="space-y-4">
+                {/* 3 Interactive Action Toggles */}
+                <div className="grid grid-cols-3 gap-2">
+                  {/* Owned Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCollection('isOwned')}
+                    disabled={updatingCollection}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-xs font-semibold transition-all ${
+                      collectionStatus?.isOwned
+                        ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300 shadow-md shadow-emerald-500/10'
+                        : 'border-slate-800 bg-slate-800/50 text-slate-400 hover:border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-lg">📦</span>
+                    <span className="whitespace-nowrap">{collectionStatus?.isOwned ? 'Vlastním' : 'Vlastním'}</span>
+                  </button>
+
+                  {/* Favorite Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCollection('isFavorite')}
+                    disabled={updatingCollection}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-xs font-semibold transition-all ${
+                      collectionStatus?.isFavorite
+                        ? 'border-rose-500/60 bg-rose-500/20 text-rose-300 shadow-md shadow-rose-500/10'
+                        : 'border-slate-800 bg-slate-800/50 text-slate-400 hover:border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-lg">{collectionStatus?.isFavorite ? '❤️' : '🤍'}</span>
+                    <span className="whitespace-nowrap">{collectionStatus?.isFavorite ? 'Oblíbená' : 'Oblíbená'}</span>
+                  </button>
+
+                  {/* Wishlist Toggle */}
+                  <button
+                    type="button"
+                    onClick={() => handleToggleCollection('inWishlist')}
+                    disabled={updatingCollection}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl border text-xs font-semibold transition-all ${
+                      collectionStatus?.inWishlist
+                        ? 'border-amber-500/60 bg-amber-500/20 text-amber-300 shadow-md shadow-amber-500/10'
+                        : 'border-slate-800 bg-slate-800/50 text-slate-400 hover:border-slate-700 hover:text-white'
+                    }`}
+                  >
+                    <span className="text-lg">🌟</span>
+                    <span className="whitespace-nowrap">{collectionStatus?.inWishlist ? 'Chci hrát' : 'Chci hrát'}</span>
+                  </button>
+                </div>
+
+                {/* Personal Rating (1-10) */}
+                <div className="border-t border-slate-800/80 pt-3 space-y-2">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-slate-400">Moje hodnocení:</span>
+                    <span className="font-bold text-amber-400">
+                      {collectionStatus?.rating ? `${collectionStatus.rating} / 10 ⭐` : 'Zatím nehodnoceno'}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-10 gap-1">
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => (
+                      <button
+                        key={num}
+                        type="button"
+                        onClick={() => handleRatingChange(num)}
+                        className={`h-7 rounded-lg text-xs font-bold transition-all ${
+                          collectionStatus?.rating && collectionStatus.rating >= num
+                            ? 'bg-amber-500 text-slate-950 font-black shadow-sm'
+                            : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white'
+                        }`}
+                      >
+                        {num}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Personal Notes */}
+                <div className="border-t border-slate-800/80 pt-3">
+                  {!showNotes && (
+                    <button
+                      type="button"
+                      onClick={() => setShowNotes(true)}
+                      className="text-xs text-slate-400 hover:text-amber-400 transition-colors flex items-center gap-1.5"
+                    >
+                      <span>📝</span>
+                      <span>{collectionStatus?.notes ? 'Upravit poznámku' : '+ Přidat osobní poznámku'}</span>
+                    </button>
+                  )}
+
+                  {showNotes && (
+                    <div className="space-y-2 mt-2">
+                      <textarea
+                        value={notesInput}
+                        onChange={(e) => setNotesInput(e.target.value)}
+                        placeholder="Např. obalené karty, obsahuje rozšíření, koupeno 2024..."
+                        rows={2}
+                        className="w-full rounded-xl border border-slate-700 bg-slate-800 p-2.5 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+                      />
+                      <div className="flex items-center gap-2 justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setShowNotes(false)}
+                          className="px-2.5 py-1 text-xs text-slate-400 hover:text-white"
+                        >
+                          Zrušit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSaveNotes}
+                          className="px-3 py-1 text-xs font-bold bg-amber-500 text-slate-950 rounded-lg hover:bg-amber-400"
+                        >
+                          Uložit
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {!showNotes && collectionStatus?.notes && (
+                    <p className="mt-1.5 text-xs text-slate-300 italic bg-slate-800/40 p-2.5 rounded-xl border border-slate-800">
+                      "{collectionStatus.notes}"
+                    </p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-slate-800 bg-slate-800/30 p-4 text-center space-y-2">
+                <p className="text-xs text-slate-400">
+                  Přihlaste se, abyste si mohli hru přidat do vlastněných, oblíbených nebo do wishlistu.
+                </p>
+                <Link
+                  to="/login"
+                  className="inline-block rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-500 transition-colors"
+                >
+                  Přihlásit se
+                </Link>
+              </div>
+            )}
           </div>
 
           {/* Community Plugins List for this game */}

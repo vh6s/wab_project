@@ -1,16 +1,30 @@
 import { useState, useEffect, useCallback } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { useAuth } from '../context/AuthContext'
 import { DiceIcon, SearchIcon } from '../components/icons'
 import { api, ApiError } from '../lib/api'
-import type { Game } from '../types/api'
+import type { Game, UserCollectionResponse } from '../types/api'
 
 export const Route = createFileRoute('/games/')({ component: GamesIndexPage })
 
 function GamesIndexPage() {
+  const { isAuthenticated } = useAuth()
   const [games, setGames] = useState<Game[]>([])
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Personal collection filter tabs
+  const [filterTab, setFilterTab] = useState<'all' | 'owned' | 'favorites' | 'wishlist'>('all')
+  const [userCollection, setUserCollection] = useState<{
+    owned: Set<string>
+    favorites: Set<string>
+    wishlist: Set<string>
+  }>({
+    owned: new Set(),
+    favorites: new Set(),
+    wishlist: new Set(),
+  })
 
   const fetchGames = useCallback(async () => {
     setLoading(true)
@@ -23,6 +37,26 @@ function GamesIndexPage() {
 
       const items = Array.isArray(response) ? response : (response?.games ?? [])
       setGames(items)
+
+      // Fetch user collection if authenticated
+      if (isAuthenticated) {
+        try {
+          const colRes = await api.get<UserCollectionResponse>('/collection')
+          const owned = new Set<string>()
+          const favorites = new Set<string>()
+          const wishlist = new Set<string>()
+
+          for (const item of colRes.items) {
+            if (item.isOwned) owned.add(item.gameId)
+            if (item.isFavorite) favorites.add(item.gameId)
+            if (item.inWishlist) wishlist.add(item.gameId)
+          }
+
+          setUserCollection({ owned, favorites, wishlist })
+        } catch {
+          // ignore collection fetch failure
+        }
+      }
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         setError(err.message)
@@ -33,7 +67,7 @@ function GamesIndexPage() {
     } finally {
       setLoading(false)
     }
-  }, [search])
+  }, [search, isAuthenticated])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -41,6 +75,14 @@ function GamesIndexPage() {
     }, 250)
     return () => clearTimeout(timer)
   }, [fetchGames])
+
+  // Filter games based on personal collection tab
+  const displayedGames = games.filter((game) => {
+    if (filterTab === 'owned') return userCollection.owned.has(game.id)
+    if (filterTab === 'favorites') return userCollection.favorites.has(game.id)
+    if (filterTab === 'wishlist') return userCollection.wishlist.has(game.id)
+    return true
+  })
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
@@ -67,6 +109,64 @@ function GamesIndexPage() {
             className="h-10 w-full rounded-xl border border-slate-700 bg-slate-900 pl-9 pr-4 text-xs text-slate-200 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
           />
         </div>
+      </div>
+
+      {/* Collection & Catalog Tabs */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-4">
+        <button
+          type="button"
+          onClick={() => setFilterTab('all')}
+          className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+            filterTab === 'all'
+              ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
+              : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
+          }`}
+        >
+          Všechny hry ({games.length})
+        </button>
+
+        {isAuthenticated && (
+          <>
+            <button
+              type="button"
+              onClick={() => setFilterTab('owned')}
+              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                filterTab === 'owned'
+                  ? 'bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <span>📦</span>
+              <span>Moje vlastněné ({userCollection.owned.size})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterTab('favorites')}
+              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                filterTab === 'favorites'
+                  ? 'bg-rose-500 text-white font-bold shadow-md shadow-rose-500/20'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <span>❤️</span>
+              <span>Oblíbené ({userCollection.favorites.size})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setFilterTab('wishlist')}
+              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                filterTab === 'wishlist'
+                  ? 'bg-amber-400 text-slate-950 font-bold shadow-md shadow-amber-400/20'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <span>🌟</span>
+              <span>Chci hrát ({userCollection.wishlist.size})</span>
+            </button>
+          </>
+        )}
       </div>
 
       {/* Error state */}
@@ -110,18 +210,35 @@ function GamesIndexPage() {
       )}
 
       {/* Games Grid */}
-      {!loading && !error && games.length > 0 && (
+      {!loading && !error && displayedGames.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {games.map((game) => (
+          {displayedGames.map((game) => (
             <div
               key={game.id}
               className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur-sm hover:border-amber-500/40 transition-all group"
             >
               <div>
                 <div className="flex items-center justify-between text-xs mb-3">
-                  <span className="rounded-full bg-slate-800 px-2.5 py-1 text-slate-300 font-medium border border-slate-700">
-                    {game.category || 'Bez kategorie'}
-                  </span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="rounded-full bg-slate-800 px-2.5 py-1 text-slate-300 font-medium border border-slate-700">
+                      {game.category || 'Bez kategorie'}
+                    </span>
+                    {userCollection.owned.has(game.id) && (
+                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
+                        📦 Vlastním
+                      </span>
+                    )}
+                    {userCollection.favorites.has(game.id) && (
+                      <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-400 border border-rose-500/30">
+                        ❤️
+                      </span>
+                    )}
+                    {userCollection.wishlist.has(game.id) && (
+                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-400 border border-amber-500/30">
+                        🌟
+                      </span>
+                    )}
+                  </div>
                   {game.minAge && (
                     <span className="font-semibold text-amber-400">{game.minAge}+ let</span>
                   )}

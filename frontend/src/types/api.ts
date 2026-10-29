@@ -169,3 +169,35 @@ export interface ApiErrorResponse {
   error: string
   details?: Array<{ field: string; message: string }>
 }
+
+export interface UserGameCollectionItem {
+  id: string
+  userId: string
+  gameId: string
+  game: Game
+  isOwned: boolean
+  isFavorite: boolean
+  inWishlist: boolean
+  rating: number | null
+  notes: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface UserGameCollectionStatus {
+  isOwned: boolean
+  isFavorite: boolean
+  inWishlist: boolean
+  rating: number | null
+  notes: string | null
+}
+
+export interface UserCollectionResponse {
+  summary: {
+    totalItems: number
+    totalOwned: number
+    totalFavorites: number
+    totalWishlist: number
+  }
+  items: UserGameCollectionItem[]
+}
