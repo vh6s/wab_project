@@ -46,9 +46,17 @@ export const finishSessionSchema = z.object({
   ).optional(),
 });
 
+export const setTurnSchema = z.object({
+  targetUserId: z.string().uuid('Invalid user UUID.').optional(),
+  turnOrderUserIds: z.array(z.string().uuid('Invalid user UUID.')).optional(),
+  roundNumber: z.number().int().min(1).optional(),
+  turnTimeoutSeconds: z.number().int().min(5).max(3600).optional(),
+});
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type UpdateSessionStatusInput = z.infer<typeof updateSessionStatusSchema>;
 export type UpdateGameStateInput = z.infer<typeof updateGameStateSchema>;
 export type CreateSessionMessageInput = z.infer<typeof createSessionMessageSchema>;
 export type FinishSessionInput = z.infer<typeof finishSessionSchema>;
+export type SetTurnInput = z.infer<typeof setTurnSchema>;
 

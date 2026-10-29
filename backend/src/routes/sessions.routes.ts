@@ -15,6 +15,9 @@ import {
   getSessionMessages,
   postSessionMessage,
   getSessionCallInfo,
+  getSessionTurn,
+  nextSessionTurn,
+  setSessionTurn,
 } from '../controllers/sessions.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate } from '../middlewares/auth.js';
@@ -24,6 +27,7 @@ import {
   updateGameStateSchema,
   createSessionMessageSchema,
   finishSessionSchema,
+  setTurnSchema,
 } from '../schemas/sessions.schema.js';
 
 const router = Router();
@@ -610,5 +614,118 @@ router.post(
  *         description: Session not found
  */
 router.get('/:id/call', authenticate, getSessionCallInfo);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/turn:
+ *   get:
+ *     tags:
+ *       - Sessions
+ *     summary: Get current turn state and active player
+ *     description: Returns who is currently on turn, current round, player order, and whether it is the authenticated user's turn.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     responses:
+ *       200:
+ *         description: Current session turn status
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Session not found
+ */
+router.get('/:id/turn', authenticate, getSessionTurn);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/turn/next:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Pass turn to the next player
+ *     description: Advances the turn to the next player in order. Can be invoked by the current active player (normal pass), or by the session host/admin (skip AFK player). Automatically increments round count when cycling back to the first player.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     responses:
+ *       200:
+ *         description: Turn successfully advanced
+ *       400:
+ *         description: Invalid session state
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Not your turn to pass, and not host/admin
+ *       404:
+ *         description: Session not found
+ */
+router.post('/:id/turn/next', authenticate, nextSessionTurn);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/turn/set:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Configure or override session turn state
+ *     description: Allows the session host or an administrator to set the active player, reorder the turn sequence, set round number, or set turn timeout.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               targetUserId:
+ *                 type: string
+ *                 format: uuid
+ *                 description: User ID to immediately set as active on turn
+ *               turnOrderUserIds:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                   format: uuid
+ *                 description: Custom player turn sequence
+ *               roundNumber:
+ *                 type: integer
+ *                 example: 2
+ *               turnTimeoutSeconds:
+ *                 type: integer
+ *                 example: 90
+ *     responses:
+ *       200:
+ *         description: Turn state successfully configured
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - Only host or admin
+ *       404:
+ *         description: Session not found
+ */
+router.post('/:id/turn/set', authenticate, validate({ body: setTurnSchema }), setSessionTurn);
 
 export default router;

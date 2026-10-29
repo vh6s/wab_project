@@ -1,6 +1,7 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import type { Server as HTTPServer } from 'http';
 import jwt from 'jsonwebtoken';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import type { AuthUser } from '../types/express.d.ts';
 
@@ -219,6 +220,116 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
         } catch (err: any) {
           console.error('[Socket.io] Game state error:', err);
           if (callback) callback({ status: 'error', error: 'Failed to update game state.' });
+        }
+      }
+    );
+
+    // 4b. Real-time turn advancement
+    socket.on(
+      'game:nextTurn',
+      async (
+        { sessionId }: { sessionId: string },
+        callback?: (response: { status: string; turn?: any; error?: string }) => void
+      ) => {
+        try {
+          if (!sessionId) {
+            if (callback) callback({ status: 'error', error: 'Session ID is required.' });
+            return;
+          }
+
+          const session = await prisma.gameSession.findUnique({
+            where: { id: sessionId },
+            include: {
+              participants: {
+                include: {
+                  user: {
+                    select: { id: true, username: true, avatarUrl: true },
+                  },
+                },
+              },
+            },
+          });
+
+          if (!session) {
+            if (callback) callback({ status: 'error', error: 'Gaming session not found.' });
+            return;
+          }
+
+          if (session.status !== 'IN_PROGRESS' && session.status !== 'OPEN') {
+            if (callback) callback({ status: 'error', error: 'Game is not active.' });
+            return;
+          }
+
+          const rawState =
+            session.gameState && typeof session.gameState === 'object'
+              ? (session.gameState as Record<string, any>)
+              : {};
+
+          let turnState = rawState.turn;
+          if (!turnState || !turnState.turnOrder || turnState.turnOrder.length === 0) {
+            const sorted = [...session.participants].sort((a, b) => {
+              if (a.userId === session.hostId) return -1;
+              if (b.userId === session.hostId) return 1;
+              return a.user.username.localeCompare(b.user.username);
+            });
+            turnState = {
+              currentUserId: sorted[0]?.userId || session.hostId,
+              currentUsername: sorted[0]?.user.username || 'Host',
+              roundNumber: 1,
+              turnIndex: 0,
+              turnOrder: sorted.map((p) => ({
+                userId: p.user.id,
+                username: p.user.username,
+                avatarUrl: p.user.avatarUrl,
+              })),
+              turnStartedAt: new Date().toISOString(),
+            };
+          }
+
+          const isCurrent = turnState.currentUserId === user.id;
+          const isHost = session.hostId === user.id;
+          const isAdmin = user.role === 'ADMIN';
+
+          if (!isCurrent && !isHost && !isAdmin) {
+            if (callback) callback({ status: 'error', error: 'Not your turn to pass.' });
+            return;
+          }
+
+          const nextIndex = (turnState.turnIndex + 1) % turnState.turnOrder.length;
+          const nextRound = nextIndex === 0 ? turnState.roundNumber + 1 : turnState.roundNumber;
+          const nextPlayer = turnState.turnOrder[nextIndex];
+
+          const newTurn = {
+            ...turnState,
+            turnIndex: nextIndex,
+            roundNumber: nextRound,
+            currentUserId: nextPlayer.userId,
+            currentUsername: nextPlayer.username,
+            turnStartedAt: new Date().toISOString(),
+          };
+
+          await prisma.gameSession.update({
+            where: { id: sessionId },
+            data: {
+              gameState: {
+                ...rawState,
+                turn: newTurn,
+              } as unknown as Prisma.InputJsonValue,
+            },
+          });
+
+          io?.to(`session:${sessionId}`).emit('game:turnChanged', {
+            sessionId,
+            turn: newTurn,
+            advancedBy: user.id,
+            reason: isCurrent ? 'PLAYER_PASSED' : isHost ? 'HOST_SKIPPED' : 'ADMIN_OVERRIDE',
+            timestamp: new Date().toISOString(),
+          });
+
+          if (callback) callback({ status: 'ok', turn: newTurn });
+        } catch (err: any) {
+          console.error('[Socket.io] nextTurn error:', err);
+          if (callback) callback({ status: 'error', error: 'Failed to advance turn.' });
         }
       }
     );
