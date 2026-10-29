@@ -9,5 +9,8 @@ if (!connectionString) {
 }
 
 const adapter = new PrismaPg({ connectionString });
-export const prisma = new PrismaClient({ adapter });
 
+/**
+ * Global Prisma Client instance configured with PostgreSQL adapter.
+ */
+export const prisma = new PrismaClient({ adapter });

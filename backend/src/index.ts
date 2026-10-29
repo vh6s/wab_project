@@ -3,10 +3,13 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import 'dotenv/config';
 import { setupSwagger } from './swagger.js';
+import apiRouter from './routes/index.js';
+import { errorHandler } from './middlewares/errorHandler.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
 
+// Global middleware
 app.use(
   cors({
     origin: ['http://localhost:3000', 'http://localhost:5173'],
@@ -16,35 +19,16 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
-// Setup Swagger documentation
+// Swagger documentation endpoint at /api-docs and raw JSON spec at /api-docs.json
 setupSwagger(app);
 
-/**
- * @openapi
- * /api/health:
- *   get:
- *     summary: Health check endpoint
- *     description: Returns the operational status of the backend API
- *     responses:
- *       200:
- *         description: Backend is running smoothly
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 status:
- *                   type: string
- *                   example: ok
- *                 message:
- *                   type: string
- *                   example: Backend running!
- */
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Backend running!' });
-});
+// Main API router (/api/health, /api/auth, /api/games, /api/users...)
+app.use('/api', apiRouter);
+
+// Central error handling middleware (must be registered after all routes)
+app.use(errorHandler);
 
 app.listen(PORT, () => {
-  console.log(`Server běží na http://localhost:${PORT}`);
-  console.log(`Swagger dokumentace: http://localhost:${PORT}/api-docs`);
+  console.log(`Server listening on: http://localhost:${PORT}`);
+  console.log(`Swagger documentation available at: http://localhost:${PORT}/api-docs`);
 });

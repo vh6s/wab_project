@@ -6,15 +6,26 @@ const options: swaggerJSDoc.Options = {
   definition: {
     openapi: '3.0.0',
     info: {
-      title: 'Boardgames API Documentation',
+      title: 'Boardgames Community & Business Platform API',
       version: '1.0.0',
-      description: 'REST API documentation for the Boardgames application',
+      description:
+        'REST API documentation for the comprehensive board game community, marketplace, and venue platform.',
     },
     servers: [
       {
         url: 'http://localhost:4000',
-        description: 'Development Server',
+        description: 'Local Development Server',
       },
+    ],
+    tags: [
+      { name: 'Health', description: 'API health and operational checks' },
+      { name: 'Auth', description: 'Authentication and authorization endpoints' },
+      { name: 'Users', description: 'User profiles and account management' },
+      { name: 'Games', description: 'Central board game database and catalog' },
+      { name: 'Matches', description: 'Match logging, progress, and game history' },
+      { name: 'Venues', description: 'Board game venues, company profiles, and table reservations' },
+      { name: 'Tournaments', description: 'Tournament organization and bracket management' },
+      { name: 'Marketplace', description: 'Community marketplace for buying and selling board games' },
     ],
     components: {
       securitySchemes: {
@@ -22,6 +33,55 @@ const options: swaggerJSDoc.Options = {
           type: 'http',
           scheme: 'bearer',
           bearerFormat: 'JWT',
+          description: 'Provide your JWT access token in the format: Bearer <token>',
+        },
+      },
+      schemas: {
+        ErrorResponse: {
+          type: 'object',
+          properties: {
+            error: {
+              type: 'string',
+              example: 'An unexpected error occurred on the server.',
+            },
+          },
+        },
+        ValidationErrorResponse: {
+          type: 'object',
+          properties: {
+            error: {
+              type: 'string',
+              example: 'Invalid input payload.',
+            },
+            details: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  field: { type: 'string', example: 'email' },
+                  message: { type: 'string', example: 'Invalid email address format.' },
+                },
+              },
+            },
+          },
+        },
+        UserRole: {
+          type: 'string',
+          enum: ['USER', 'BUSINESS', 'ADMIN'],
+          example: 'USER',
+        },
+        User: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid', example: 'c3f1b4a2-9e32-4e4b-9e6b-123456789abc' },
+            email: { type: 'string', format: 'email', example: 'player@boardgames.com' },
+            username: { type: 'string', example: 'meeple_master' },
+            role: { $ref: '#/components/schemas/UserRole' },
+            avatarUrl: { type: 'string', nullable: true, example: 'https://example.com/avatar.png' },
+            bio: { type: 'string', nullable: true, example: 'Board game enthusiast and deck-building fan.' },
+            createdAt: { type: 'string', format: 'date-time' },
+            updatedAt: { type: 'string', format: 'date-time' },
+          },
         },
       },
     },
@@ -31,11 +91,13 @@ const options: swaggerJSDoc.Options = {
 
 const swaggerSpec = swaggerJSDoc(options);
 
+/**
+ * Mounts Swagger UI and OpenAPI JSON endpoints onto the Express application.
+ */
 export function setupSwagger(app: Express): void {
   app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-  app.get('/api-docs.json', (req, res) => {
+  app.get('/api-docs.json', (_req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.send(swaggerSpec);
   });
 }
-
