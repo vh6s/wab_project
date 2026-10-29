@@ -7,6 +7,8 @@ import {
   getSessionById,
   joinSession,
   leaveSession,
+  kickParticipant,
+  deleteSession,
   updateSessionStatus,
   updateGameState,
   finishSession,
@@ -263,6 +265,75 @@ router.post('/:id/join', authenticate, joinSession);
  *         description: Not a participant
  */
 router.post('/:id/leave', authenticate, leaveSession);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/participants/{userId}:
+ *   delete:
+ *     tags:
+ *       - Sessions
+ *     summary: Kick a participant from the session
+ *     description: Allows the session host or an administrator to remove a player from the session. If the session was marked FULL, its status is reopened to OPEN.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *       - in: path
+ *         name: userId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: User UUID to kick/remove
+ *     responses:
+ *       200:
+ *         description: Player successfully removed from session
+ *       400:
+ *         description: Invalid request or cannot remove the session host
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - Only host or admin can remove players
+ *       404:
+ *         description: Session or participant not found
+ */
+router.delete('/:id/participants/:userId', authenticate, kickParticipant);
+
+/**
+ * @openapi
+ * /api/sessions/{id}:
+ *   delete:
+ *     tags:
+ *       - Sessions
+ *     summary: Delete a gaming session
+ *     description: Permanently deletes a gaming session and broadcasts a cancellation event. Only the host or an administrator can delete a session.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     responses:
+ *       200:
+ *         description: Gaming session deleted
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - Only host or admin
+ *       404:
+ *         description: Session not found
+ */
+router.delete('/:id', authenticate, deleteSession);
 
 /**
  * @openapi

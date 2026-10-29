@@ -119,7 +119,7 @@ const options: swaggerJSDoc.Options = {
   apis: ['./src/**/*.ts'],
 };
 
-const swaggerSpec = swaggerJSDoc(options);
+export const swaggerSpec = swaggerJSDoc(options);
 
 /**
  * Mounts Swagger UI and OpenAPI JSON endpoints onto the Express application.

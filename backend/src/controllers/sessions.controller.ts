@@ -557,6 +557,139 @@ export async function leaveSession(req: Request, res: Response): Promise<void> {
 }
 
 /**
+ * Allows the session host or an administrator to remove (kick) a participant from the session.
+ */
+export async function kickParticipant(req: Request, res: Response): Promise<void> {
+  const currentUserId = req.user!.id;
+  const currentUserRole = req.user!.role;
+  const { id: sessionId, userId: targetUserId } = req.params;
+
+  if (!sessionId || typeof sessionId !== 'string') {
+    res.status(400).json({ error: 'A valid Session ID is required.' });
+    return;
+  }
+
+  if (!targetUserId || typeof targetUserId !== 'string') {
+    res.status(400).json({ error: 'A valid User ID to remove is required.' });
+    return;
+  }
+
+  const session = await prisma.gameSession.findUnique({
+    where: { id: sessionId },
+  });
+
+  if (!session) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
+  // Only the host or an administrator can kick participants
+  if (session.hostId !== currentUserId && currentUserRole !== 'ADMIN') {
+    res.status(403).json({ error: 'Only the session host or an administrator can remove players.' });
+    return;
+  }
+
+  // Cannot kick the host
+  if (targetUserId === session.hostId) {
+    res.status(400).json({ error: 'Cannot remove the host from the session.' });
+    return;
+  }
+
+  const participant = await prisma.sessionParticipant.findUnique({
+    where: {
+      sessionId_userId: {
+        sessionId,
+        userId: targetUserId,
+      },
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          username: true,
+        },
+      },
+    },
+  });
+
+  if (!participant) {
+    res.status(404).json({ error: 'User is not a participant of this session.' });
+    return;
+  }
+
+  await prisma.sessionParticipant.delete({
+    where: {
+      sessionId_userId: {
+        sessionId,
+        userId: targetUserId,
+      },
+    },
+  });
+
+  // If the session was previously marked FULL, re-open it since a spot was freed
+  if (session.status === 'FULL') {
+    await prisma.gameSession.update({
+      where: { id: sessionId },
+      data: { status: 'OPEN' },
+    });
+  }
+
+  // Broadcast real-time kick event to the session room
+  getIO()?.to(`session:${sessionId}`).emit('session:playerKicked', {
+    userId: targetUserId,
+    username: participant.user.username,
+    kickedBy: currentUserId,
+    timestamp: new Date().toISOString(),
+  });
+
+  res.json({
+    message: `Player ${participant.user.username} has been removed from the session.`,
+  });
+}
+
+/**
+ * Permanently deletes or cancels a gaming session (host or admin only).
+ */
+export async function deleteSession(req: Request, res: Response): Promise<void> {
+  const currentUserId = req.user!.id;
+  const currentUserRole = req.user!.role;
+  const { id } = req.params;
+
+  if (!id || typeof id !== 'string') {
+    res.status(400).json({ error: 'Session ID is required.' });
+    return;
+  }
+
+  const session = await prisma.gameSession.findUnique({
+    where: { id },
+  });
+
+  if (!session) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
+  if (session.hostId !== currentUserId && currentUserRole !== 'ADMIN') {
+    res.status(403).json({ error: 'Only the host or an administrator can delete this session.' });
+    return;
+  }
+
+  await prisma.gameSession.delete({
+    where: { id },
+  });
+
+  getIO()?.to(`session:${id}`).emit('session:cancelled', {
+    sessionId: id,
+    cancelledBy: currentUserId,
+    timestamp: new Date().toISOString(),
+  });
+
+  res.json({
+    message: 'Gaming session has been deleted.',
+  });
+}
+
+/**
  * Updates session status (only accessible by host or admin).
  */
 export async function updateSessionStatus(
