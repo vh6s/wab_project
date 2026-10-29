@@ -1,0 +1,473 @@
+import { Router } from 'express';
+import {
+  createSession,
+  getSessions,
+  getMyHostedSessions,
+  getMySessions,
+  getSessionById,
+  joinSession,
+  leaveSession,
+  updateSessionStatus,
+  updateGameState,
+  finishSession,
+  getSessionMessages,
+  postSessionMessage,
+} from '../controllers/sessions.controller.js';
+import { validate } from '../middlewares/validate.js';
+import { authenticate } from '../middlewares/auth.js';
+import {
+  createSessionSchema,
+  updateSessionStatusSchema,
+  updateGameStateSchema,
+  createSessionMessageSchema,
+  finishSessionSchema,
+} from '../schemas/sessions.schema.js';
+
+const router = Router();
+
+/**
+ * @openapi
+ * /api/sessions:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Create a new gaming session
+ *     description: Creates a public or private gaming session/meetup. The creator is automatically registered as the HOST participant.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - title
+ *               - gameId
+ *               - startTime
+ *             properties:
+ *               title:
+ *                 type: string
+ *                 example: "Saturday Evening Dune: Imperium"
+ *               description:
+ *                 type: string
+ *                 example: Looking for 2 experienced players to join us at Bohemia Boards cafe.
+ *               gameId:
+ *                 type: string
+ *                 format: uuid
+ *                 example: d290f1ee-6c54-4b01-90e6-d701748f0851
+ *               startTime:
+ *                 type: string
+ *                 format: date-time
+ *                 example: 2026-11-05T18:00:00.000Z
+ *               locationType:
+ *                 type: string
+ *                 enum: [OFFLINE, ONLINE]
+ *                 default: OFFLINE
+ *               location:
+ *                 type: string
+ *                 example: Bohemia Boards & Brews, Prague
+ *               minPlayers:
+ *                 type: integer
+ *                 default: 2
+ *               maxPlayers:
+ *                 type: integer
+ *                 default: 4
+ *               isPublic:
+ *                 type: boolean
+ *                 default: true
+ *                 description: If false, session is hidden from search and only accessible via invite code
+ *               experienceLevel:
+ *                 type: string
+ *                 enum: [ALL, BEGINNER, EXPERIENCED, COMPETITIVE]
+ *                 default: ALL
+ *     responses:
+ *       201:
+ *         description: Session created successfully
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Selected board game not found
+ */
+router.post('/', authenticate, validate({ body: createSessionSchema }), createSession);
+
+/**
+ * @openapi
+ * /api/sessions:
+ *   get:
+ *     tags:
+ *       - Sessions
+ *     summary: List public gaming sessions
+ *     description: Retrieves a list of open and upcoming public gaming sessions with optional filters.
+ *     parameters:
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *         description: Search query matching title, description, or location
+ *       - in: query
+ *         name: gameId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filter by specific board game UUID
+ *       - in: query
+ *         name: locationType
+ *         schema:
+ *           type: string
+ *           enum: [OFFLINE, ONLINE]
+ *         description: Filter by physical or online meetup
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [OPEN, FULL, IN_PROGRESS, COMPLETED, CANCELLED]
+ *         description: Filter by session status
+ *       - in: query
+ *         name: experienceLevel
+ *         schema:
+ *           type: string
+ *           enum: [ALL, BEGINNER, EXPERIENCED, COMPETITIVE]
+ *         description: Filter by required experience level
+ *     responses:
+ *       200:
+ *         description: List of gaming sessions
+ */
+router.get('/', getSessions);
+
+/**
+ * @openapi
+ * /api/sessions/my/hosted:
+ *   get:
+ *     tags:
+ *       - Sessions
+ *     summary: Get sessions hosted by current user
+ *     description: Retrieves all gaming sessions created and hosted by the currently authenticated user. Includes both public and private sessions along with their invite codes.
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of hosted sessions
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/my/hosted', authenticate, getMyHostedSessions);
+
+/**
+ * @openapi
+ * /api/sessions/my:
+ *   get:
+ *     tags:
+ *       - Sessions
+ *     summary: Get my participating sessions
+ *     description: Retrieves all sessions where the authenticated user is a participant (either hosted or joined).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: filter
+ *         schema:
+ *           type: string
+ *           enum: [all, hosted, joined]
+ *           default: all
+ *         description: Filter between sessions you hosted, joined as a player, or all
+ *     responses:
+ *       200:
+ *         description: List of sessions
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/my', authenticate, getMySessions);
+
+/**
+ * @openapi
+ * /api/sessions/{id}:
+ *   get:
+ *     tags:
+ *       - Sessions
+ *     summary: Get session details by ID or Invite Code
+ *     description: Retrieves complete details of a session, its participants, game, and host. Supports UUID or 8-character invite code (e.g. SES-A1B2C).
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Session UUID or Invite Code
+ *     responses:
+ *       200:
+ *         description: Session details
+ *       404:
+ *         description: Session not found
+ */
+router.get('/:id', getSessionById);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/join:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Join a gaming session
+ *     description: Registers the authenticated user as a PLAYER participant in the session.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     responses:
+ *       200:
+ *         description: Successfully joined the session
+ *       400:
+ *         description: Session is full or not open
+ *       401:
+ *         description: Unauthorized
+ *       409:
+ *         description: Already a participant
+ */
+router.post('/:id/join', authenticate, joinSession);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/leave:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Leave a gaming session
+ *     description: Removes the authenticated user from the session participant list.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     responses:
+ *       200:
+ *         description: Successfully left the session
+ *       400:
+ *         description: Host cannot leave the session
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Not a participant
+ */
+router.post('/:id/leave', authenticate, leaveSession);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/status:
+ *   patch:
+ *     tags:
+ *       - Sessions
+ *     summary: Update session status
+ *     description: Allows the host or admin to change the status (e.g. to IN_PROGRESS, CANCELLED).
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - status
+ *             properties:
+ *               status:
+ *                 type: string
+ *                 enum: [OPEN, FULL, IN_PROGRESS, COMPLETED, CANCELLED]
+ *     responses:
+ *       200:
+ *         description: Status updated
+ *       403:
+ *         description: Forbidden (only host or admin)
+ */
+router.patch(
+  '/:id/status',
+  authenticate,
+  validate({ body: updateSessionStatusSchema }),
+  updateSessionStatus
+);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/state:
+ *   patch:
+ *     tags:
+ *       - Sessions
+ *     summary: Update real-time interactive game state (for plugins)
+ *     description: Updates the JSON gameState object representing board state, turn trackers, or custom plugin layout data.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - gameState
+ *             properties:
+ *               gameState:
+ *                 type: object
+ *                 example: { "currentRound": 3, "turnPlayerId": "user-uuid", "scores": { "p1": 42, "p2": 38 } }
+ *     responses:
+ *       200:
+ *         description: Game state updated
+ *       403:
+ *         description: Only session participants can update game state
+ */
+router.patch(
+  '/:id/state',
+  authenticate,
+  validate({ body: updateGameStateSchema }),
+  updateGameState
+);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/finish:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Conclude session and record match scores
+ *     description: Marks the session as COMPLETED and records final scores and winner flags for participants.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               results:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required:
+ *                     - userId
+ *                   properties:
+ *                     userId:
+ *                       type: string
+ *                       format: uuid
+ *                     score:
+ *                       type: integer
+ *                       example: 104
+ *                     isWinner:
+ *                       type: boolean
+ *                       example: true
+ *     responses:
+ *       200:
+ *         description: Session finalized and results saved
+ *       403:
+ *         description: Forbidden (only host or admin)
+ */
+router.post(
+  '/:id/finish',
+  authenticate,
+  validate({ body: finishSessionSchema }),
+  finishSession
+);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/messages:
+ *   get:
+ *     tags:
+ *       - Sessions
+ *     summary: Get session chat history
+ *     description: Returns the chat messages sent by participants in this session channel.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     responses:
+ *       200:
+ *         description: Chat messages history
+ */
+router.get('/:id/messages', authenticate, getSessionMessages);
+
+/**
+ * @openapi
+ * /api/sessions/{id}/messages:
+ *   post:
+ *     tags:
+ *       - Sessions
+ *     summary: Send a message in session chat
+ *     description: Posts a text message to the session discussion channel. Only joined participants can send messages.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Session UUID
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - content
+ *             properties:
+ *               content:
+ *                 type: string
+ *                 example: Looking forward to the game! I'll bring the Dune expansions.
+ *     responses:
+ *       201:
+ *         description: Message sent
+ *       403:
+ *         description: Must be a participant to chat
+ */
+router.post(
+  '/:id/messages',
+  authenticate,
+  validate({ body: createSessionMessageSchema }),
+  postSessionMessage
+);
+
+export default router;

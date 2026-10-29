@@ -22,6 +22,7 @@ const options: swaggerJSDoc.Options = {
       { name: 'Auth', description: 'Authentication and authorization endpoints' },
       { name: 'Users', description: 'User profiles and account management' },
       { name: 'Games', description: 'Central board game database and catalog' },
+      { name: 'Sessions', description: 'Player matchmaking, sessions, in-game chat, and live game states' },
       { name: 'Matches', description: 'Match logging, progress, and game history' },
       { name: 'Venues', description: 'Board game venues, company profiles, and table reservations' },
       { name: 'Tournaments', description: 'Tournament organization and bracket management' },

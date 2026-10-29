@@ -28,6 +28,10 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
+  hostedSessions        GameSession[]        @relation("HostedSessions")
+  sessionParticipations SessionParticipant[]
+  sessionMessages       SessionMessage[]
+
   @@map("users")
 }
 
@@ -45,5 +49,97 @@ model Game {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  sessions GameSession[]
+
   @@map("games")
+}
+
+enum SessionStatus {
+  OPEN
+  FULL
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum SessionLocationType {
+  OFFLINE
+  ONLINE
+}
+
+enum ExperienceLevel {
+  ALL
+  BEGINNER
+  EXPERIENCED
+  COMPETITIVE
+}
+
+enum ParticipantRole {
+  HOST
+  PLAYER
+}
+
+enum ParticipantStatus {
+  JOINED
+  PENDING
+  REJECTED
+}
+
+/// Gaming session (matchmaking, meetup, or live played game)
+model GameSession {
+  id              String              @id @default(uuid())
+  title           String
+  description     String?
+  gameId          String
+  game            Game                @relation(fields: [gameId], references: [id])
+  hostId          String
+  host            User                @relation("HostedSessions", fields: [hostId], references: [id])
+  isPublic        Boolean             @default(true)
+  inviteCode      String              @unique
+  startTime       DateTime
+  endTime         DateTime?
+  locationType    SessionLocationType @default(OFFLINE)
+  location        String?
+  minPlayers      Int                 @default(2)
+  maxPlayers      Int                 @default(4)
+  status          SessionStatus       @default(OPEN)
+  experienceLevel ExperienceLevel     @default(ALL)
+  gameState       Json?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  participants SessionParticipant[]
+  messages     SessionMessage[]
+
+  @@map("game_sessions")
+}
+
+/// Participant joining a game session
+model SessionParticipant {
+  id        String            @id @default(uuid())
+  sessionId String
+  session   GameSession       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User              @relation(fields: [userId], references: [id])
+  role      ParticipantRole   @default(PLAYER)
+  status    ParticipantStatus @default(JOINED)
+  score     Int?
+  isWinner  Boolean           @default(false)
+  joinedAt  DateTime          @default(now())
+
+  @@unique([sessionId, userId])
+  @@map("session_participants")
+}
+
+/// In-session chat message
+model SessionMessage {
+  id        String      @id @default(uuid())
+  sessionId String
+  session   GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User        @relation(fields: [senderId], references: [id])
+  content   String
+  createdAt DateTime    @default(now())
+
+  @@map("session_messages")
 }
