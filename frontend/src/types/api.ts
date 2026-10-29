@@ -95,6 +95,29 @@ export interface SessionMessage {
   createdAt: string
 }
 
+export interface SessionTurnParticipant {
+  userId: string
+  username: string
+  avatarUrl: string | null
+}
+
+export interface SessionTurnState {
+  currentUserId: string
+  currentUsername: string
+  roundNumber: number
+  turnIndex: number
+  turnOrder: SessionTurnParticipant[]
+  turnStartedAt: string
+  turnTimeoutSeconds?: number
+}
+
+export interface SessionTurnResponse {
+  turn: SessionTurnState
+  isMyTurn: boolean
+  canPassTurn: boolean
+  currentRound: number
+}
+
 export interface GameSession {
   id: string
   title: string
@@ -117,6 +140,10 @@ export interface GameSession {
   maxPlayers: number
   status: 'OPEN' | 'FULL' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
   experienceLevel: 'ALL' | 'BEGINNER' | 'EXPERIENCED' | 'COMPETITIVE'
+  gameState?: {
+    turn?: SessionTurnState
+    [key: string]: any
+  } | null
   participants: Array<{
     id: string
     userId: string

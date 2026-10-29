@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
 import { SwordsIcon, DiceIcon, PlusCircleIcon } from '../components/icons'
 import { SessionVideoCall } from '../components/SessionVideoCall'
+import { SessionTurnTracker } from '../components/SessionTurnTracker'
 import { api, ApiError } from '../lib/api'
 import type { GameSession, SessionMessage } from '../types/api'
 
@@ -260,6 +261,11 @@ function SessionRoomPage() {
               </div>
             </div>
           </div>
+
+          {/* Interactive Turn Tracker (Who is on turn?) */}
+          {isParticipant && (
+            <SessionTurnTracker sessionId={sessionId} isHost={isHost} isParticipant={isParticipant} />
+          )}
 
           {/* Live Video Call & Screen Sharing Component */}
           {isParticipant && (
