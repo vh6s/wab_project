@@ -4,6 +4,8 @@ import authRoutes from './auth.routes.js';
 import gamesRoutes from './games.routes.js';
 import usersRoutes from './users.routes.js';
 import sessionsRoutes from './sessions.routes.js';
+import pluginsRoutes from './plugins.routes.js';
+import adminRoutes from './admin.routes.js';
 
 const apiRouter = Router();
 
@@ -13,5 +15,7 @@ apiRouter.use('/auth', authRoutes);
 apiRouter.use('/games', gamesRoutes);
 apiRouter.use('/users', usersRoutes);
 apiRouter.use('/sessions', sessionsRoutes);
+apiRouter.use('/plugins', pluginsRoutes);
+apiRouter.use('/admin', adminRoutes);
 
 export default apiRouter;

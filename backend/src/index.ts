@@ -1,3 +1,4 @@
+import { createServer } from 'http';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -5,6 +6,7 @@ import 'dotenv/config';
 import { setupSwagger } from './swagger.js';
 import apiRouter from './routes/index.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+import { setupSocketIO } from './realtime/socket.js';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
@@ -22,13 +24,18 @@ app.use(cookieParser());
 // Swagger documentation endpoint at /api-docs and raw JSON spec at /api-docs.json
 setupSwagger(app);
 
-// Main API router (/api/health, /api/auth, /api/games, /api/users...)
+// Main API router (/api/health, /api/auth, /api/games, /api/users, /api/sessions, /api/plugins, /api/admin)
 app.use('/api', apiRouter);
 
 // Central error handling middleware (must be registered after all routes)
 app.use(errorHandler);
 
-app.listen(PORT, () => {
-  console.log(`Server listening on: http://localhost:${PORT}`);
-  console.log(`Swagger documentation available at: http://localhost:${PORT}/api-docs`);
+// Create HTTP server and initialize Socket.io for real-time chat & game state
+const server = createServer(app);
+setupSocketIO(server);
+
+server.listen(PORT, () => {
+  console.log(`🚀 Server listening on: http://localhost:${PORT}`);
+  console.log(`📖 Swagger documentation: http://localhost:${PORT}/api-docs`);
+  console.log(`⚡ WebSocket (Socket.io) real-time server ready`);
 });

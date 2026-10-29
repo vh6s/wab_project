@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import crypto from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
+import { getIO } from '../realtime/socket.js';
 import type {
   CreateSessionInput,
   UpdateSessionStatusInput,
@@ -35,6 +37,7 @@ export async function createSession(
     title,
     description,
     gameId,
+    pluginId,
     startTime,
     endTime,
     locationType = 'OFFLINE',
@@ -55,6 +58,31 @@ export async function createSession(
     return;
   }
 
+  // Verify plugin if selected
+  let initialGameState = null;
+  if (pluginId) {
+    const plugin = await prisma.plugin.findUnique({
+      where: { id: pluginId },
+    });
+
+    if (!plugin) {
+      res.status(404).json({ error: 'Selected plugin does not exist.' });
+      return;
+    }
+
+    if (plugin.status !== 'APPROVED') {
+      res.status(400).json({ error: 'The selected plugin has not been approved by an administrator yet.' });
+      return;
+    }
+
+    if (plugin.gameId !== gameId) {
+      res.status(400).json({ error: 'The selected plugin is for a different board game.' });
+      return;
+    }
+
+    initialGameState = plugin.defaultState;
+  }
+
   // Generate unique invite code
   let inviteCode = generateInviteCode();
   let existingCode = await prisma.gameSession.findUnique({ where: { inviteCode } });
@@ -68,6 +96,8 @@ export async function createSession(
       title,
       description: description ?? null,
       gameId,
+      pluginId: pluginId ?? null,
+      gameState: (initialGameState as Prisma.InputJsonValue) ?? Prisma.JsonNull,
       hostId,
       isPublic,
       inviteCode,
@@ -93,6 +123,14 @@ export async function createSession(
           title: true,
           imageUrl: true,
           playTimeMinutes: true,
+        },
+      },
+      plugin: {
+        select: {
+          id: true,
+          name: true,
+          version: true,
+          uiSchema: true,
         },
       },
       host: {
@@ -585,6 +623,13 @@ export async function updateGameState(
     data: { gameState },
   });
 
+  // Broadcast real-time state update to all connected players in the session room
+  getIO()?.to(`session:${id}`).emit('game:stateChanged', {
+    gameState: session.gameState,
+    updatedBy: userId,
+    timestamp: new Date().toISOString(),
+  });
+
   res.json({
     message: 'Game state updated successfully.',
     gameState: session.gameState,
@@ -734,6 +779,9 @@ export async function postSessionMessage(
       },
     },
   });
+
+  // Broadcast real-time message to everyone in the session chat room
+  getIO()?.to(`session:${sessionId}`).emit('chat:newMessage', message);
 
   res.status(201).json({
     message: 'Message posted successfully.',

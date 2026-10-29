@@ -31,6 +31,7 @@ model User {
   hostedSessions        GameSession[]        @relation("HostedSessions")
   sessionParticipations SessionParticipant[]
   sessionMessages       SessionMessage[]
+  authoredPlugins       Plugin[]             @relation("AuthoredPlugins")
 
   @@map("users")
 }
@@ -50,8 +51,37 @@ model Game {
   updatedAt       DateTime @updatedAt
 
   sessions GameSession[]
+  plugins  Plugin[]
 
   @@map("games")
+}
+
+enum PluginStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Community-created custom UI lobby & game layout plugin
+model Plugin {
+  id              String       @id @default(uuid())
+  name            String
+  description     String?
+  version         String       @default("1.0.0")
+  gameId          String
+  game            Game         @relation(fields: [gameId], references: [id])
+  authorId        String
+  author          User         @relation("AuthoredPlugins", fields: [authorId], references: [id])
+  status          PluginStatus @default(PENDING)
+  rejectionReason String?
+  uiSchema        Json
+  defaultState    Json?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  sessions GameSession[]
+
+  @@map("plugins")
 }
 
 enum SessionStatus {
@@ -92,6 +122,8 @@ model GameSession {
   description     String?
   gameId          String
   game            Game                @relation(fields: [gameId], references: [id])
+  pluginId        String?
+  plugin          Plugin?             @relation(fields: [pluginId], references: [id])
   hostId          String
   host            User                @relation("HostedSessions", fields: [hostId], references: [id])
   isPublic        Boolean             @default(true)

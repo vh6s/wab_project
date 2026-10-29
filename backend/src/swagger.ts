@@ -23,6 +23,8 @@ const options: swaggerJSDoc.Options = {
       { name: 'Users', description: 'User profiles and account management' },
       { name: 'Games', description: 'Central board game database and catalog' },
       { name: 'Sessions', description: 'Player matchmaking, sessions, in-game chat, and live game states' },
+      { name: 'Plugins', description: 'Community custom game layouts, lobby dashboards, and UI widgets' },
+      { name: 'Admin', description: 'Administration panel, global review queue, and system moderation' },
       { name: 'Matches', description: 'Match logging, progress, and game history' },
       { name: 'Venues', description: 'Board game venues, company profiles, and table reservations' },
       { name: 'Tournaments', description: 'Tournament organization and bracket management' },
