@@ -88,7 +88,7 @@ function Home() {
 
           <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white max-w-4xl mx-auto leading-tight sm:leading-tight">
             Najděte spoluhráče, organizujte partie a prozkoumejte{' '}
-            <span className="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-200 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-amber-400 via-orange-400 to-amber-200 bg-clip-text text-transparent inline-block whitespace-nowrap">
               svět deskových her
             </span>
           </h1>
