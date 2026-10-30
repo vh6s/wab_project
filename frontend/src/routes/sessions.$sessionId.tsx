@@ -29,12 +29,16 @@ function SessionRoomPage() {
   const [showPlugin, setShowPlugin] = useState(false)
   const [showVideo, setShowVideo] = useState(false)
 
-  const chatEndRef = useRef<HTMLDivElement>(null)
+  const chatContainerRef = useRef<HTMLDivElement>(null)
+  const prevMessagesCount = useRef(0)
 
   const fetchSession = useCallback(async () => {
     try {
       const res = await api.get<{ session: GameSession }>(`/sessions/${sessionId}`)
       setSession(res.session)
+      if (res.session?.plugin?.uiSchema) {
+        setShowPlugin((prev) => prev || true)
+      }
     } catch (err: unknown) {
       if (err instanceof ApiError) setError(err.message)
       else setError('Nepodařilo se načíst detail herního sezení.')
@@ -46,7 +50,16 @@ function SessionRoomPage() {
   const fetchMessages = useCallback(async () => {
     try {
       const res = await api.get<{ messages: SessionMessage[] }>(`/sessions/${sessionId}/messages`)
-      setMessages(res.messages || [])
+      const newMsgs = res.messages || []
+      setMessages((prev) => {
+        if (
+          prev.length === newMsgs.length &&
+          prev[prev.length - 1]?.id === newMsgs[newMsgs.length - 1]?.id
+        ) {
+          return prev
+        }
+        return newMsgs
+      })
     } catch {
       // silently ignore
     }
@@ -69,9 +82,13 @@ function SessionRoomPage() {
     }
   }, [session?.participants])
 
+  // Scroll ONLY the inside of the chat container without touching window scroll
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+    if (chatContainerRef.current && messages.length > prevMessagesCount.current) {
+      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight
+    }
+    prevMessagesCount.current = messages.length
+  }, [messages.length])
 
   const isHost = session?.hostId === user?.id
   const isParticipant = session?.participants?.some((p) => p.userId === user?.id)
@@ -101,6 +118,27 @@ function SessionRoomPage() {
     } catch (err) {
       console.error('Failed to sync plugin state:', err)
     }
+  }
+
+  const handleOpenFinishModal = () => {
+    if (session?.participants) {
+      const stateWins = (session.gameState?.wins as Record<string, number>) || {}
+      let maxWins = 0
+      for (const p of session.participants) {
+        const w = stateWins[p.userId] ?? 0
+        if (w > maxWins) maxWins = w
+      }
+      const initial: Record<string, { score: number; isWinner: boolean }> = {}
+      for (const p of session.participants) {
+        const pluginWins = stateWins[p.userId] ?? (p.score ?? 0)
+        initial[p.userId] = {
+          score: pluginWins,
+          isWinner: maxWins > 0 ? stateWins[p.userId] === maxWins : Boolean(p.isWinner),
+        }
+      }
+      setParticipantScores(initial)
+    }
+    setShowFinishModal(true)
   }
 
   const handleFinishGame = async (e?: FormEvent) => {
@@ -278,7 +316,7 @@ function SessionRoomPage() {
                 <Btn onClick={handleTogglePause} disabled={actionLoading} variant={session.gameState?.isPaused ? 'primary' : 'ghost'}>
                   {session.gameState?.isPaused ? 'Pokračovat' : 'Pozastavit'}
                 </Btn>
-                <Btn onClick={() => setShowFinishModal(true)} disabled={actionLoading} variant="ghost">
+                <Btn onClick={handleOpenFinishModal} disabled={actionLoading} variant="ghost">
                   Dokončit hru
                 </Btn>
                 <Btn onClick={() => handleStatusChange('OPEN')} disabled={actionLoading} variant="ghost">
@@ -354,8 +392,8 @@ function SessionRoomPage() {
         </div>
       )}
 
-      {/* ── Turn Tracker ── */}
-      {isParticipant && session.status !== 'COMPLETED' && (
+      {/* ── Turn Tracker (shown when session has NO plugin) ── */}
+      {!hasPlugin && isParticipant && session.status !== 'COMPLETED' && (
         <div className="mb-4">
           <SessionTurnTracker
             sessionId={sessionId}
@@ -367,7 +405,7 @@ function SessionRoomPage() {
         </div>
       )}
 
-      {/* ── Plugin (collapsible) ── */}
+      {/* ── Plugin (with integrated Primary Turn Tracker & Switcher) ── */}
       {showPlugin && hasPlugin && session.plugin?.uiSchema && (
         <div className="mb-4 rounded-xl border border-slate-800/60 bg-slate-900/40 p-4">
           <div className="flex items-center justify-between mb-3">
@@ -382,7 +420,18 @@ function SessionRoomPage() {
             currentUserId={user?.id}
             participants={session.participants
               .filter((p) => p.status === 'JOINED')
-              .map((p) => ({ id: p.userId, username: p.user.username, avatarUrl: p.user.avatarUrl }))}
+              .map((p) => ({
+                id: p.userId,
+                username: p.user.username,
+                avatarUrl: p.user.avatarUrl,
+                role: p.role,
+              }))}
+            sessionId={sessionId}
+            isHost={isHost}
+            isParticipant={isParticipant}
+            isPaused={Boolean(session.gameState?.isPaused)}
+            onTogglePause={handleTogglePause}
+            hostId={session.hostId}
           />
         </div>
       )}
@@ -406,7 +455,7 @@ function SessionRoomPage() {
             <span className="text-[10px] text-slate-600">{messages.length}</span>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+          <div ref={chatContainerRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {messages.length === 0 ? (
               <p className="text-xs text-slate-600 text-center mt-8">Žádné zprávy</p>
             ) : (
@@ -427,7 +476,6 @@ function SessionRoomPage() {
                 )
               })
             )}
-            <div ref={chatEndRef} />
           </div>
 
           {isParticipant ? (

@@ -317,4 +317,66 @@ export async function seedPlugins() {
       console.log('     ✓ Seeded Gloomhaven plugin');
     }
   }
+
+  // 4. Prší Plugin
+  const prsiGame = await prisma.game.findFirst({
+    where: { title: { contains: 'Prší' } },
+  });
+
+  if (prsiGame) {
+    const existing = await prisma.plugin.findFirst({
+      where: { name: 'Asistent pro karetní hru Prší' },
+    });
+
+    const prsiPluginData = {
+      name: 'Asistent pro karetní hru Prší',
+      description:
+        'Jednoduchý pomocník pro tradiční české Prší: sledování tahů hráčů u stolu a volba barvy po zahrání Svrška.',
+      version: '1.2.0',
+      gameId: prsiGame.id,
+      authorId: author.id,
+      status: 'APPROVED' as const,
+      uiSchema: {
+        title: 'Prší - Volba barvy (Svršek)',
+        description: 'Barva vyhlášená při zahrání svrška',
+        layout: 'grid',
+        columns: 1,
+        widgets: [
+          {
+            id: 'active_suit',
+            type: 'track',
+            label: 'Barva zvolená Svrškem',
+            description: 'Kliknutím zvolte, na jakou barvu Svršek mění hru',
+            min: 1,
+            max: 4,
+            defaultValue: 1,
+            scope: 'shared',
+            milestones: [
+              { value: 1, label: '♥️ Srdce' },
+              { value: 2, label: '🍃 Listy' },
+              { value: 3, label: '🔔 Kule' },
+              { value: 4, label: '🌰 Žaludy' },
+            ],
+          },
+        ],
+      },
+      defaultState: {
+        active_suit: 1,
+        wins: {},
+      },
+    };
+
+    if (existing) {
+      await prisma.plugin.update({
+        where: { id: existing.id },
+        data: prsiPluginData,
+      });
+      console.log('     ✓ Updated Prší plugin');
+    } else {
+      await prisma.plugin.create({
+        data: prsiPluginData,
+      });
+      console.log('     ✓ Seeded Prší plugin');
+    }
+  }
 }

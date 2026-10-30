@@ -247,13 +247,14 @@ export async function getSessionTurn(req: Request, res: Response): Promise<void>
 
   const isHost = session.hostId === userId;
   const isAdmin = req.user!.role === 'ADMIN';
+  const isParticipant = session.participants.some((p) => p.userId === userId);
   const isMyTurn = turnState.currentUserId === userId;
 
   res.json({
     sessionId: session.id,
     turn: turnState,
     isMyTurn,
-    canPassTurn: isMyTurn || isHost || isAdmin,
+    canPassTurn: isParticipant || isHost || isAdmin,
     currentRound: turnState.roundNumber,
     isPaused: Boolean(rawState.isPaused),
   });
@@ -319,10 +320,11 @@ export async function nextSessionTurn(req: Request, res: Response): Promise<void
   const isCurrentPlayer = turnState.currentUserId === currentUserId;
   const isHost = session.hostId === currentUserId;
   const isAdmin = currentUserRole === 'ADMIN';
+  const isParticipant = session.participants.some((p) => p.userId === currentUserId);
 
-  if (!isCurrentPlayer && !isHost && !isAdmin) {
+  if (!isCurrentPlayer && !isHost && !isAdmin && !isParticipant) {
     res.status(403).json({
-      error: `Only the active player (${turnState.currentUsername}), the session host, or an administrator can advance the turn.`,
+      error: `Pouze účastníci sezení nebo hostitel mohou posouvat tahy.`,
     });
     return;
   }
@@ -400,8 +402,9 @@ export async function setSessionTurn(
     return;
   }
 
-  if (session.hostId !== currentUserId && currentUserRole !== 'ADMIN') {
-    res.status(403).json({ error: 'Only the session host or an administrator can configure the turn state.' });
+  const isParticipant = session.participants.some((p) => p.userId === currentUserId);
+  if (!isParticipant && session.hostId !== currentUserId && currentUserRole !== 'ADMIN') {
+    res.status(403).json({ error: 'Pouze účastníci sezení mohou přepínat tah.' });
     return;
   }
 

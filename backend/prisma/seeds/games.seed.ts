@@ -221,6 +221,17 @@ export const BOARD_GAMES = [
     category: 'Party & Storytelling',
     imageUrl: 'https://cf.geekdo-images.com/T14v_S5S47w4p68rU4vH3g__imagepage/img/5qJ_4w2t2e7w9y5t4h1p8u8w7eY=/fit-in/900x600/filters:no_upscale():strip_icc()/pic3483909.jpg',
   },
+  {
+    title: 'Prší',
+    description:
+      'Klasická a nejpopulárnější česká karetní hra pro 2 až 5 hráčů s mariášovými kartami (32 listů). Hráči se snaží co nejrychleji zbavit všech karet v ruce přebíjením stejné barvy nebo hodnoty. Speciální karty: Sedma nutí dalšího hráče brát 2 karty, Eso dává stop a Svršek mění barvu na přání.',
+    minPlayers: 2,
+    maxPlayers: 5,
+    playTimeMinutes: 15,
+    minAge: 6,
+    category: 'Karetní hry & Klasika',
+    imageUrl: 'https://images.unsplash.com/photo-1511193311914-0346f16efe90?auto=format&fit=crop&w=900&q=80',
+  },
 ];
 
 /**
