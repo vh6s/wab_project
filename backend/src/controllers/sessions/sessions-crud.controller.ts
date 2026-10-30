@@ -169,7 +169,11 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
   }
 
   if (status && typeof status === 'string') {
-    whereClause.status = status as SessionStatus;
+    if (status !== 'ALL') {
+      whereClause.status = status as SessionStatus;
+    }
+  } else {
+    whereClause.status = { notIn: ['COMPLETED', 'CANCELLED'] };
   }
 
   if (locationType && typeof locationType === 'string') {

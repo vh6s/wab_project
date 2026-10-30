@@ -22,7 +22,7 @@ function Home() {
       try {
         const response = await api.get<{ sessions?: GameSession[] } | GameSession[]>('/sessions')
         const items = Array.isArray(response) ? response : (response?.sessions ?? [])
-        setLiveSessions(items.slice(0, 3))
+        setLiveSessions(items.filter((s) => s.status !== 'COMPLETED' && s.status !== 'CANCELLED').slice(0, 3))
       } catch {
         setLiveSessions([])
       } finally {

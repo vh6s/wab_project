@@ -40,6 +40,7 @@ function SessionsIndexPage() {
   }, [fetchSessions])
 
   const filteredSessions = sessions.filter((s) => {
+    if (s.status === 'COMPLETED' || s.status === 'CANCELLED') return false
     if (!search.trim()) return true
     const q = search.toLowerCase()
     return (
