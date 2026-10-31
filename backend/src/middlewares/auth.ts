@@ -27,19 +27,33 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
     const payload = jwt.verify(token, JWT_SECRET) as AuthUser;
     req.user = payload;
 
-    // Check if the user has been banned by an administrator
+    // Check if the user exists, their live role, and whether banned
     const userRecord = await prisma.user.findUnique({
       where: { id: payload.id },
-      select: { isBanned: true, banReason: true },
+      select: {
+        isBanned: true,
+        banReason: true,
+        role: { select: { name: true } },
+      },
     });
 
-    if (userRecord?.isBanned) {
+    if (!userRecord) {
+      res.status(401).json({ error: 'User account no longer exists.' });
+      return;
+    }
+
+    if (userRecord.isBanned) {
       res.status(403).json({
         error: 'Your account has been suspended by an administrator.',
         reason: userRecord.banReason || 'Violation of community guidelines.',
       });
       return;
     }
+
+    req.user = {
+      ...payload,
+      role: userRecord.role?.name || payload.role,
+    };
 
     next();
   } catch (_err) {

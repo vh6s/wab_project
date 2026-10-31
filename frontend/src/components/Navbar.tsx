@@ -231,13 +231,14 @@ export function Navbar() {
                         <span>Herní deník & Sbírka</span>
                       </a>
                       {user.role === 'ADMIN' && (
-                        <a
-                          href="#admin"
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-amber-400 hover:bg-slate-800 transition-colors"
+                        <Link
+                          to="/admin"
+                          onClick={() => setUserDropdownOpen(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs font-semibold text-amber-400 hover:bg-amber-500/10 hover:text-amber-300 transition-colors"
                         >
                           <ShieldIcon className="h-4 w-4 text-amber-400" />
                           <span>Administrace</span>
-                        </a>
+                        </Link>
                       )}
                     </div>
                     <div className="border-t border-slate-800 pt-1">
@@ -337,28 +338,40 @@ export function Navbar() {
             </Link>
 
             {isAuthenticated && user && (
-              <div className="border-t border-slate-800 pt-3 flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <img
-                    src={userAvatar}
-                    alt={user.username}
-                    className="h-8 w-8 rounded-full ring-1 ring-slate-600 bg-slate-700"
-                  />
-                  <div>
-                    <p className="text-xs font-semibold text-white">{user.username}</p>
-                    <p className="text-[10px] text-amber-400">{user.role}</p>
+              <div className="border-t border-slate-800 pt-3 space-y-2">
+                {user.role === 'ADMIN' && (
+                  <Link
+                    to="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2.5 rounded-lg bg-amber-500/10 border border-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-400 hover:bg-amber-500/20 transition-colors"
+                  >
+                    <ShieldIcon className="h-4 w-4 text-amber-400" />
+                    <span>Administrace portálu</span>
+                  </Link>
+                )}
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <img
+                      src={userAvatar}
+                      alt={user.username}
+                      className="h-8 w-8 rounded-full ring-1 ring-slate-600 bg-slate-700"
+                    />
+                    <div>
+                      <p className="text-xs font-semibold text-white">{user.username}</p>
+                      <p className="text-[10px] text-amber-400">{user.role}</p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false)
+                      logout()
+                    }}
+                    className="rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/20 border border-red-500/20 transition-colors"
+                  >
+                    Odhlásit se
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false)
-                    logout()
-                  }}
-                  className="rounded-lg bg-red-500/10 px-3 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/20 border border-red-500/20 transition-colors"
-                >
-                  Odhlásit se
-                </button>
               </div>
             )}
 
