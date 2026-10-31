@@ -342,13 +342,16 @@ export async function nextSessionTurn(req: Request, res: Response): Promise<void
     turnStartedAt: new Date().toISOString(),
   };
 
+  const updatedGameState: Record<string, any> = {
+    ...rawState,
+    turn: newTurnState,
+    game_round: nextRoundNumber,
+  };
+
   await prisma.gameSession.update({
     where: { id: sessionId },
     data: {
-      gameState: {
-        ...rawState,
-        turn: newTurnState,
-      } as unknown as Prisma.InputJsonValue,
+      gameState: updatedGameState as unknown as Prisma.InputJsonValue,
     },
   });
 
@@ -357,6 +360,12 @@ export async function nextSessionTurn(req: Request, res: Response): Promise<void
     turn: newTurnState,
     advancedBy: currentUserId,
     reason: isCurrentPlayer ? 'PLAYER_PASSED' : isHost ? 'HOST_SKIPPED' : 'ADMIN_OVERRIDE',
+    timestamp: new Date().toISOString(),
+  });
+
+  getIO()?.to(`session:${sessionId}`).emit('game:stateChanged', {
+    gameState: updatedGameState,
+    updatedBy: currentUserId,
     timestamp: new Date().toISOString(),
   });
 

@@ -132,6 +132,13 @@ export function PluginRenderer({
     }
   }, [activeTurn.currentUserId])
 
+  // Automatically sync game_round with active turn's round number
+  useEffect(() => {
+    if (activeTurn?.roundNumber && currentState.game_round !== activeTurn.roundNumber) {
+      updateState((prev) => ({ ...prev, game_round: activeTurn.roundNumber }))
+    }
+  }, [activeTurn?.roundNumber])
+
   // Turn Action: Next Turn
   const handleNextTurn = async () => {
     if (advancing || effectiveIsPaused) return
@@ -522,6 +529,7 @@ export function PluginRenderer({
                     value={getWidgetValue(widget, {})}
                     onChange={(val) => setWidgetValue(widget, val)}
                     readOnly={readOnly}
+                    onNextTurn={handleNextTurn}
                     onBankPoints={(points) => {
                       updateState((prev) => {
                         const players = { ...(prev.players ?? {}) }
@@ -564,6 +572,17 @@ export function PluginRenderer({
                 />
               )
             case 'track':
+              if (widget.id === 'game_round' || widget.id.includes('round')) {
+                return (
+                  <AutomaticRoundTrackerView
+                    key={widget.id}
+                    widget={widget}
+                    currentRound={Number(getWidgetValue(widget, activeTurn.roundNumber || 1))}
+                    onChange={(val) => setWidgetValue(widget, val)}
+                    readOnly={readOnly}
+                  />
+                )
+              }
               return (
                 <TrackWidgetView
                   key={widget.id}
@@ -902,6 +921,124 @@ function TimerWidgetView({
           >
             {isRunning ? 'Pozastavit' : 'Spustit'}
           </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ========================================================================= */
+/* Automatic Round Tracker View (Auto-advancing on round completion)          */
+/* ========================================================================= */
+
+function AutomaticRoundTrackerView({
+  widget,
+  currentRound,
+  onChange,
+  readOnly,
+}: {
+  widget: TrackWidget
+  currentRound: number
+  onChange: (val: number) => void
+  readOnly: boolean
+}) {
+  const min = widget.min ?? 1
+  const max = widget.max ?? 10
+  const rounds = Array.from({ length: max - min + 1 }, (_, i) => min + i)
+
+  return (
+    <div className="rounded-2xl border border-slate-700/80 bg-slate-900/90 p-4 sm:p-5 backdrop-blur-sm space-y-3.5 sm:col-span-2 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-3">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold text-base shadow-sm">
+            🎯
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">{widget.label}</h4>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Automatický postup
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400 leading-tight mt-0.5">
+              {widget.description || 'Herní kolo se posune automaticky, jakmile odehrají všichni hráči u stolu.'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-baseline gap-1.5 rounded-xl bg-slate-800/90 px-3.5 py-1.5 border border-slate-700/80 shadow-inner">
+            <span className="text-[11px] text-slate-400 font-medium">Aktuální:</span>
+            <span className="text-base font-black text-amber-400 font-mono">
+              {currentRound}. kolo
+            </span>
+          </div>
+
+          {!readOnly && (
+            <div
+              className="flex items-center gap-1 bg-slate-800/70 rounded-xl p-0.5 border border-slate-700/60"
+              title="Ruční úprava kola v případě potřeby"
+            >
+              <button
+                type="button"
+                disabled={currentRound <= min}
+                onClick={() => onChange(Math.max(min, currentRound - 1))}
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/80 disabled:opacity-30 disabled:hover:bg-transparent transition-all text-xs font-bold"
+                title="Předchozí kolo"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                disabled={currentRound >= max}
+                onClick={() => onChange(Math.min(max, currentRound + 1))}
+                className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-slate-700/80 disabled:opacity-30 disabled:hover:bg-transparent transition-all text-xs font-bold"
+                title="Další kolo"
+              >
+                +
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Visual Round Stepper */}
+      <div className="pt-1">
+        <div className="grid grid-cols-5 sm:grid-cols-10 gap-2">
+          {rounds.map((r) => {
+            const isCurrent = r === currentRound
+            const isCompleted = r < currentRound
+            return (
+              <button
+                key={r}
+                type="button"
+                disabled={readOnly}
+                onClick={() => onChange(r)}
+                className={`relative flex flex-col items-center justify-center py-2.5 px-1 rounded-xl border text-center transition-all cursor-pointer ${
+                  isCurrent
+                    ? 'border-amber-400 bg-gradient-to-b from-amber-500/25 via-slate-900 to-slate-900 text-amber-300 font-black shadow-lg shadow-amber-500/20 ring-1 ring-amber-400 scale-[1.04]'
+                    : isCompleted
+                    ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-400 font-semibold hover:border-emerald-500/50'
+                    : 'border-slate-800 bg-slate-900/50 text-slate-500 hover:border-slate-700 hover:text-slate-400'
+                }`}
+                title={`Kolo ${r}${isCurrent ? ' (právě probíhá)' : isCompleted ? ' (odehráno)' : ''}`}
+              >
+                <span className="text-[9px] uppercase tracking-wider text-slate-400/80 leading-none mb-0.5">
+                  {isCompleted ? '✓' : 'Kolo'}
+                </span>
+                <span className="text-sm font-mono font-bold leading-tight">
+                  {r}
+                </span>
+                {isCurrent && (
+                  <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
+                  </span>
+                )}
+              </button>
+            )
+          })}
         </div>
       </div>
     </div>

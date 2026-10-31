@@ -308,13 +308,16 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
             turnStartedAt: new Date().toISOString(),
           };
 
+          const updatedGameState: Record<string, any> = {
+            ...rawState,
+            turn: newTurn,
+            game_round: nextRound,
+          };
+
           await prisma.gameSession.update({
             where: { id: sessionId },
             data: {
-              gameState: {
-                ...rawState,
-                turn: newTurn,
-              } as unknown as Prisma.InputJsonValue,
+              gameState: updatedGameState as unknown as Prisma.InputJsonValue,
             },
           });
 
@@ -323,6 +326,12 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
             turn: newTurn,
             advancedBy: user.id,
             reason: isCurrent ? 'PLAYER_PASSED' : isHost ? 'HOST_SKIPPED' : 'ADMIN_OVERRIDE',
+            timestamp: new Date().toISOString(),
+          });
+
+          io?.to(`session:${sessionId}`).emit('game:stateChanged', {
+            gameState: updatedGameState,
+            updatedBy: user.id,
             timestamp: new Date().toISOString(),
           });
 

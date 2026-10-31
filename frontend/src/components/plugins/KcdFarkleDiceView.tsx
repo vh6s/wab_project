@@ -21,6 +21,7 @@ interface KcdFarkleDiceViewProps {
   onChange: (val: KcdDiceState) => void
   readOnly?: boolean
   onBankPoints?: (points: number) => void
+  onNextTurn?: () => void
 }
 
 /* ========================================================================= */
@@ -212,6 +213,7 @@ export function KcdFarkleDiceView({
   onChange,
   readOnly = false,
   onBankPoints,
+  onNextTurn,
 }: KcdFarkleDiceViewProps) {
   const diceList = value?.dice && value.dice.length === 6 ? value.dice : DEFAULT_DICE
   const turnPoints = value?.turnPoints ?? 0
@@ -333,6 +335,12 @@ export function KcdFarkleDiceView({
       isBust: false,
       history: [record, ...(value?.history || [])].slice(0, 5),
     })
+
+    if (onNextTurn) {
+      setTimeout(() => {
+        onNextTurn()
+      }, 150)
+    }
   }
 
   // Reset turn after bust or voluntary reset
@@ -418,7 +426,7 @@ export function KcdFarkleDiceView({
 
       {/* ── Bust Alert Banner ── */}
       {isBust && (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 text-center space-y-2 animate-in fade-in">
+        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3.5 text-center space-y-2.5 animate-in fade-in">
           <div className="flex items-center justify-center gap-2 text-red-300 font-bold text-sm">
             <span>🔥</span>
             <span>SPÁLENO! (Žádná z hozených kostek neboduje)</span>
@@ -426,14 +434,32 @@ export function KcdFarkleDiceView({
           <p className="text-xs text-red-200/80">
             Body z tohoto tahu propadají. Můžete zahájit nový tah nebo předat tah dalšímu hráči.
           </p>
-          <button
-            type="button"
-            disabled={readOnly}
-            onClick={handleResetTurn}
-            className="rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-500/30 px-3.5 py-1 text-xs font-semibold transition-colors"
-          >
-            Zahájit nový tah
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={readOnly}
+              onClick={handleResetTurn}
+              className="rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 px-3.5 py-1.5 text-xs font-semibold transition-colors"
+            >
+              Resetovat kostky
+            </button>
+            {onNextTurn && (
+              <button
+                type="button"
+                disabled={readOnly}
+                onClick={() => {
+                  handleResetTurn()
+                  setTimeout(() => {
+                    onNextTurn()
+                  }, 100)
+                }}
+                className="flex items-center gap-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white px-3.5 py-1.5 text-xs font-bold transition-all shadow-md active:scale-95"
+              >
+                <span>Předat tah dalšímu hráči</span>
+                <span>➔</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
