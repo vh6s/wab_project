@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { api, ApiError } from '../../lib/api'
 import type { SessionTurnResponse, SessionTurnState, SessionTurnParticipant } from '../../types/api'
+import { KcdFarkleDiceView } from './KcdFarkleDiceView'
 import type {
   PluginUiSchema,
   PluginWidget,
@@ -513,6 +514,33 @@ export function PluginRenderer({
                 />
               )
             case 'dice_roller':
+              if (widget.diceType === '6d6' || widget.gameMode === 'kcd_farkle') {
+                return (
+                  <KcdFarkleDiceView
+                    key={widget.id}
+                    widget={widget}
+                    value={getWidgetValue(widget, {})}
+                    onChange={(val) => setWidgetValue(widget, val)}
+                    readOnly={readOnly}
+                    onBankPoints={(points) => {
+                      updateState((prev) => {
+                        const players = { ...(prev.players ?? {}) }
+                        const pState = { ...(players[selectedPlayerId] ?? {}) }
+                        const cur = Number(pState.total_score) || 0
+                        pState.total_score = cur + points
+                        pState.round_points = points
+                        players[selectedPlayerId] = pState
+                        return {
+                          ...prev,
+                          players,
+                          total_score: (Number(prev.total_score) || 0) + points,
+                          round_points: points,
+                        }
+                      })
+                    }}
+                  />
+                )
+              }
               return (
                 <DiceWidgetView
                   key={widget.id}

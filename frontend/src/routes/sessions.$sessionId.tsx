@@ -240,7 +240,7 @@ function SessionRoomPage() {
         <SwordsIcon className="mx-auto h-12 w-12 text-slate-700" />
         <h1 className="text-xl font-semibold text-white">Sezení nebylo nalezeno</h1>
         <p className="text-sm text-slate-500">{error || 'Požadované herní sezení neexistuje nebo bylo zrušeno.'}</p>
-        <Link to="/sessions" className="inline-block rounded-lg bg-amber-500 px-5 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400">
+        <Link to="/sessions" className="inline-block rounded-lg bg-indigo-600 px-5 py-2 text-xs font-medium text-white hover:bg-indigo-500 shadow-sm">
           Zpět na přehled
         </Link>
       </div>
@@ -257,7 +257,7 @@ function SessionRoomPage() {
     : session.status
 
   const statusColor = session.status === 'OPEN' ? 'text-emerald-400'
-    : session.status === 'IN_PROGRESS' ? 'text-amber-400'
+    : session.status === 'IN_PROGRESS' ? 'text-sky-400'
     : session.status === 'COMPLETED' ? 'text-indigo-400'
     : 'text-slate-400'
 
@@ -272,7 +272,7 @@ function SessionRoomPage() {
           <Link to="/sessions" className="hover:text-slate-300 transition-colors">Sezení</Link>
           <span>/</span>
           <span className="text-slate-400">{session.game?.title || 'Hra'}</span>
-          <span className="ml-auto font-mono text-amber-400/70 text-[11px]">{session.inviteCode}</span>
+          <span className="ml-auto font-mono text-indigo-400/80 text-[11px]">{session.inviteCode}</span>
         </div>
 
         <div className="flex items-baseline gap-3 mb-1">
@@ -301,7 +301,7 @@ function SessionRoomPage() {
       {/* ── Actions ── */}
       <div className="flex items-center gap-2 mb-4 flex-wrap">
         {!isAuthenticated ? (
-          <Link to="/login" className="text-xs text-amber-400 hover:text-amber-300 font-medium">
+          <Link to="/login" className="text-xs text-indigo-400 hover:text-indigo-300 font-medium">
             Přihlaste se pro připojení →
           </Link>
         ) : isHost ? (
@@ -348,8 +348,8 @@ function SessionRoomPage() {
             <button
               type="button"
               onClick={() => setShowPlugin(!showPlugin)}
-              className={`rounded px-2 py-1 text-[10px] font-medium transition-colors ${
-                showPlugin ? 'text-amber-400 bg-amber-500/10' : 'text-slate-500 hover:text-slate-300'
+              className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                showPlugin ? 'text-indigo-300 bg-indigo-500/15 border border-indigo-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
               Plugin
@@ -359,8 +359,8 @@ function SessionRoomPage() {
             <button
               type="button"
               onClick={() => setShowVideo(!showVideo)}
-              className={`rounded px-2 py-1 text-[10px] font-medium transition-colors ${
-                showVideo ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-500 hover:text-slate-300'
+              className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                showVideo ? 'text-emerald-300 bg-emerald-500/15 border border-emerald-500/30' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
               Video
@@ -380,10 +380,10 @@ function SessionRoomPage() {
                 <div
                   key={p.id}
                   className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs ${
-                    p.isWinner ? 'bg-amber-500/10 text-amber-300' : 'bg-slate-800/50 text-slate-300'
+                    p.isWinner ? 'bg-indigo-500/15 text-indigo-200 border border-indigo-500/30' : 'bg-slate-800/50 text-slate-300'
                   }`}
                 >
-                  {p.isWinner && <span className="text-amber-400">★</span>}
+                  {p.isWinner && <span className="text-indigo-400">★</span>}
                   <span className="font-medium">{p.user?.username}</span>
                   <span className="text-slate-500">{p.score ?? 0}b</span>
                 </div>
@@ -468,7 +468,7 @@ function SessionRoomPage() {
                       <span>{new Date(msg.createdAt).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     <div className={`rounded-lg px-3 py-1.5 text-xs max-w-[80%] ${
-                      isMine ? 'bg-amber-500/90 text-slate-950' : 'bg-slate-800/60 text-slate-200'
+                      isMine ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-800/80 text-slate-200'
                     }`}>
                       {msg.content}
                     </div>
@@ -487,7 +487,7 @@ function SessionRoomPage() {
                 placeholder="Zpráva…"
                 className="flex-1 bg-transparent text-xs text-white placeholder-slate-600 focus:outline-none px-1 py-1"
               />
-              <button type="submit" className="text-xs text-amber-400 hover:text-amber-300 font-medium px-2">
+              <button type="submit" className="text-xs text-indigo-400 hover:text-indigo-300 font-medium px-2 transition-colors">
                 Odeslat
               </button>
             </form>
@@ -517,7 +517,7 @@ function SessionRoomPage() {
                   <p className="text-xs text-white truncate">
                     {p.user?.username}
                     {p.role === 'HOST' && (
-                      <span className="ml-1.5 text-[9px] text-amber-400/70 font-medium">host</span>
+                      <span className="ml-1.5 text-[9px] text-indigo-400 font-medium">host</span>
                     )}
                   </p>
                 </div>
@@ -553,7 +553,7 @@ function SessionRoomPage() {
                   const isWinner = Boolean(participantScores[p.userId]?.isWinner)
                   return (
                     <div key={p.userId} className={`flex items-center justify-between gap-3 rounded-lg p-3 transition-colors ${
-                      isWinner ? 'bg-amber-500/5 ring-1 ring-amber-500/20' : 'bg-slate-800/30'
+                      isWinner ? 'bg-indigo-500/10 ring-1 ring-indigo-500/30' : 'bg-slate-800/30'
                     }`}>
                       <div className="flex items-center gap-2">
                         <div className="h-6 w-6 rounded-full bg-slate-800 flex items-center justify-center text-[9px] font-bold text-slate-300">
@@ -569,7 +569,7 @@ function SessionRoomPage() {
                                 ...prev,
                                 [p.userId]: { score: prev[p.userId]?.score ?? 0, isWinner: e.target.checked },
                               }))}
-                              className="rounded border-slate-700 text-amber-500 focus:ring-amber-500 h-3 w-3"
+                              className="rounded border-slate-700 text-indigo-600 focus:ring-indigo-500 h-3 w-3"
                             />
                             <span className="text-[10px] text-slate-500">Vítěz</span>
                           </label>
@@ -582,7 +582,7 @@ function SessionRoomPage() {
                           ...prev,
                           [p.userId]: { isWinner: Boolean(prev[p.userId]?.isWinner), score: parseInt(e.target.value, 10) || 0 },
                         }))}
-                        className="w-16 bg-transparent border-b border-slate-700 text-right text-xs text-white focus:border-amber-500 focus:outline-none py-1"
+                        className="w-16 bg-transparent border-b border-slate-700 text-right text-xs text-white focus:border-indigo-500 focus:outline-none py-1"
                       />
                     </div>
                   )
@@ -591,7 +591,7 @@ function SessionRoomPage() {
 
               <div className="flex gap-2 pt-2 border-t border-slate-800/40">
                 <button type="submit" disabled={actionLoading}
-                  className="flex-1 rounded-lg bg-amber-500 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors">
+                  className="flex-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 py-2 text-xs font-medium text-white transition-colors shadow-sm">
                   {actionLoading ? 'Ukládám…' : 'Uložit a dokončit'}
                 </button>
                 <button type="button" disabled={actionLoading} onClick={() => handleStatusChange('COMPLETED')}
@@ -614,11 +614,11 @@ function Btn({ children, onClick, disabled, variant = 'ghost' }: {
   disabled?: boolean
   variant?: 'primary' | 'ghost' | 'danger'
 }) {
-  const base = 'rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40'
+  const base = 'rounded-lg px-3.5 py-1.5 text-xs font-medium transition-colors disabled:opacity-40'
   const styles = {
-    primary: 'bg-amber-500 text-slate-950 hover:bg-amber-400',
+    primary: 'bg-indigo-600 text-white hover:bg-indigo-500 shadow-sm',
     ghost: 'text-slate-400 hover:text-white hover:bg-slate-800/60',
-    danger: 'text-red-400/70 hover:text-red-300 hover:bg-red-500/10',
+    danger: 'text-red-400/80 hover:text-red-300 hover:bg-red-500/10',
   }
   return (
     <button type="button" onClick={onClick} disabled={disabled} className={`${base} ${styles[variant]}`}>

@@ -24,7 +24,9 @@ export interface CounterWidget extends BaseWidget {
 
 export interface DiceWidget extends BaseWidget {
   type: 'dice_roller'
-  diceType?: 'd6' | '2d6' | 'd20' | 'd10' | 'd4' | 'd8' | 'd12' | 'd100'
+  diceType?: 'd6' | '2d6' | '6d6' | 'd20' | 'd10' | 'd4' | 'd8' | 'd12' | 'd100'
+  gameMode?: 'standard' | 'kcd_farkle'
+  diceCount?: number
   customSides?: number
 }
 
