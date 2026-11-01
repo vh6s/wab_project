@@ -153,9 +153,9 @@ function PluginDetailPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="text-slate-500">Prvků v rozhraní:</span>
-            <span className="font-semibold text-amber-400">
-              {plugin.uiSchema?.widgets?.length ?? 0}
+            <span className="text-slate-500">Typ rozšíření:</span>
+            <span className="font-semibold text-indigo-400">
+              Mini Appka (HTML)
             </span>
           </div>
         </div>
@@ -171,7 +171,7 @@ function PluginDetailPage() {
             </h2>
           </div>
           <span className="text-xs text-slate-400">
-            Zde si můžete vyzkoušet ovládání widgetů tak, jak fungují u herního stolu.
+            Zde si můžete vyzkoušet ovládání Mini Appky tak, jak funguje u herního stolu.
           </span>
         </div>
 

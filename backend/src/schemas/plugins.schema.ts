@@ -13,7 +13,7 @@ export const createPluginSchema = z.object({
     .default('1.0.0'),
   gameId: z.string().uuid('Please select a valid board game ID.'),
   uiSchema: z.record(z.string(), z.any(), {
-    message: 'uiSchema must be a valid JSON object defining widgets and layout.',
+    message: 'uiSchema must be a valid object containing the Mini App HTML code.',
   }),
   defaultState: z.record(z.string(), z.any()).optional(),
 });

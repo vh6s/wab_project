@@ -13,7 +13,7 @@ interface SessionTurnTrackerProps {
 export function SessionTurnTracker({
   sessionId,
   isHost,
-  isParticipant,
+  isParticipant: _isParticipant,
   isPaused: propIsPaused,
   onTogglePause,
 }: SessionTurnTrackerProps) {

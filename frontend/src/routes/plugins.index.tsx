@@ -3,7 +3,6 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { api, ApiError } from '../lib/api'
 import type { Plugin, PluginsListResponse } from '../types/plugin'
 import type { Game } from '../types/api'
-import { useAuth } from '../context/AuthContext'
 import { SearchIcon, PlusCircleIcon, DiceIcon, SwordsIcon } from '../components/icons'
 
 export const Route = createFileRoute('/plugins/')({
@@ -11,7 +10,6 @@ export const Route = createFileRoute('/plugins/')({
 })
 
 function PluginsCatalogPage() {
-  const { isAuthenticated } = useAuth()
   const [plugins, setPlugins] = useState<Plugin[]>([])
   const [games, setGames] = useState<Game[]>([])
   const [selectedGameId, setSelectedGameId] = useState<string>('')
@@ -154,11 +152,6 @@ function PluginsCatalogPage() {
       {!loading && plugins.length > 0 && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {plugins.map((plugin) => {
-            const widgetsCount = plugin.uiSchema?.widgets?.length ?? 0
-            const widgetTypes = Array.from(
-              new Set(plugin.uiSchema?.widgets?.map((w) => w.type) ?? [])
-            )
-
             return (
               <div
                 key={plugin.id}
@@ -186,29 +179,14 @@ function PluginsCatalogPage() {
                     </p>
                   </div>
 
-                  {/* Widgets summary tags */}
+                  {/* Mini App badges */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                    <span className="rounded-lg bg-slate-800/80 px-2 py-1 text-[10px] font-semibold text-slate-300 border border-slate-700/60">
-                      {widgetsCount} {widgetsCount === 1 ? 'herní prvek' : widgetsCount < 5 ? 'herní prvky' : 'herních prvků'}
+                    <span className="rounded-lg bg-indigo-500/10 px-2 py-1 text-[10px] font-semibold text-indigo-300 border border-indigo-500/20">
+                      ⚡ Mini Appka
                     </span>
-                    {widgetTypes.map((type) => (
-                      <span
-                        key={type}
-                        className="rounded-lg bg-amber-500/10 px-2 py-1 text-[10px] font-medium text-amber-300 border border-amber-500/20 uppercase"
-                      >
-                        {type === 'counter'
-                          ? 'Suroviny'
-                          : type === 'dice_roller'
-                          ? 'Kostky'
-                          : type === 'timer'
-                          ? 'Časomíra'
-                          : type === 'track'
-                          ? 'Stupnice'
-                          : type === 'score_table'
-                          ? 'Skóre'
-                          : 'Pravidla'}
-                      </span>
-                    ))}
+                    <span className="rounded-lg bg-slate-800/80 px-2 py-1 text-[10px] font-medium text-slate-300 border border-slate-700/60">
+                      Izolovaný sandbox
+                    </span>
                   </div>
                 </div>
 

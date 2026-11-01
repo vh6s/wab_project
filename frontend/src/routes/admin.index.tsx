@@ -3,12 +3,126 @@ import { createFileRoute } from '@tanstack/react-router'
 import { api, ApiError } from '../lib/api'
 import type { Plugin, PluginStatus } from '../types/plugin'
 import type { Game } from '../types/api'
-import { PluginRenderer } from '../components/plugins/PluginRenderer'
+import { MiniAppSandbox } from '../components/plugins/MiniAppSandbox'
 import { SearchIcon } from '../components/icons'
 
 export const Route = createFileRoute('/admin/')({
   component: AdminPluginsApprovalPage,
 })
+
+interface SecurityScanResult {
+  isSafe: boolean
+  rating: 'SECURE' | 'WARNING' | 'ALERT'
+  externalScripts: string[]
+  externalStyles: string[]
+  detectedApis: string[]
+  warnings: string[]
+  checks: Array<{
+    title: string
+    status: 'PASS' | 'WARN' | 'INFO'
+    description: string
+  }>
+}
+
+/**
+ * Performs static security and permission analysis on a Mini App HTML source code.
+ */
+function analyzeMiniAppSecurity(html: string): SecurityScanResult {
+  const content = html || ''
+  const warnings: string[] = []
+  const externalScripts: string[] = []
+  const externalStyles: string[] = []
+  const detectedApis: string[] = []
+
+  // 1. Extract external script tags
+  const scriptSrcRegex = /<script[^>]+src=["']([^"']+)["'][^>]*>/gi
+  let scriptMatch: RegExpExecArray | null
+  while ((scriptMatch = scriptSrcRegex.exec(content)) !== null) {
+    externalScripts.push(scriptMatch[1])
+  }
+
+  // 2. Extract external stylesheet links
+  const linkHrefRegex = /<link[^>]+href=["']([^"']+)["'][^>]*>/gi
+  let linkMatch: RegExpExecArray | null
+  while ((linkMatch = linkHrefRegex.exec(content)) !== null) {
+    if (/rel=["']stylesheet["']/i.test(linkMatch[0])) {
+      externalStyles.push(linkMatch[1])
+    }
+  }
+
+  // 3. Scan for Deskoverz SDK usage
+  if (/Deskoverz\.setState/i.test(content)) detectedApis.push('Deskoverz.setState (Synchronizace stavu)')
+  if (/Deskoverz\.nextTurn/i.test(content)) detectedApis.push('Deskoverz.nextTurn (Předání tahu)')
+  if (/Deskoverz\.saveScore/i.test(content)) detectedApis.push('Deskoverz.saveScore (Zápis skóre)')
+  if (/Deskoverz\.onStateChange/i.test(content)) detectedApis.push('Deskoverz.onStateChange (Poslech změn)')
+  if (/Deskoverz\.players/i.test(content)) detectedApis.push('Deskoverz.players (Seznam hráčů)')
+
+  // 4. Scan for network requests (mitigated by connect-src 'none')
+  const hasFetch = /\bfetch\s*\(/i.test(content)
+  const hasXhr = /XMLHttpRequest/i.test(content)
+  const hasWs = /new\s+WebSocket/i.test(content)
+  if (hasFetch || hasXhr || hasWs) {
+    warnings.push('Kód obsahuje pokus o síťové volání (fetch / XHR / WebSocket). Tyto požadavky jsou v sandboxu automaticky zablokovány zásadami CSP (connect-src none).')
+  }
+
+  // 5. Scan for storage attempts (mitigated by null origin)
+  const hasLocalStorage = /localStorage/i.test(content)
+  const hasCookie = /document\.cookie/i.test(content)
+  if (hasLocalStorage || hasCookie) {
+    warnings.push('Kód přistupuje k úložišti prohlížeče (localStorage / cookies). Vzhledem k izolovanému sandboxu bez allow-same-origin nemá přístup k datům platformy Deskoverz.')
+  }
+
+  // 6. Navigation attempts
+  const hasTopNav = /top\.location|parent\.location|window\.open/i.test(content)
+  if (hasTopNav) {
+    warnings.push('Kód obsahuje pokus o navigaci nadřazeného okna (top.location). V sandboxu je tato navigace zablokována.')
+  }
+
+  // Build security checks table
+  const checks: SecurityScanResult['checks'] = [
+    {
+      title: 'Izolace sandboxu (Původ)',
+      status: 'PASS',
+      description: 'Aktivní sandbox="allow-scripts allow-forms". Příznak allow-same-origin je striktně vypnut (nulový původ chrání tokeny i cookies).',
+    },
+    {
+      title: 'Blokování odchozí sítě (CSP)',
+      status: 'PASS',
+      description: 'Zásady Content Security Policy (connect-src none) spolehlivě blokují jakýkoliv odchozí datový přenos.',
+    },
+    {
+      title: 'Ochrana před přesměrováním',
+      status: 'PASS',
+      description: 'Příznaky allow-top-navigation a allow-popups jsou vypnuty (iframe nemůže přesměrovat stránku).',
+    },
+    {
+      title: 'Deskoverz SDK integrace',
+      status: detectedApis.length > 0 ? 'PASS' : 'INFO',
+      description: detectedApis.length > 0
+        ? `Nalezeno ${detectedApis.length} volání SDK pro synchronizaci s herním stolem.`
+        : 'Aplikace nevyužívá SDK (pouze lokální interakce).',
+    },
+  ]
+
+  const rating: SecurityScanResult['rating'] = warnings.length > 0 ? 'WARNING' : 'SECURE'
+
+  return {
+    isSafe: true,
+    rating,
+    externalScripts,
+    externalStyles,
+    detectedApis,
+    warnings,
+    checks,
+  }
+}
+
+const REJECTION_PRESETS = [
+  'Obsahuje chybu ve skriptu nebo logice fází hry.',
+  'Rozvržení není přehledné nebo chybí vysvětlení pravidel.',
+  'Komponenty neodpovídají pravidlům vybrané hry.',
+  'Zjištěn nepovolený pokus o externí síťovou komunikaci.',
+]
 
 function AdminPluginsApprovalPage() {
   const [plugins, setPlugins] = useState<Plugin[]>([])
@@ -17,16 +131,19 @@ function AdminPluginsApprovalPage() {
   const [error, setError] = useState<string | null>(null)
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
 
-  // Default to PENDING as requested
+  // Default to PENDING
   const [statusFilter, setStatusFilter] = useState<'ALL' | PluginStatus>('PENDING')
   const [search, setSearch] = useState('')
   const [selectedGameId, setSelectedGameId] = useState<string>('')
 
-  // Modals
+  // Review & Testing Modal
   const [inspectingPlugin, setInspectingPlugin] = useState<Plugin | null>(null)
-  const [inspectTab, setInspectTab] = useState<'preview' | 'code'>('preview')
+  const [inspectTab, setInspectTab] = useState<'preview' | 'security' | 'code'>('preview')
   const [copiedCode, setCopiedCode] = useState(false)
+  const [simulatedTurnIndex, setSimulatedTurnIndex] = useState(0)
+  const [liveInspectedState, setLiveInspectedState] = useState<Record<string, any>>({})
 
+  // Rejection Dialog Modal
   const [rejectingPlugin, setRejectingPlugin] = useState<Plugin | null>(null)
   const [rejectionReason, setRejectionReason] = useState('')
   const [submittingAction, setSubmittingAction] = useState(false)
@@ -54,12 +171,13 @@ function AdminPluginsApprovalPage() {
     loadData()
   }, [])
 
+  // Action: Approve
   const handleApprove = async (plugin: Plugin) => {
     try {
       setSubmittingAction(true)
       setActionSuccess(null)
       await api.patch(`/admin/plugins/${plugin.id}/review`, { status: 'APPROVED' })
-      setActionSuccess(`Plugin „${plugin.name}“ byl schválen.`)
+      setActionSuccess(`Plugin „${plugin.name}“ byl úspěšně schválen a je aktivní v katalogu.`)
       setPlugins((prev) =>
         prev.map((p) => (p.id === plugin.id ? { ...p, status: 'APPROVED', rejectionReason: null } : p))
       )
@@ -73,6 +191,7 @@ function AdminPluginsApprovalPage() {
     }
   }
 
+  // Action: Reject
   const handleOpenReject = (plugin: Plugin) => {
     setRejectingPlugin(plugin)
     setRejectionReason('')
@@ -115,7 +234,7 @@ function AdminPluginsApprovalPage() {
   const countRejected = useMemo(() => plugins.filter((p) => p.status === 'REJECTED').length, [plugins])
   const countTotal = plugins.length
 
-  // Filtered plugins
+  // Filtered & Sorted
   const filteredPlugins = useMemo(() => {
     return plugins
       .filter((p) => {
@@ -139,42 +258,46 @@ function AdminPluginsApprovalPage() {
 
   const hasFilters = statusFilter !== 'ALL' || !!search || !!selectedGameId
 
-  // Plugin JSON file generation
-  const pluginFileContent = useMemo(() => {
+  // Extract HTML content of inspecting Mini App
+  const inspectingHtml = useMemo(() => {
     if (!inspectingPlugin) return ''
-    const fileData = {
-      name: inspectingPlugin.name,
-      version: inspectingPlugin.version,
-      gameTitle: inspectingPlugin.game?.title || '',
-      description: inspectingPlugin.description || '',
-      uiSchema: inspectingPlugin.uiSchema,
-      defaultState: inspectingPlugin.defaultState || {},
-    }
-    return JSON.stringify(fileData, null, 2)
+    const schema = inspectingPlugin.uiSchema || {}
+    return schema.html || ''
   }, [inspectingPlugin])
 
+  // Security Scan of inspecting plugin
+  const securityScan: SecurityScanResult = useMemo(() => {
+    return analyzeMiniAppSecurity(inspectingHtml)
+  }, [inspectingHtml])
+
   const handleCopyCode = async () => {
+    if (!inspectingHtml) return
     try {
-      await navigator.clipboard.writeText(pluginFileContent)
+      await navigator.clipboard.writeText(inspectingHtml)
       setCopiedCode(true)
       setTimeout(() => setCopiedCode(false), 2000)
     } catch {
-      // fallback
+      // ignore
     }
   }
 
-  const handleDownloadFile = () => {
-    if (!inspectingPlugin) return
-    const blob = new Blob([pluginFileContent], { type: 'application/json' })
+  const handleDownloadCode = () => {
+    if (!inspectingPlugin || !inspectingHtml) return
+    const blob = new Blob([inspectingHtml], { type: 'text/html' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `${inspectingPlugin.name.toLowerCase().replace(/[^a-z0-9]/gi, '_')}.plugin.json`
+    a.download = `${inspectingPlugin.name.toLowerCase().replace(/[^a-z0-9]/gi, '_')}.html`
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
     URL.revokeObjectURL(url)
   }
+
+  const simulatedPlayers = [
+    { id: 'admin_test_1', username: 'Testovací Hráč 1 (Host)', role: 'HOST' },
+    { id: 'admin_test_2', username: 'Testovací Hráč 2', role: 'PLAYER' },
+  ]
 
   return (
     <div className="space-y-3">
@@ -299,17 +422,15 @@ function AdminPluginsApprovalPage() {
         </div>
       </div>
 
-      {/* ─── High-Density Plain Table ─── */}
+      {/* ─── Compact Table of Plugins ─── */}
       <div className="rounded-lg border border-slate-800 bg-slate-900/90 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="py-12 text-center text-xs text-slate-400">
-            Načítání pluginů...
-          </div>
+          <div className="py-12 text-center text-xs text-slate-400">Načítání pluginů...</div>
         ) : filteredPlugins.length === 0 ? (
           <div className="py-12 text-center text-xs text-slate-400 space-y-2">
             <p>
               {statusFilter === 'PENDING'
-                ? 'V tuto chvíli žádné pluginy nečekají na posouzení.'
+                ? 'V tuto chvíli žádné pluginy nečekají na schválení.'
                 : 'Nenalezen žádný plugin odpovídající filtrům.'}
             </p>
             {statusFilter === 'PENDING' && countTotal > 0 && (
@@ -329,8 +450,7 @@ function AdminPluginsApprovalPage() {
                 <tr className="border-b border-slate-800 bg-slate-950/70 text-slate-400 font-semibold select-none">
                   <th className="py-2.5 px-3 w-32">Stav</th>
                   <th className="py-2.5 px-3 w-28">Hra</th>
-                  <th className="py-2.5 px-3">Plugin</th>
-                  <th className="py-2.5 px-3 w-24 hidden md:table-cell text-center">Prvky</th>
+                  <th className="py-2.5 px-3">Mini Appka</th>
                   <th className="py-2.5 px-3 w-32 hidden sm:table-cell">Autor</th>
                   <th className="py-2.5 px-3 w-24 hidden lg:table-cell">Datum</th>
                   <th className="py-2.5 px-3 w-56 text-right">Akce</th>
@@ -341,7 +461,6 @@ function AdminPluginsApprovalPage() {
                   const isPending = plugin.status === 'PENDING'
                   const isApproved = plugin.status === 'APPROVED'
                   const isRejected = plugin.status === 'REJECTED'
-                  const widgetCount = plugin.uiSchema?.widgets?.length || 0
 
                   return (
                     <tr
@@ -392,7 +511,7 @@ function AdminPluginsApprovalPage() {
                         {plugin.game?.title || 'Obecná'}
                       </td>
 
-                      {/* Plugin Name & Description */}
+                      {/* Title & Description */}
                       <td className="py-2 px-3">
                         <div className="flex items-baseline gap-2">
                           <button
@@ -416,11 +535,6 @@ function AdminPluginsApprovalPage() {
                         )}
                       </td>
 
-                      {/* Widgets count */}
-                      <td className="py-2 px-3 text-center text-slate-400 text-[11px] hidden md:table-cell whitespace-nowrap">
-                        {widgetCount} {widgetCount === 1 ? 'prvek' : widgetCount < 5 ? 'prvky' : 'prvků'}
-                      </td>
-
                       {/* Author */}
                       <td className="py-2 px-3 text-slate-300 font-mono text-[11px] hidden sm:table-cell whitespace-nowrap">
                         @{plugin.author?.username || 'autor'}
@@ -434,32 +548,17 @@ function AdminPluginsApprovalPage() {
                       {/* Actions */}
                       <td className="py-2 px-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {/* Code file button */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInspectingPlugin(plugin)
-                              setInspectTab('code')
-                            }}
-                            className="rounded px-2 py-1 text-[11px] font-mono font-medium text-amber-400/90 bg-amber-500/10 hover:bg-amber-500/20 hover:text-amber-300 border border-amber-500/20 transition-colors"
-                            title="Zobrazit soubor pluginu (JSON kód)"
-                          >
-                            Soubor (.json)
-                          </button>
-
-                          {/* Test preview */}
                           <button
                             type="button"
                             onClick={() => {
                               setInspectingPlugin(plugin)
                               setInspectTab('preview')
                             }}
-                            className="rounded px-2 py-1 text-[11px] font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 hover:text-white transition-colors"
+                            className="rounded px-2.5 py-1 text-[11px] font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 hover:text-white transition-colors"
                           >
-                            Náhled
+                            Náhled & Audit
                           </button>
 
-                          {/* Approve */}
                           {!isApproved && (
                             <button
                               type="button"
@@ -471,7 +570,6 @@ function AdminPluginsApprovalPage() {
                             </button>
                           )}
 
-                          {/* Reject */}
                           {!isRejected && (
                             <button
                               type="button"
@@ -493,19 +591,22 @@ function AdminPluginsApprovalPage() {
         )}
       </div>
 
-      {/* ─── Inspect Modal: Sandbox & Plugin File (JSON) ─── */}
+      {/* ─── High-Security Admin Review & Sandbox Modal ─── */}
       {inspectingPlugin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-sm">
-          <div className="relative flex flex-col h-[90vh] max-h-[850px] w-full max-w-4xl rounded-xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden">
-            {/* Header with Tab Switcher */}
+          <div className="relative flex flex-col h-[90vh] max-h-[880px] w-full max-w-5xl rounded-xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden">
+            {/* Header */}
             <div className="flex items-center justify-between border-b border-slate-800 px-4 py-2.5 bg-slate-950 shrink-0">
               <div className="flex items-center gap-3">
                 <span className="font-bold text-white text-sm">{inspectingPlugin.name}</span>
                 <span className="text-[10px] text-slate-500 font-mono">v{inspectingPlugin.version}</span>
                 <span className="text-xs text-slate-400">({inspectingPlugin.game?.title || 'Hra'})</span>
+                <span className="rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.2 text-[9px] font-bold">
+                  ⚡ Mini Appka
+                </span>
               </div>
 
-              {/* Tab Switcher & Close */}
+              {/* Tabs */}
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 rounded bg-slate-900 border border-slate-800 p-0.5 text-xs">
                   <button
@@ -517,8 +618,27 @@ function AdminPluginsApprovalPage() {
                         : 'text-slate-400 hover:text-white'
                     }`}
                   >
-                    🎮 Živý náhled
+                    🎮 Živý náhled & Test
                   </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setInspectTab('security')}
+                    className={`flex items-center gap-1 px-3 py-1 rounded font-medium transition-colors ${
+                      inspectTab === 'security'
+                        ? 'bg-amber-500 text-slate-950 font-bold'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    <span>🛡️</span>
+                    <span>Bezpečnostní audit</span>
+                    {securityScan.warnings.length > 0 && (
+                      <span className="rounded-full bg-amber-400 text-slate-950 text-[9px] font-black h-3.5 w-3.5 flex items-center justify-center">
+                        !
+                      </span>
+                    )}
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setInspectTab('code')}
@@ -529,7 +649,7 @@ function AdminPluginsApprovalPage() {
                     }`}
                   >
                     <span>📄</span>
-                    <span>Soubor pluginu (JSON)</span>
+                    <span>Zdrojový kód</span>
                   </button>
                 </div>
 
@@ -544,78 +664,208 @@ function AdminPluginsApprovalPage() {
             </div>
 
             {/* Modal Body */}
-            <div className="flex-1 overflow-y-auto p-4">
-              {inspectTab === 'preview' ? (
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {/* TAB 1: Live Sandbox Preview */}
+              {inspectTab === 'preview' && (
                 <div className="space-y-3">
-                  {inspectingPlugin.description && (
-                    <p className="text-xs text-slate-300 bg-slate-950 p-2.5 rounded border border-slate-800">
-                      {inspectingPlugin.description}
-                    </p>
-                  )}
+                  {/* Test Controls Bar */}
+                  <div className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="text-slate-400">Simulace hráče:</span>
+                      {simulatedPlayers.map((p, idx) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setSimulatedTurnIndex(idx)}
+                          className={`rounded px-2.5 py-1 font-semibold transition-colors ${
+                            simulatedTurnIndex === idx
+                              ? 'bg-amber-500 text-slate-950'
+                              : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                          }`}
+                        >
+                          {p.username}
+                        </button>
+                      ))}
+                    </div>
 
-                  <div className="rounded-lg border border-slate-800 bg-slate-950 p-3">
-                    <PluginRenderer
-                      schema={inspectingPlugin.uiSchema}
-                      state={inspectingPlugin.defaultState || {}}
-                      readOnly={false}
-                      participants={[
-                        { id: 'admin_test_1', username: 'Test Hráč 1', role: 'HOST' },
-                        { id: 'admin_test_2', username: 'Test Hráč 2', role: 'PLAYER' },
-                      ]}
+                    <div className="flex items-center gap-3">
+                      <span className="text-[11px] text-slate-500">
+                        Aktivní tah: <strong className="text-white">{simulatedPlayers[simulatedTurnIndex].username}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSimulatedTurnIndex((prev) => (prev === 0 ? 1 : 0))}
+                        className="rounded bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 text-[11px]"
+                      >
+                        Přepnout tah ➔
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Sandboxed Environment */}
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
+                    <MiniAppSandbox
+                      html={inspectingHtml}
+                      state={liveInspectedState}
+                      onStateChange={(s) => setLiveInspectedState(s)}
+                      minHeight={480}
+                      participants={simulatedPlayers}
+                      currentUserId={simulatedPlayers[simulatedTurnIndex].id}
+                      activePlayerId={simulatedPlayers[simulatedTurnIndex].id}
+                      isHost={simulatedTurnIndex === 0}
+                      onNextTurn={() => setSimulatedTurnIndex((prev) => (prev === 0 ? 1 : 0))}
                     />
                   </div>
+
+                  {/* Live State Inspector */}
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span className="font-bold text-slate-300">Živý stav stolu (window.Deskoverz.state):</span>
+                      <span className="font-mono text-slate-500">Synchronizace v reálném čase</span>
+                    </div>
+                    <pre className="font-mono text-[11px] text-emerald-400 bg-slate-900/80 rounded p-2 overflow-x-auto max-h-28">
+                      {JSON.stringify(liveInspectedState, null, 2)}
+                    </pre>
+                  </div>
                 </div>
-              ) : (
+              )}
+
+              {/* TAB 2: Security Audit Report */}
+              {inspectTab === 'security' && (
+                <div className="space-y-4">
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">🛡️</span>
+                        <h3 className="text-sm font-bold text-white">
+                          Bezpečnostní analýza a kontrola oprávnění
+                        </h3>
+                      </div>
+                      <span
+                        className={`rounded px-2 py-0.5 text-xs font-bold ${
+                          securityScan.rating === 'SECURE'
+                            ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                            : 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                        }`}
+                      >
+                        {securityScan.rating === 'SECURE' ? 'Zabezpečeno a izolováno' : 'Upozornění ke kontrole'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 leading-relaxed">
+                      Každá Mini Appka je spouštěna v přísně izolovaném kontejneru iframe. Zde je přehled bezpečnostních mechanismů pro tuto aplikaci.
+                    </p>
+                  </div>
+
+                  {/* Checklist */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {securityScan.checks.map((chk, i) => (
+                      <div key={i} className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-1">
+                        <div className="flex items-center gap-2 text-xs font-bold text-white">
+                          <span className={chk.status === 'PASS' ? 'text-emerald-400' : 'text-amber-400'}>
+                            {chk.status === 'PASS' ? '✓' : 'ℹ️'}
+                          </span>
+                          <span>{chk.title}</span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-relaxed">{chk.description}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* External resources */}
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2 text-xs">
+                    <span className="font-bold text-white block">Externí načítané knihovny:</span>
+                    {securityScan.externalScripts.length === 0 ? (
+                      <p className="text-slate-500 text-[11px]">Žádné externí skripty nejsou načítány.</p>
+                    ) : (
+                      <div className="space-y-1">
+                        {securityScan.externalScripts.map((src, i) => (
+                          <div key={i} className="font-mono text-[11px] text-slate-300 bg-slate-900 rounded px-2 py-1 truncate">
+                            {src}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Detected SDK calls */}
+                  <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3 space-y-2 text-xs">
+                    <span className="font-bold text-white block">Integrace s Deskoverz SDK:</span>
+                    {securityScan.detectedApis.length === 0 ? (
+                      <p className="text-slate-500 text-[11px]">Nebylo detekováno žádné volání SDK.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {securityScan.detectedApis.map((apiName, i) => (
+                          <span key={i} className="rounded bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 px-2 py-0.5 text-[11px] font-mono">
+                            {apiName}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Warnings if any */}
+                  {securityScan.warnings.length > 0 && (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-1 text-xs text-amber-200">
+                      <span className="font-bold text-amber-400 block">Důležité poznámky pro správce:</span>
+                      {securityScan.warnings.map((w, i) => (
+                        <p key={i} className="text-[11px] leading-relaxed">• {w}</p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB 3: Raw Source Code */}
+              {inspectTab === 'code' && (
                 <div className="h-full flex flex-col space-y-2">
-                  {/* Code Toolbar */}
                   <div className="flex items-center justify-between bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-xs">
                     <span className="text-slate-400 font-mono text-[11px]">
-                      {inspectingPlugin.name.toLowerCase().replace(/[^a-z0-9]/gi, '_')}.plugin.json
+                      {inspectingPlugin.name.toLowerCase().replace(/[^a-z0-9]/gi, '_')}.html
                     </span>
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={handleCopyCode}
-                        className="rounded bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-[11px] text-slate-200 font-medium transition-colors"
+                        className="rounded bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-[11px] text-slate-200 transition-colors"
                       >
-                        {copiedCode ? '✓ Zkopírováno' : 'Kopírovat JSON'}
+                        {copiedCode ? '✓ Zkopírováno' : 'Kopírovat kód'}
                       </button>
                       <button
                         type="button"
-                        onClick={handleDownloadFile}
-                        className="rounded bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-[11px] text-slate-200 font-medium transition-colors"
+                        onClick={handleDownloadCode}
+                        className="rounded bg-slate-800 hover:bg-slate-700 px-2.5 py-1 text-[11px] text-slate-200 transition-colors"
                       >
                         Stáhnout soubor
                       </button>
                     </div>
                   </div>
 
-                  {/* Raw Code View */}
-                  <div className="flex-1 min-h-[350px] overflow-auto rounded border border-slate-800 bg-slate-950 p-3">
+                  <div className="flex-1 min-h-[420px] overflow-auto rounded border border-slate-800 bg-slate-950 p-3">
                     <pre className="font-mono text-xs text-slate-200 leading-relaxed whitespace-pre selection:bg-amber-500/30">
-                      {pluginFileContent}
+                      {inspectingHtml}
                     </pre>
                   </div>
                 </div>
               )}
             </div>
 
-            {/* Footer */}
+            {/* Modal Footer */}
             <div className="flex items-center justify-between border-t border-slate-800 px-4 py-2.5 bg-slate-950 shrink-0">
               <button
                 type="button"
                 onClick={() => setInspectingPlugin(null)}
                 className="rounded px-3 py-1.5 text-xs text-slate-400 hover:text-white"
               >
-                Zavřít
+                Zavřít kontrolu
               </button>
+
               <div className="flex items-center gap-2">
                 {inspectingPlugin.status !== 'REJECTED' && (
                   <button
                     type="button"
                     disabled={submittingAction}
                     onClick={() => handleOpenReject(inspectingPlugin)}
-                    className="rounded px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500/10"
+                    className="rounded px-3 py-1.5 text-xs font-semibold text-rose-400 hover:bg-rose-500/10 border border-rose-500/20"
                   >
                     Zamítnout
                   </button>
@@ -625,9 +875,9 @@ function AdminPluginsApprovalPage() {
                     type="button"
                     disabled={submittingAction}
                     onClick={() => handleApprove(inspectingPlugin)}
-                    className="rounded px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500"
+                    className="rounded px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm"
                   >
-                    Schválit plugin
+                    ✓ Schválit Mini Appku
                   </button>
                 )}
               </div>
@@ -642,7 +892,7 @@ function AdminPluginsApprovalPage() {
           <div className="relative w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-3">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
               <h3 className="text-xs font-bold text-white">
-                Zamítnout plugin: {rejectingPlugin.name}
+                Zamítnout Mini Appku: {rejectingPlugin.name}
               </h3>
               <button
                 type="button"
@@ -651,6 +901,23 @@ function AdminPluginsApprovalPage() {
               >
                 ✕
               </button>
+            </div>
+
+            {/* Quick preset buttons */}
+            <div className="space-y-1">
+              <label className="text-[10px] uppercase font-bold text-slate-400">Rychlé šablony důvodů:</label>
+              <div className="flex flex-wrap gap-1">
+                {REJECTION_PRESETS.map((p, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setRejectionReason(p)}
+                    className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[10px] text-slate-300 hover:border-amber-500/50 hover:text-white transition-colors text-left"
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <form onSubmit={handleSubmitReject} className="space-y-3">

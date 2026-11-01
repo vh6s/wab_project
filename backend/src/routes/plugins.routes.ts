@@ -48,16 +48,7 @@ const router = Router();
  *               uiSchema:
  *                 type: object
  *                 example:
- *                   layout: grid
- *                   widgets:
- *                     - type: counter
- *                       id: megacredits
- *                       label: MegaCredits
- *                       min: 0
- *                     - type: counter
- *                       id: steel
- *                       label: Steel
- *                       min: 0
+ *                   html: "<!DOCTYPE html><html><head><script src=\"https://cdn.tailwindcss.com\"></script></head><body class=\"bg-slate-950 text-white\">...</body></html>"
  *               defaultState:
  *                 type: object
  *                 example:
