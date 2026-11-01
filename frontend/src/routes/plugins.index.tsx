@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api'
 import type { Plugin, PluginsListResponse } from '../types/plugin'
 import type { Game } from '../types/api'
 import { SearchIcon, PlusCircleIcon, DiceIcon, SwordsIcon } from '../components/icons'
+import { PluginCatalogGuide } from '../components/plugins/PluginCatalogGuide'
 
 export const Route = createFileRoute('/plugins/')({
   component: PluginsCatalogPage,
@@ -72,10 +73,13 @@ function PluginsCatalogPage() {
             className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all active:scale-95 whitespace-nowrap"
           >
             <PlusCircleIcon className="h-4 w-4" />
-            <span>Vytvořit vlastní plugin</span>
+            <span>Vytvořit Mini Appku</span>
           </Link>
         </div>
       </div>
+
+      {/* Quick Guide: How it works in 3 easy steps */}
+      <PluginCatalogGuide />
 
       {/* Filter and Search Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

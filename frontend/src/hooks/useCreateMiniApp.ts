@@ -2,11 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { api, ApiError } from '../lib/api'
 import type { Game } from '../types/api'
-import { MINIAPP_TEMPLATES, type MiniAppTemplate } from '../lib/miniapp-templates'
 import { useAuth } from '../context/AuthContext'
 import { buildMiniAppAiPrompt, parseMiniAppInput } from '../lib/miniapp-helpers'
 
-export function useCreateMiniApp() {
+export function useCreateMiniApp(initialGameId?: string) {
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -14,23 +13,18 @@ export function useCreateMiniApp() {
   const gameSelectRef = useRef<HTMLSelectElement | null>(null)
   const codeTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
-  // 2-step state
-  const [currentStep, setCurrentStep] = useState<1 | 2>(1)
-
   // Catalog games
   const [games, setGames] = useState<Game[]>([])
   const [loadingGames, setLoadingGames] = useState(true)
 
-  // Step 1: Form Fields
+  // Form Fields - empty by default
   const [selectedGameId, setSelectedGameId] = useState<string>('')
   const [name, setName] = useState<string>('')
   const [description, setDescription] = useState<string>('')
   const [version, setVersion] = useState<string>('1.0.0')
 
-  // Validation errors
+  // Validation & AI Prompt
   const [fieldErrors, setFieldErrors] = useState<{ game?: string; name?: string; code?: string }>({})
-
-  // AI Prompt Generator
   const [aiGameTitle, setAiGameTitle] = useState<string>('Kostky')
   const [aiIdea, setAiIdea] = useState<string>('')
   const [aiFeatures, setAiFeatures] = useState<string[]>([
@@ -40,8 +34,8 @@ export function useCreateMiniApp() {
   ])
   const [copiedPrompt, setCopiedPrompt] = useState(false)
 
-  // Step 2: Upload & Paste Code
-  const [htmlCode, setHtmlCode] = useState<string>(MINIAPP_TEMPLATES[0].html)
+  // Upload & Paste Code - empty by default
+  const [htmlCode, setHtmlCode] = useState<string>('')
   const [pasteInput, setPasteInput] = useState<string>('')
   const [importStatus, setImportStatus] = useState<{ success: boolean; message: string } | null>(null)
 
@@ -50,17 +44,26 @@ export function useCreateMiniApp() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null)
 
-  // Fetch games
+  // Fetch games & preselect if provided via URL
   useEffect(() => {
     async function loadGames() {
       try {
         const res = await api.get<{ games?: Game[] } | Game[]>('/games')
         const items = Array.isArray(res) ? res : res.games ?? []
         setGames(items)
-        if (items.length > 0) {
+
+        const queryGameId =
+          initialGameId ||
+          (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('gameId') : null)
+
+        const matched = queryGameId ? items.find((g) => g.id === queryGameId) : null
+
+        if (matched) {
+          setSelectedGameId(matched.id)
+          setAiGameTitle(matched.title)
+        } else if (items.length > 0) {
           setSelectedGameId(items[0].id)
           setAiGameTitle(items[0].title)
-          setName(`${items[0].title} Mini App`)
         }
       } catch (err: unknown) {
         console.error(err)
@@ -69,7 +72,7 @@ export function useCreateMiniApp() {
       }
     }
     loadGames()
-  }, [])
+  }, [initialGameId])
 
   // Sync game selection
   const handleSelectGame = (gameId: string) => {
@@ -81,32 +84,7 @@ export function useCreateMiniApp() {
     const g = games.find((item) => item.id === gameId)
     if (g) {
       setAiGameTitle(g.title)
-      if (!name || name.endsWith('Mini App')) {
-        setName(`${g.title} Mini App`)
-        if (fieldErrors.name) {
-          setFieldErrors((prev) => ({ ...prev, name: undefined }))
-        }
-      }
     }
-  }
-
-  // Load a template
-  const handleApplyTemplate = (tmpl: MiniAppTemplate) => {
-    setHtmlCode(tmpl.html)
-    setName(tmpl.name)
-    setDescription(tmpl.description)
-    setVersion(tmpl.version)
-    setFieldErrors({})
-    setSubmitError(null)
-    const matchingGame = games.find((g) => g.title.toLowerCase().includes(tmpl.gameTitle.toLowerCase()))
-    if (matchingGame) {
-      setSelectedGameId(matchingGame.id)
-      setAiGameTitle(matchingGame.title)
-    }
-    setImportStatus({
-      success: true,
-      message: `Vzorová Mini App „${tmpl.name}“ byla úspěšně načtena.`,
-    })
   }
 
   // Handle parse
@@ -128,12 +106,15 @@ export function useCreateMiniApp() {
 
     if (res.data.gameTitle && !selectedGameId) {
       const match = games.find((g) => g.title.toLowerCase().includes(res.data!.gameTitle!.toLowerCase()))
-      if (match) setSelectedGameId(match.id)
+      if (match) {
+        setSelectedGameId(match.id)
+        setAiGameTitle(match.title)
+      }
     }
 
     setImportStatus({
       success: true,
-      message: 'HTML kód Mini Appky byl úspěšně zvalidován a připraven k odeslání.',
+      message: 'HTML kód Mini Appky byl úspěšně načten a zvalidován.',
     })
   }
 
@@ -159,19 +140,36 @@ export function useCreateMiniApp() {
     }
   }
 
-  // Move to Step 2
-  const handleProceedToStep2 = () => {
-    const errs: { game?: string; name?: string } = {}
+  // Submit plugin with strict validation
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
 
-    if (!selectedGameId) errs.game = 'Vyberte prosím deskovou hru ze seznamu.'
-    if (!name.trim()) errs.name = 'Zadejte prosím název Mini Appky.'
+    // Auto-parse pasted code if user didn't click "Načíst HTML kód" button
+    let effectiveHtml = htmlCode.trim()
+    if (!effectiveHtml && pasteInput.trim()) {
+      const parsed = parseMiniAppInput(pasteInput.trim())
+      if (parsed.success && parsed.data) {
+        effectiveHtml = parsed.data.html
+        setHtmlCode(parsed.data.html)
+        if (!name && parsed.data.name) setName(parsed.data.name)
+      }
+    }
 
-    if (Object.keys(errs).length > 0) {
+    const errs: { game?: string; name?: string; code?: string } = {}
+    if (!selectedGameId) errs.game = 'Vyberte cílovou deskovou hru ze seznamu.'
+    if (!name.trim()) errs.name = 'Zadejte název Mini Appky.'
+    if (!effectiveHtml) errs.code = 'Nahrajte soubor .html nebo vložte HTML kód aplikace.'
+
+    // If anything is missing, NEVER submit or redirect!
+    if (errs.game || errs.name || errs.code) {
       setFieldErrors(errs)
-      setSubmitError('Před pokračováním prosím doplňte chybějící údaje (zvýrazněno červeně).')
+      setSubmitError('Před odesláním musíte zadat název a nahrát soubor .html nebo kód.')
       if (errs.name && nameInputRef.current) {
         nameInputRef.current.focus()
         nameInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      } else if (errs.code && codeTextareaRef.current) {
+        codeTextareaRef.current.focus()
+        codeTextareaRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
       } else if (errs.game && gameSelectRef.current) {
         gameSelectRef.current.focus()
         gameSelectRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -179,37 +177,8 @@ export function useCreateMiniApp() {
       return
     }
 
-    setFieldErrors({})
-    setSubmitError(null)
-    setCurrentStep(2)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
-
-  // Submit plugin
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
     if (!isAuthenticated) {
-      navigate({ to: '/login' })
-      return
-    }
-
-    const errs: { game?: string; name?: string; code?: string } = {}
-    if (!selectedGameId) errs.game = 'Vyberte deskovou hru v 1. kroku.'
-    if (!name.trim()) errs.name = 'Zadejte název Mini Appky v 1. kroku.'
-    if (!htmlCode.trim()) errs.code = 'Nahrajte soubor .html nebo vložte HTML kód Mini Appky.'
-
-    if (errs.game || errs.name) {
-      setFieldErrors(errs)
-      setSubmitError('V 1. kroku chybí povinné údaje.')
-      setCurrentStep(1)
-      return
-    }
-
-    if (errs.code) {
-      setFieldErrors(errs)
-      setSubmitError('Mini Appka musí obsahovat validní HTML kód.')
-      codeTextareaRef.current?.focus()
-      codeTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      setSubmitError('Pro odeslání Mini Appky ke schválení se musíte nejprve přihlásit.')
       return
     }
 
@@ -224,7 +193,7 @@ export function useCreateMiniApp() {
         version: version.trim() || '1.0.0',
         gameId: selectedGameId,
         uiSchema: {
-          html: htmlCode,
+          html: effectiveHtml,
         },
         defaultState: {},
       }
@@ -247,8 +216,6 @@ export function useCreateMiniApp() {
     nameInputRef,
     gameSelectRef,
     codeTextareaRef,
-    currentStep,
-    setCurrentStep,
     games,
     loadingGames,
     selectedGameId,
@@ -274,12 +241,9 @@ export function useCreateMiniApp() {
     setSubmitError,
     submitSuccess,
     handleSelectGame,
-    handleApplyTemplate,
     handleProcessInput,
     handleFileUpload,
     handleCopyPrompt,
-    handleProceedToStep2,
     handleSubmit,
   }
 }
-
