@@ -88,7 +88,7 @@ export async function updateGameState(
   }
 
   const current = (existingSession.gameState && typeof existingSession.gameState === 'object')
-    ? (existingSession.gameState as Record<string, any>)
+    ? (existingSession.gameState as Record<string, unknown>)
     : {};
 
   const mergedState = {
@@ -212,10 +212,10 @@ export async function getSessionTurn(req: Request, res: Response): Promise<void>
   }
 
   const rawState = (session.gameState && typeof session.gameState === 'object')
-    ? (session.gameState as Record<string, any>)
+    ? (session.gameState as Record<string, unknown>)
     : {};
 
-  let turnState: SessionTurnState = rawState.turn;
+  let turnState: SessionTurnState = (rawState.turn as SessionTurnState | undefined) || buildDefaultTurnState(session.participants, session.hostId);
 
   if (!turnState || !turnState.turnOrder || turnState.turnOrder.length === 0) {
     turnState = buildDefaultTurnState(session.participants, session.hostId);
@@ -303,15 +303,15 @@ export async function nextSessionTurn(req: Request, res: Response): Promise<void
   }
 
   const rawState = (session.gameState && typeof session.gameState === 'object')
-    ? (session.gameState as Record<string, any>)
+    ? (session.gameState as Record<string, unknown>)
     : {};
 
-  if (rawState.isPaused) {
+  if (Boolean(rawState.isPaused)) {
     res.status(400).json({ error: 'Hra je momentálně pozastavena. Pro pokračování v tazích nejprve obnovte hru.' });
     return;
   }
 
-  let turnState: SessionTurnState = rawState.turn;
+  let turnState: SessionTurnState = (rawState.turn as SessionTurnState | undefined) || buildDefaultTurnState(session.participants, session.hostId);
 
   if (!turnState || !turnState.turnOrder || turnState.turnOrder.length === 0) {
     turnState = buildDefaultTurnState(session.participants, session.hostId);
@@ -342,7 +342,7 @@ export async function nextSessionTurn(req: Request, res: Response): Promise<void
     turnStartedAt: new Date().toISOString(),
   };
 
-  const updatedGameState: Record<string, any> = {
+  const updatedGameState: Record<string, unknown> = {
     ...rawState,
     turn: newTurnState,
     game_round: nextRoundNumber,
@@ -418,10 +418,10 @@ export async function setSessionTurn(
   }
 
   const rawState = (session.gameState && typeof session.gameState === 'object')
-    ? (session.gameState as Record<string, any>)
+    ? (session.gameState as Record<string, unknown>)
     : {};
 
-  let turnState: SessionTurnState = rawState.turn || buildDefaultTurnState(session.participants, session.hostId);
+  let turnState: SessionTurnState = (rawState.turn as SessionTurnState | undefined) || buildDefaultTurnState(session.participants, session.hostId);
 
   if (turnOrderUserIds && turnOrderUserIds.length > 0) {
     const participantMap = new Map(session.participants.map((p) => [p.userId, p.user]));

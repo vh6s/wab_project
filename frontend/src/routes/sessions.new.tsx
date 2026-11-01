@@ -356,7 +356,7 @@ function CreateSessionPage() {
             </label>
             <select
               value={experienceLevel}
-              onChange={(e) => setExperienceLevel(e.target.value as any)}
+              onChange={(e) => setExperienceLevel(e.target.value as 'ALL' | 'BEGINNER' | 'EXPERIENCED' | 'COMPETITIVE')}
               className="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
             >
               <option value="ALL">Všichni vítáni</option>

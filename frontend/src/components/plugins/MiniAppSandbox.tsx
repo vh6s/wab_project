@@ -9,8 +9,8 @@ export interface MiniAppParticipant {
 
 export interface MiniAppSandboxProps {
   html: string
-  state?: Record<string, any>
-  onStateChange?: (newState: Record<string, any>) => void
+  state?: Record<string, unknown>
+  onStateChange?: (newState: Record<string, unknown>) => void
   readOnly?: boolean
   currentUserId?: string
   participants?: MiniAppParticipant[]
@@ -27,7 +27,7 @@ export interface MiniAppSandboxProps {
  * Sanitizes and validates incoming state from the sandboxed iframe
  * to prevent prototype pollution or excessively large payloads.
  */
-function sanitizeState(raw: any): Record<string, any> | null {
+function sanitizeState(raw: unknown): Record<string, unknown> | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null
   }
@@ -38,11 +38,11 @@ function sanitizeState(raw: any): Record<string, any> | null {
       console.warn('MiniApp state payload exceeds maximum limit of 64KB.')
       return null
     }
-    const parsed = JSON.parse(jsonString)
+    const parsed = JSON.parse(jsonString) as Record<string, unknown>
     // Prototype pollution prevention
-    delete (parsed as any).__proto__
-    delete (parsed as any).constructor
-    delete (parsed as any).prototype
+    delete parsed.__proto__
+    delete parsed.constructor
+    delete parsed.prototype
     return parsed
   } catch {
     return null
@@ -53,7 +53,7 @@ function sanitizeState(raw: any): Record<string, any> | null {
  * Deskoverz Client SDK script injected into the sandboxed iframe.
  * Exposes window.Deskoverz to the Mini App code.
  */
-function buildSdkScript(initialState: Record<string, any>, initialContext: Record<string, any>): string {
+function buildSdkScript(initialState: Record<string, unknown>, initialContext: Record<string, unknown>): string {
   const serializedState = JSON.stringify(initialState).replace(/<\/script>/gi, '<\\/script>')
   const serializedContext = JSON.stringify(initialContext).replace(/<\/script>/gi, '<\\/script>')
 
@@ -163,8 +163,8 @@ function buildSdkScript(initialState: Record<string, any>, initialContext: Recor
  */
 function prepareSandboxedHtml(
   rawHtml: string,
-  state: Record<string, any>,
-  context: Record<string, any>
+  state: Record<string, unknown>,
+  context: Record<string, unknown>
 ): string {
   const sdkScript = buildSdkScript(state, context)
 
@@ -203,7 +203,7 @@ export function MiniAppSandbox({
   minHeight = 480,
 }: MiniAppSandboxProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const [internalState, setInternalState] = useState<Record<string, any>>({})
+  const [internalState, setInternalState] = useState<Record<string, unknown>>({})
   const currentState = externalState ?? internalState
   const [isIframeReady, setIsIframeReady] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)

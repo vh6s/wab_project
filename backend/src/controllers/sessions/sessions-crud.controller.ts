@@ -160,7 +160,7 @@ export async function createSession(
 export async function getSessions(req: Request, res: Response): Promise<void> {
   const { gameId, status, locationType, experienceLevel, search } = req.query;
 
-  const whereClause: any = {
+  const whereClause: Prisma.GameSessionWhereInput = {
     isPublic: true,
   };
 
@@ -274,7 +274,7 @@ export async function getMySessions(req: Request, res: Response): Promise<void> 
   const userId = req.user!.id;
   const { filter } = req.query;
 
-  const participantWhere: any = { userId };
+  const participantWhere: Prisma.SessionParticipantWhereInput = { userId };
 
   if (filter === 'hosted') {
     participantWhere.role = 'HOST';

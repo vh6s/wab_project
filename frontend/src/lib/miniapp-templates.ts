@@ -5,7 +5,7 @@ export interface MiniAppTemplate {
   description: string
   version: string
   html: string
-  defaultState: Record<string, any>
+  defaultState: Record<string, unknown>
 }
 
 export const KCD_FARKLE_MINIAPP_HTML = `<!DOCTYPE html>

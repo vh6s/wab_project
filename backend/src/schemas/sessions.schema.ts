@@ -26,7 +26,7 @@ export const updateSessionStatusSchema = z.object({
 });
 
 export const updateGameStateSchema = z.object({
-  gameState: z.record(z.string(), z.any()),
+  gameState: z.record(z.string(), z.unknown()),
 });
 
 export const createSessionMessageSchema = z.object({

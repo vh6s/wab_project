@@ -25,7 +25,7 @@ export interface Plugin {
   status: PluginStatus
   rejectionReason: string | null
   uiSchema: PluginUiSchema
-  defaultState: Record<string, any> | null
+  defaultState: Record<string, unknown> | null
   createdAt: string
   updatedAt: string
   _count?: {
@@ -39,7 +39,7 @@ export interface CreatePluginPayload {
   version?: string
   gameId: string
   uiSchema: PluginUiSchema
-  defaultState?: Record<string, any>
+  defaultState?: Record<string, unknown>
 }
 
 export interface PluginsListResponse {

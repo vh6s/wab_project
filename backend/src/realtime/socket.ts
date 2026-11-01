@@ -124,7 +124,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       'chat:send',
       async (
         { sessionId, content }: { sessionId: string; content: string },
-        callback?: (response: { status: string; message?: any; error?: string }) => void
+        callback?: (response: { status: string; message?: unknown; error?: string }) => void
       ) => {
         try {
           if (!sessionId || !content || content.trim() === '') {
@@ -169,7 +169,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
           io?.to(`session:${sessionId}`).emit('chat:newMessage', savedMessage);
 
           if (callback) callback({ status: 'ok', message: savedMessage });
-        } catch (err: any) {
+        } catch (err: unknown) {
           console.error('[Socket.io] Chat error:', err);
           if (callback) callback({ status: 'error', error: 'Internal server error.' });
         }
@@ -180,7 +180,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
     socket.on(
       'game:updateState',
       async (
-        { sessionId, gameState }: { sessionId: string; gameState: Record<string, any> },
+        { sessionId, gameState }: { sessionId: string; gameState: Record<string, unknown> },
         callback?: (response: { status: string; error?: string }) => void
       ) => {
         try {
@@ -206,7 +206,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
           // Persist updated gameState in DB
           await prisma.gameSession.update({
             where: { id: sessionId },
-            data: { gameState },
+            data: { gameState: gameState as unknown as Prisma.InputJsonValue },
           });
 
           // Broadcast state to all other players in the session
@@ -217,7 +217,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
           });
 
           if (callback) callback({ status: 'ok' });
-        } catch (err: any) {
+        } catch (err: unknown) {
           console.error('[Socket.io] Game state error:', err);
           if (callback) callback({ status: 'error', error: 'Failed to update game state.' });
         }
@@ -229,7 +229,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       'game:nextTurn',
       async (
         { sessionId }: { sessionId: string },
-        callback?: (response: { status: string; turn?: any; error?: string }) => void
+        callback?: (response: { status: string; turn?: unknown; error?: string }) => void
       ) => {
         try {
           if (!sessionId) {
@@ -262,10 +262,18 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
 
           const rawState =
             session.gameState && typeof session.gameState === 'object'
-              ? (session.gameState as Record<string, any>)
+              ? (session.gameState as Record<string, unknown>)
               : {};
 
-          let turnState = rawState.turn;
+          let turnState = rawState.turn as {
+            currentUserId?: string;
+            currentUsername?: string;
+            roundNumber?: number;
+            turnIndex?: number;
+            turnOrder?: Array<{ userId: string; username: string; avatarUrl?: string | null }>;
+            turnStartedAt?: string;
+          } | undefined;
+
           if (!turnState || !turnState.turnOrder || turnState.turnOrder.length === 0) {
             const sorted = [...session.participants].sort((a, b) => {
               if (a.userId === session.hostId) return -1;
@@ -286,6 +294,10 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
             };
           }
 
+          const turnOrder = turnState.turnOrder;
+          const turnIndex = typeof turnState.turnIndex === 'number' ? turnState.turnIndex : 0;
+          const roundNumber = typeof turnState.roundNumber === 'number' ? turnState.roundNumber : 1;
+
           const isCurrent = turnState.currentUserId === user.id;
           const isHost = session.hostId === user.id;
           const isAdmin = user.role === 'ADMIN';
@@ -295,9 +307,14 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
             return;
           }
 
-          const nextIndex = (turnState.turnIndex + 1) % turnState.turnOrder.length;
-          const nextRound = nextIndex === 0 ? turnState.roundNumber + 1 : turnState.roundNumber;
-          const nextPlayer = turnState.turnOrder[nextIndex];
+          if (!turnOrder || turnOrder.length === 0) {
+            if (callback) callback({ status: 'error', error: 'No players in turn order.' });
+            return;
+          }
+
+          const nextIndex = (turnIndex + 1) % turnOrder.length;
+          const nextRound = nextIndex === 0 ? roundNumber + 1 : roundNumber;
+          const nextPlayer = turnOrder[nextIndex]!;
 
           const newTurn = {
             ...turnState,
@@ -308,7 +325,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
             turnStartedAt: new Date().toISOString(),
           };
 
-          const updatedGameState: Record<string, any> = {
+          const updatedGameState: Record<string, unknown> = {
             ...rawState,
             turn: newTurn,
             game_round: nextRound,
@@ -336,7 +353,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
           });
 
           if (callback) callback({ status: 'ok', turn: newTurn });
-        } catch (err: any) {
+        } catch (err: unknown) {
           console.error('[Socket.io] nextTurn error:', err);
           if (callback) callback({ status: 'error', error: 'Failed to advance turn.' });
         }
@@ -442,7 +459,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
               existingParticipants,
             });
           }
-        } catch (err: any) {
+        } catch (err: unknown) {
           console.error('[WebRTC] joinCall error:', err);
           if (callback) callback({ status: 'error', error: 'Failed to join video call.' });
         }
@@ -456,7 +473,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       'webrtc:offer',
       (payload: {
         targetSocketId: string;
-        sdp: any;
+        sdp: unknown;
       }) => {
         const { targetSocketId, sdp } = payload || {};
         if (!targetSocketId || !sdp) return;
@@ -476,7 +493,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       'webrtc:answer',
       (payload: {
         targetSocketId: string;
-        sdp: any;
+        sdp: unknown;
       }) => {
         const { targetSocketId, sdp } = payload || {};
         if (!targetSocketId || !sdp) return;
@@ -496,7 +513,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       'webrtc:iceCandidate',
       (payload: {
         targetSocketId: string;
-        candidate: any;
+        candidate: unknown;
       }) => {
         const { targetSocketId, candidate } = payload || {};
         if (!targetSocketId || !candidate) return;

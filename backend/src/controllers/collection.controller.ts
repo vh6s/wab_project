@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import type { UpdateCollectionItemInput } from '../schemas/collection.schema.js';
 
@@ -9,7 +10,7 @@ export async function getMyCollection(req: Request, res: Response): Promise<void
   const userId = req.user!.id;
   const { type } = req.query;
 
-  const whereClause: any = { userId };
+  const whereClause: Prisma.UserGameCollectionWhereInput = { userId };
 
   if (type === 'owned') {
     whereClause.isOwned = true;

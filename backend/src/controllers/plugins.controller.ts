@@ -33,8 +33,8 @@ export async function submitPlugin(
       gameId,
       authorId,
       status: 'PENDING',
-      uiSchema,
-      defaultState: defaultState ?? Prisma.JsonNull,
+      uiSchema: uiSchema as unknown as Prisma.InputJsonValue,
+      defaultState: defaultState ? (defaultState as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
     },
     include: {
       game: {

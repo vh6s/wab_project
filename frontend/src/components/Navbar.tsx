@@ -26,14 +26,24 @@ export function Navbar() {
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false)
 
   // Primary navigation links (always visible on desktop)
-  const primaryNavLinks: Array<{ name: string; href: string; icon: any; badge?: string }> = [
+  const primaryNavLinks: Array<{
+    name: string
+    href: string
+    icon: (props: React.SVGProps<SVGSVGElement>) => React.ReactElement
+    badge?: string
+  }> = [
     { name: 'Katalog', href: '/games', icon: DiceIcon },
     { name: 'Sezení', href: '/sessions', icon: SwordsIcon },
     { name: 'Herny', href: '/venues', icon: StoreIcon },
   ]
 
   // Secondary navigation links (inlined on xl+ screens, grouped in "Více ▾" on lg screens)
-  const secondaryNavLinks: Array<{ name: string; href: string; icon: any; badge?: string }> = [
+  const secondaryNavLinks: Array<{
+    name: string
+    href: string
+    icon: (props: React.SVGProps<SVGSVGElement>) => React.ReactElement
+    badge?: string
+  }> = [
     { name: 'Pluginy', href: '/plugins', icon: PuzzleIcon },
     { name: 'Turnaje', href: '/tournaments', icon: TrophyIcon },
     { name: 'Bazar', href: '/market', icon: ShoppingBagIcon },

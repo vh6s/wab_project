@@ -4,8 +4,8 @@ import { MiniAppSandbox } from './MiniAppSandbox'
 
 interface PluginRendererProps {
   schema: PluginUiSchema
-  state?: Record<string, any>
-  onStateChange?: (newState: Record<string, any>) => void
+  state?: Record<string, unknown>
+  onStateChange?: (newState: Record<string, unknown>) => void
   readOnly?: boolean
   currentUserId?: string
   participants?: Array<{ id: string; username: string; avatarUrl?: string | null; role?: string }>
@@ -27,11 +27,11 @@ export function PluginRenderer({
   isHost = false,
   isPaused = false,
 }: PluginRendererProps) {
-  const [internalState, setInternalState] = useState<Record<string, any>>({})
+  const [internalState, setInternalState] = useState<Record<string, unknown>>({})
   const currentState = externalState ?? internalState
 
   const handleStateChange = useCallback(
-    (newState: Record<string, any>) => {
+    (newState: Record<string, unknown>) => {
       setInternalState(newState)
       onStateChange?.(newState)
     },

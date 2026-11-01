@@ -130,8 +130,10 @@ export interface GameSession {
     id: string
     name: string
     version: string
-    uiSchema: any
-    defaultState?: any
+    uiSchema: {
+      html: string
+    }
+    defaultState?: Record<string, unknown> | null
   } | null
   hostId: string
   host: {
@@ -150,7 +152,7 @@ export interface GameSession {
   experienceLevel: 'ALL' | 'BEGINNER' | 'EXPERIENCED' | 'COMPETITIVE'
   gameState?: {
     turn?: SessionTurnState
-    [key: string]: any
+    [key: string]: unknown
   } | null
   participants: Array<{
     id: string

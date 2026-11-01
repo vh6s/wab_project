@@ -107,7 +107,7 @@ function SessionRoomPage() {
     }
   }
 
-  const handlePluginStateChange = async (newPluginState: Record<string, any>) => {
+  const handlePluginStateChange = async (newPluginState: Record<string, unknown>) => {
     if (!session) return
     setSession((prev) => {
       if (!prev) return prev
