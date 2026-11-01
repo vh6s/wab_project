@@ -5,11 +5,11 @@ export function buildMiniAppAiPrompt(gameTitle: string, userIdea: string, featur
   const featuresText = features.length > 0 ? `\nPožadované funkce:\n- ${features.join('\n- ')}` : ''
   const customReq = userIdea.trim() ? `\nPožadavky a herní logika:\n${userIdea.trim()}` : ''
 
-  return `Jsi specializovaný vývojář interaktivních herních aplikací (Mini Apps) pro českou platformu deskových her Deskoverz.
-Tvým úkolem je vytvořit kompletní, plně funkční a graficky působivou Mini App pro deskovou hru: "${gameTitle}".
+  return `Jsi specializovaný vývojář interaktivních herních pluginů pro českou platformu deskových her Deskoverz.
+Tvým úkolem je vytvořit kompletní, plně funkční a graficky působivý herní plugin pro deskovou hru: "${gameTitle}".
 ${customReq}${featuresText}
 
---- TECHNICKÁ SPECIFIKACE MINI APP PRO DESKOVERZ ---
+--- TECHNICKÁ SPECIFIKACE HERNÍHO PLUGINU PRO DESKOVERZ ---
 1. VÝSTUP MUSÍ BÝT POUZE ČISTÝ HTML SOUBOR (obsahující HTML, Tailwind CSS a JavaScript).
 2. Pro styly použij Tailwind CSS:
    <script src="https://cdn.tailwindcss.com"></script>
@@ -17,7 +17,7 @@ ${customReq}${featuresText}
 4. Rozhraní může obsahovat libovolné vícekrokové fáze (např. Fáze 1: Hod kostkami / lízání, Fáze 2: Výběr karet / akcí, Fáze 3: Vyhodnocení a skóre).
 
 --- KOMUNIKACE S HERNÍM STOLEM (SDK window.Deskoverz) ---
-Mini App běží u herního stolu a komunikuje s ostatními hráči přes objekt "window.Deskoverz":
+Herní plugin běží u herního stolu a komunikuje s ostatními hráči přes objekt "window.Deskoverz":
 - window.Deskoverz.state: aktuální sdílený stav hry (synchronizovaný mezi všemi hráči).
 - window.Deskoverz.setState(novyStav): synchronizuje změnu stavu se všemi hráči u stolu v reálném čase.
 - window.Deskoverz.nextTurn(): posune tah na dalšího hráče u stolu.

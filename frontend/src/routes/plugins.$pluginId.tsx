@@ -155,7 +155,7 @@ function PluginDetailPage() {
           <div className="flex items-center gap-2">
             <span className="text-slate-500">Typ rozšíření:</span>
             <span className="font-semibold text-indigo-400">
-              Mini Appka (HTML)
+              Herní plugin (HTML)
             </span>
           </div>
         </div>
@@ -171,7 +171,7 @@ function PluginDetailPage() {
             </h2>
           </div>
           <span className="text-xs text-slate-400">
-            Zde si můžete vyzkoušet ovládání Mini Appky tak, jak funguje u herního stolu.
+            Zde si můžete vyzkoušet ovládání herního pluginu tak, jak funguje u herního stolu.
           </span>
         </div>
 

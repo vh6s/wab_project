@@ -232,7 +232,7 @@ export function Navbar() {
                         className="flex items-center gap-2.5 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
                       >
                         <PuzzleIcon className="h-4 w-4 text-purple-400" />
-                        <span>Vytvořit Mini Appku</span>
+                        <span>Vytvořit herní plugin</span>
                       </Link>
                       {user.role === 'ADMIN' && (
                         <Link
@@ -347,7 +347,7 @@ export function Navbar() {
               className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-800 hover:text-white"
             >
               <PuzzleIcon className="h-4 w-4 text-purple-400" />
-              <span>Vytvořit Mini Appku</span>
+              <span>Vytvořit herní plugin</span>
             </Link>
 
             {isAuthenticated && user && (

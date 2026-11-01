@@ -265,7 +265,7 @@ router.get('/plugins', adminGetPlugins);
  *                 example: APPROVED
  *               rejectionReason:
  *                 type: string
- *                 example: Mini App contains syntax error or broken turn logic.
+ *                 example: Plugin contains syntax error or broken turn logic.
  *     responses:
  *       200:
  *         description: Plugin review recorded successfully

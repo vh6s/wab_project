@@ -29,7 +29,7 @@ export function MiniAppCodeUpload({
     <div className="space-y-4">
       <div className="space-y-1">
         <span className="text-xs font-bold text-white uppercase tracking-wider block">
-          3. Zdrojový HTML kód Mini Appky <span className="text-rose-400">*</span>
+          3. Zdrojový HTML kód herního pluginu <span className="text-rose-400">*</span>
         </span>
         <p className="text-[11px] text-slate-400">
           Přetáhněte soubor .html z počítače nebo zkopírujte vygenerovaný kód do textového pole.
@@ -125,7 +125,7 @@ export function MiniAppCodeUpload({
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="font-semibold text-white">Připravený kód Mini Appky</span>
+              <span className="font-semibold text-white">Připravený kód herního pluginu</span>
             </div>
             <span className="text-[10px] text-slate-500 font-mono">
               {Math.round((htmlCode.length / 1024) * 10) / 10} KB • {htmlCode.split('\n').length} řádků

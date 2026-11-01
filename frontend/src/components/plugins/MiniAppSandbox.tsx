@@ -302,7 +302,7 @@ export function MiniAppSandbox({
       <div className="flex items-center justify-between px-3 py-1.5 bg-slate-900 border-b border-slate-800 text-[11px] text-slate-400 select-none">
         <div className="flex items-center gap-2">
           <span className="flex h-2 w-2 rounded-full bg-emerald-400" />
-          <span className="font-semibold text-slate-300">Mini App Sandbox</span>
+          <span className="font-semibold text-slate-300">Herní plugin Sandbox</span>
           <span className="rounded bg-slate-800 px-1.5 py-0.2 text-[9px] font-mono text-slate-400 border border-slate-700">
             Izolovaný režim
           </span>
@@ -334,7 +334,7 @@ export function MiniAppSandbox({
         ref={iframeRef}
         srcDoc={sandboxedSrcDoc}
         sandbox="allow-scripts allow-forms"
-        title="Deskoverz Mini App Sandbox"
+        title="Deskoverz Herní plugin Sandbox"
         className="w-full flex-1 border-none bg-slate-950"
         style={{ minHeight: isFullscreen ? 'calc(100vh - 32px)' : minHeight }}
       />

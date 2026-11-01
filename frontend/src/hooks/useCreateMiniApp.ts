@@ -114,7 +114,7 @@ export function useCreateMiniApp(initialGameId?: string) {
 
     setImportStatus({
       success: true,
-      message: 'HTML kód Mini Appky byl úspěšně načten a zvalidován.',
+      message: 'HTML kód herního pluginu byl úspěšně načten a zvalidován.',
     })
   }
 
@@ -157,8 +157,8 @@ export function useCreateMiniApp(initialGameId?: string) {
 
     const errs: { game?: string; name?: string; code?: string } = {}
     if (!selectedGameId) errs.game = 'Vyberte cílovou deskovou hru ze seznamu.'
-    if (!name.trim()) errs.name = 'Zadejte název Mini Appky.'
-    if (!effectiveHtml) errs.code = 'Nahrajte soubor .html nebo vložte HTML kód aplikace.'
+    if (!name.trim()) errs.name = 'Zadejte název herního pluginu.'
+    if (!effectiveHtml) errs.code = 'Nahrajte soubor .html nebo vložte HTML kód herního pluginu.'
 
     // If anything is missing, NEVER submit or redirect!
     if (errs.game || errs.name || errs.code) {
@@ -178,7 +178,7 @@ export function useCreateMiniApp(initialGameId?: string) {
     }
 
     if (!isAuthenticated) {
-      setSubmitError('Pro odeslání Mini Appky ke schválení se musíte nejprve přihlásit.')
+      setSubmitError('Pro odeslání herního pluginu ke schválení se musíte nejprve přihlásit.')
       return
     }
 
@@ -199,12 +199,12 @@ export function useCreateMiniApp(initialGameId?: string) {
       }
 
       await api.post('/plugins', payload)
-      setSubmitSuccess('Mini Appka byla úspěšně odeslána administrátorovi ke schválení.')
+      setSubmitSuccess('Herní plugin byl úspěšně odeslán administrátorovi ke schválení.')
       setTimeout(() => {
         navigate({ to: '/plugins' })
       }, 2000)
     } catch (err: unknown) {
-      setSubmitError(err instanceof ApiError ? err.message : 'Nepodařilo se odeslat Mini Appku ke schválení.')
+      setSubmitError(err instanceof ApiError ? err.message : 'Nepodařilo se odeslat herní plugin ke schválení.')
     } finally {
       setSubmitting(false)
     }

@@ -515,7 +515,7 @@ export const POKER_MINIAPP_HTML = `<!DOCTYPE html>
 export const MINIAPP_TEMPLATES: MiniAppTemplate[] = [
   {
     id: 'kcd-farkle-miniapp',
-    name: 'Kingdom Come Farkle Kostky (Mini App)',
+    name: 'Kingdom Come Farkle Kostky (Herní plugin)',
     gameTitle: 'Kostky',
     description: 'Plnohodnotný herní asistent pro 6 kostek se třemi fázemi tahu, bodováním kombinací, rizikem zkázy a automatickým předáváním tahů.',
     version: '1.0.0',
@@ -531,7 +531,7 @@ export const MINIAPP_TEMPLATES: MiniAppTemplate[] = [
   },
   {
     id: 'prsi-assistant-miniapp',
-    name: 'Prší Asistent Svršků a Sedem (Mini App)',
+    name: 'Prší Asistent Svršků a Sedem (Herní plugin)',
     gameTitle: 'Prší',
     description: 'Interaktivní pomocník pro tradiční Prší: sledování volby barvy při zahrání Svrška, počítadlo trestných karet při Sedmách a přeskakování u Esa.',
     version: '1.0.0',
@@ -543,7 +543,7 @@ export const MINIAPP_TEMPLATES: MiniAppTemplate[] = [
   },
   {
     id: 'poker-manager-miniapp',
-    name: 'Poker Sázkový Manažer (Mini App)',
+    name: 'Poker Sázkový Manažer (Herní plugin)',
     gameTitle: 'Poker',
     description: 'Digitální pokerový asistent pro Texas Hold\'em: sledování fází sázení (Pre-Flop až Showdown) a správa společného banku (potu).',
     version: '1.0.0',

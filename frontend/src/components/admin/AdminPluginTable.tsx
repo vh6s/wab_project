@@ -54,7 +54,7 @@ export function AdminPluginTable({
               <tr className="border-b border-slate-800 bg-slate-950/70 text-slate-400 font-semibold select-none">
                 <th className="py-2.5 px-3 w-32">Stav</th>
                 <th className="py-2.5 px-3 w-28">Hra</th>
-                <th className="py-2.5 px-3">Mini Appka</th>
+                <th className="py-2.5 px-3">Herní plugin</th>
                 <th className="py-2.5 px-3 w-32 hidden sm:table-cell">Autor</th>
                 <th className="py-2.5 px-3 w-24 hidden lg:table-cell">Datum</th>
                 <th className="py-2.5 px-3 w-56 text-right">Akce</th>

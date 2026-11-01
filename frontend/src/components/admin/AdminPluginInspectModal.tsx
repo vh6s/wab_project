@@ -74,7 +74,7 @@ export function AdminPluginInspectModal({
             <span className="text-[10px] text-slate-500 font-mono">v{plugin.version}</span>
             <span className="text-xs text-slate-400">({plugin.game?.title || 'Hra'})</span>
             <span className="rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 px-1.5 py-0.2 text-[9px] font-bold">
-              ⚡ Mini Appka
+              ⚡ Herní plugin
             </span>
           </div>
 
@@ -224,7 +224,7 @@ export function AdminPluginInspectModal({
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 leading-relaxed">
-                  Každá Mini Appka je spouštěna v přísně izolovaném kontejneru iframe. Zde je přehled bezpečnostních mechanismů pro tuto aplikaci.
+                  Každý herní plugin je spouštěn v přísně izolovaném kontejneru iframe. Zde je přehled bezpečnostních mechanismů pro tuto aplikaci.
                 </p>
               </div>
 
@@ -349,7 +349,7 @@ export function AdminPluginInspectModal({
                 onClick={() => onApprove(plugin)}
                 className="rounded px-4 py-1.5 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm"
               >
-                ✓ Schválit Mini Appku
+                ✓ Schválit herní plugin
               </button>
             )}
           </div>

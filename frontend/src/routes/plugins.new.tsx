@@ -68,10 +68,10 @@ function CreatePluginPage() {
       {/* Page Title */}
       <div className="space-y-1">
         <h1 className="text-2xl font-black text-white tracking-tight">
-          Přidat novou Mini Appku
+          Přidat nový herní plugin
         </h1>
         <p className="text-xs text-slate-400">
-          Vyplňte základní údaje, volitelně si nechte vygenerovat zadání pro AI a nahrajte HTML kód aplikace.
+          Vyplňte základní údaje, volitelně si nechte vygenerovat zadání pro AI a nahrajte HTML kód herního pluginu.
         </p>
       </div>
 
@@ -88,7 +88,7 @@ function CreatePluginPage() {
           {/* Sekce 1: Základní informace */}
           <div className="space-y-4">
             <span className="text-xs font-bold text-white uppercase tracking-wider block">
-              1. Základní informace o Mini Appce
+              1. Základní informace o herním pluginu
             </span>
 
             <div className="space-y-3">
@@ -124,7 +124,7 @@ function CreatePluginPage() {
 
               <div>
                 <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                  Název Mini Appky <span className="text-rose-400">*</span>
+                  Název herního pluginu <span className="text-rose-400">*</span>
                 </label>
                 <input
                   ref={nameInputRef}
@@ -160,7 +160,7 @@ function CreatePluginPage() {
                   rows={2}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Co Mini Appka umí? (např. automatické počítadlo bodů a házení 6 kostkami...)"
+                  placeholder="Co herní plugin umí? (např. automatické počítadlo bodů a házení 6 kostkami...)"
                   className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xs text-white placeholder-slate-600 focus:border-amber-500 focus:outline-none resize-none"
                 />
               </div>

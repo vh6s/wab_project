@@ -527,7 +527,7 @@ function GameDetailPage() {
                 className="flex items-center justify-center gap-1.5 w-full rounded-xl border border-slate-700 bg-slate-800/50 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
               >
                 <span>+</span>
-                <span>Vytvořit Mini Appku pro tuto hru</span>
+                <span>Vytvořit herní plugin pro tuto hru</span>
               </Link>
             </div>
           </div>

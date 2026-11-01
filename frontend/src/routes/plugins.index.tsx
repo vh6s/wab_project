@@ -73,7 +73,7 @@ function PluginsCatalogPage() {
             className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all active:scale-95 whitespace-nowrap"
           >
             <PlusCircleIcon className="h-4 w-4" />
-            <span>Vytvořit Mini Appku</span>
+            <span>Vytvořit herní plugin</span>
           </Link>
         </div>
       </div>
@@ -183,10 +183,10 @@ function PluginsCatalogPage() {
                     </p>
                   </div>
 
-                  {/* Mini App badges */}
+                  {/* Plugin badges */}
                   <div className="flex flex-wrap items-center gap-1.5 pt-2">
                     <span className="rounded-lg bg-indigo-500/10 px-2 py-1 text-[10px] font-semibold text-indigo-300 border border-indigo-500/20">
-                      ⚡ Mini Appka
+                      ⚡ Herní plugin
                     </span>
                     <span className="rounded-lg bg-slate-800/80 px-2 py-1 text-[10px] font-medium text-slate-300 border border-slate-700/60">
                       Izolovaný sandbox

@@ -560,7 +560,7 @@ export async function seedPlugins() {
     const prsiPluginData = {
       name: 'Asistent pro karetní hru Prší',
       description:
-        'Interaktivní Mini Appka pro tradiční české Prší: sledování tahů hráčů u stolu, volba barvy po zahrání Svrška a evidence trestných karet (Sedma, Eso).',
+        'Interaktivní herní plugin pro tradiční české Prší: sledování tahů hráčů u stolu, volba barvy po zahrání Svrška a evidence trestných karet (Sedma, Eso).',
       version: '1.2.0',
       gameId: prsiGame.id,
       authorId: author.id,
@@ -687,7 +687,7 @@ export async function seedPlugins() {
     where: { name: { notIn: allowedPluginNames } },
   });
 
-  console.log('  ✅ Plugins seeded successfully with pure HTML Mini Apps.\n');
+  console.log('  ✅ Plugins seeded successfully with pure HTML gaming plugins.\n');
 }
 
 if (process.argv[1]?.includes('plugins.seed')) {
