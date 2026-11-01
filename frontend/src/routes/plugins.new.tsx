@@ -86,8 +86,8 @@ function parseMiniAppInput(rawInput: string): ParsedAppResult {
     return {
       success: true,
       data: {
-        name: name || 'Moje Mini App',
-        description: description || 'Interaktivní herní rozšíření',
+        name: name || '',
+        description: description || '',
         version: version || '1.0.0',
         gameTitle,
         html: cleaned,
@@ -102,27 +102,32 @@ function parseMiniAppInput(rawInput: string): ParsedAppResult {
 }
 
 /* ========================================================================= */
-/* Main Component                                                            */
+/* Main Component: 2-Step Mini App Creator                                   */
 /* ========================================================================= */
 
 function CreatePluginPage() {
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const nameInputRef = useRef<HTMLInputElement | null>(null)
+  const gameSelectRef = useRef<HTMLSelectElement | null>(null)
+  const codeTextareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  // 2-step state
+  const [currentStep, setCurrentStep] = useState<1 | 2>(1)
 
   // Catalog games
   const [games, setGames] = useState<Game[]>([])
   const [loadingGames, setLoadingGames] = useState(true)
 
-  // Form Fields
+  // Step 1: Form Fields (Metadata & Prompt inputs)
   const [selectedGameId, setSelectedGameId] = useState<string>('')
   const [name, setName] = useState<string>('')
   const [description, setDescription] = useState<string>('')
   const [version, setVersion] = useState<string>('1.0.0')
-  const [htmlCode, setHtmlCode] = useState<string>(MINIAPP_TEMPLATES[0].html)
 
-  // Tabs: 'prompt_generator' vs 'upload_code'
-  const [activeTab, setActiveTab] = useState<'prompt_generator' | 'upload_code'>('prompt_generator')
+  // Validation errors
+  const [fieldErrors, setFieldErrors] = useState<{ game?: string; name?: string; code?: string }>({})
 
   // AI Prompt Generator
   const [aiGameTitle, setAiGameTitle] = useState<string>('Kostky')
@@ -135,7 +140,8 @@ function CreatePluginPage() {
   ])
   const [copiedPrompt, setCopiedPrompt] = useState(false)
 
-  // Upload & Paste
+  // Step 2: Upload & Paste Code
+  const [htmlCode, setHtmlCode] = useState<string>(MINIAPP_TEMPLATES[0].html)
   const [pasteInput, setPasteInput] = useState<string>('')
   const [isDragging, setIsDragging] = useState(false)
   const [importStatus, setImportStatus] = useState<{ success: boolean; message: string } | null>(null)
@@ -166,14 +172,38 @@ function CreatePluginPage() {
     loadGames()
   }, [])
 
+  // Sync game selection between prompt and metadata
+  const handleSelectGame = (gameId: string) => {
+    setSelectedGameId(gameId)
+    if (fieldErrors.game && gameId) {
+      setFieldErrors((prev) => ({ ...prev, game: undefined }))
+      setSubmitError(null)
+    }
+    const g = games.find((item) => item.id === gameId)
+    if (g) {
+      setAiGameTitle(g.title)
+      if (!name || name.endsWith('Mini App')) {
+        setName(`${g.title} Mini App`)
+        if (fieldErrors.name) {
+          setFieldErrors((prev) => ({ ...prev, name: undefined }))
+        }
+      }
+    }
+  }
+
   // Load a template
   const handleApplyTemplate = (tmpl: MiniAppTemplate) => {
     setHtmlCode(tmpl.html)
     setName(tmpl.name)
     setDescription(tmpl.description)
     setVersion(tmpl.version)
+    setFieldErrors({})
+    setSubmitError(null)
     const matchingGame = games.find((g) => g.title.toLowerCase().includes(tmpl.gameTitle.toLowerCase()))
-    if (matchingGame) setSelectedGameId(matchingGame.id)
+    if (matchingGame) {
+      setSelectedGameId(matchingGame.id)
+      setAiGameTitle(matchingGame.title)
+    }
     setImportStatus({
       success: true,
       message: `Vzorová Mini App „${tmpl.name}“ byla úspěšně načtena.`,
@@ -189,18 +219,22 @@ function CreatePluginPage() {
     }
 
     setHtmlCode(res.data.html)
-    if (res.data.name) setName(res.data.name)
-    if (res.data.description) setDescription(res.data.description)
+    if (fieldErrors.code) {
+      setFieldErrors((prev) => ({ ...prev, code: undefined }))
+      setSubmitError(null)
+    }
+    if (res.data.name && !name) setName(res.data.name)
+    if (res.data.description && !description) setDescription(res.data.description)
     if (res.data.version) setVersion(res.data.version)
 
-    if (res.data.gameTitle) {
+    if (res.data.gameTitle && !selectedGameId) {
       const match = games.find((g) => g.title.toLowerCase().includes(res.data!.gameTitle!.toLowerCase()))
       if (match) setSelectedGameId(match.id)
     }
 
     setImportStatus({
       success: true,
-      message: 'HTML kód Mini Appky byl úspěšně zvalidován.',
+      message: 'HTML kód Mini Appky byl úspěšně zvalidován a připraven k odeslání.',
     })
   }
 
@@ -226,6 +260,36 @@ function CreatePluginPage() {
     }
   }
 
+  // Move to Step 2 with strict validation and auto-focus
+  const handleProceedToStep2 = () => {
+    const errs: { game?: string; name?: string } = {}
+
+    if (!selectedGameId) {
+      errs.game = 'Vyberte prosím deskovou hru ze seznamu.'
+    }
+    if (!name.trim()) {
+      errs.name = 'Zadejte prosím název Mini Appky.'
+    }
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs)
+      setSubmitError('Před pokračováním prosím doplňte chybějící údaje (zvýrazněno červeně).')
+      if (errs.name && nameInputRef.current) {
+        nameInputRef.current.focus()
+        nameInputRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      } else if (errs.game && gameSelectRef.current) {
+        gameSelectRef.current.focus()
+        gameSelectRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      }
+      return
+    }
+
+    setFieldErrors({})
+    setSubmitError(null)
+    setCurrentStep(2)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   // Submit plugin for admin approval
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -234,22 +298,30 @@ function CreatePluginPage() {
       return
     }
 
-    if (!name.trim()) {
-      setSubmitError('Zadejte název Mini Appky.')
+    const errs: { game?: string; name?: string; code?: string } = {}
+    if (!selectedGameId) errs.game = 'Vyberte deskovou hru v 1. kroku.'
+    if (!name.trim()) errs.name = 'Zadejte název Mini Appky v 1. kroku.'
+    if (!htmlCode.trim()) errs.code = 'Nahrajte soubor .html nebo vložte HTML kód Mini Appky.'
+
+    if (errs.game || errs.name) {
+      setFieldErrors(errs)
+      setSubmitError('V 1. kroku chybí povinné údaje.')
+      setCurrentStep(1)
       return
     }
-    if (!selectedGameId) {
-      setSubmitError('Vyberte deskovou hru.')
-      return
-    }
-    if (!htmlCode.trim()) {
-      setSubmitError('Mini Appka musí obsahovat zdrojový HTML kód.')
+
+    if (errs.code) {
+      setFieldErrors(errs)
+      setSubmitError('Mini Appka musí obsahovat validní HTML kód.')
+      codeTextareaRef.current?.focus()
+      codeTextareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
       return
     }
 
     try {
       setSubmitting(true)
       setSubmitError(null)
+      setFieldErrors({})
 
       const payload = {
         name: name.trim(),
@@ -274,33 +346,34 @@ function CreatePluginPage() {
     }
   }
 
+  const selectedGame = games.find((g) => g.id === selectedGameId)
+
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Link to="/plugins" className="text-xs text-slate-400 hover:text-white">← Katalog pluginů</Link>
-            <span className="text-slate-600">/</span>
-            <span className="text-xs text-amber-400 font-bold uppercase tracking-wider">Mini App Studio</span>
-          </div>
-          <h1 className="text-xl font-bold text-white tracking-tight mt-1">
-            Vytvořit Mini Appku pro deskovou hru
-          </h1>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Navrhněte vlastní plnohodnotné herní rozšíření v HTML s libovolnou grafikou, animacemi a fázemi tahu.
-          </p>
-        </div>
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:px-6 space-y-6 pb-28">
+      {/* Top Header / Bar */}
+      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+        <Link
+          to="/plugins"
+          onClick={(e) => {
+            if ((name.trim() || description.trim()) && !window.confirm('Opravdu chcete odejít do katalogu? Rozpracovaná data budou ztracena.')) {
+              e.preventDefault()
+            }
+          }}
+          className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+        >
+          <span className="text-sm">✕</span>
+          <span className="font-medium">Katalog pluginů</span>
+        </Link>
 
         {/* Templates quick selector */}
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-400">Vzory:</span>
+        <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-slate-500 hidden sm:inline">Vzory:</span>
           {MINIAPP_TEMPLATES.map((tmpl) => (
             <button
               key={tmpl.id}
               type="button"
               onClick={() => handleApplyTemplate(tmpl)}
-              className="rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-700 hover:text-white px-2.5 py-1 text-xs text-slate-300 transition-colors"
+              className="rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 hover:text-white px-2 py-0.5 text-[11px] text-slate-300 transition-colors"
             >
               {tmpl.gameTitle}
             </button>
@@ -308,51 +381,64 @@ function CreatePluginPage() {
         </div>
       </div>
 
-      {/* Messages */}
+      {/* Modern Segmented Stepper (Figma mobile style) */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between text-xs">
+          <span className="font-bold text-amber-400">
+            Krok {currentStep} ze 2
+          </span>
+          <span className="text-slate-400 font-medium">
+            {currentStep === 1 ? '1. Nápad & Parametry' : '2. Nahrání kódu & Odeslání'}
+          </span>
+        </div>
+
+        {/* 2-Segment horizontal progress bar */}
+        <div className="flex items-center gap-2">
+          <div
+            className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+              currentStep >= 1
+                ? 'bg-amber-500 shadow-sm shadow-amber-500/40'
+                : 'bg-slate-800'
+            }`}
+          />
+          <div
+            className={`h-1.5 flex-1 rounded-full transition-all duration-300 ${
+              currentStep === 2
+                ? 'bg-amber-500 shadow-sm shadow-amber-500/40'
+                : 'bg-slate-800'
+            }`}
+          />
+        </div>
+
+        {/* Step Title Header */}
+        <div className="pt-2">
+          <h1 className="text-2xl font-black text-white tracking-tight">
+            {currentStep === 1 ? 'Nápad & Informace' : 'Nahrání kódu'}
+          </h1>
+          <p className="text-xs text-slate-400 mt-1">
+            {currentStep === 1
+              ? 'Vyberte hru, vytvořte specifikaci pro AI a zadejte základní informace o Mini Appce.'
+              : 'Nahrajte soubor .html nebo vložte kód a odešlete Mini Appku ke schválení administrátorem.'}
+          </p>
+        </div>
+      </div>
+
+      {/* Global Alerts */}
       {submitSuccess && (
-        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 text-xs font-semibold text-emerald-300">
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-4 text-xs font-semibold text-emerald-300 animate-in fade-in">
           ✓ {submitSuccess}
         </div>
       )}
-      {submitError && (
-        <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 text-xs font-semibold text-rose-300">
-          ⚠️ {submitError}
-        </div>
-      )}
 
-      {/* Single Column Form Container */}
-      <div className="space-y-5">
-        {/* Tab Selector */}
-        <div className="flex rounded-xl bg-slate-900 border border-slate-800 p-1 text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab('prompt_generator')}
-            className={`flex-1 py-2 rounded-lg font-semibold transition-all ${
-              activeTab === 'prompt_generator'
-                ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            🤖 Asistent pro AI prompt (ChatGPT / Claude)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('upload_code')}
-            className={`flex-1 py-2 rounded-lg font-semibold transition-all ${
-              activeTab === 'upload_code'
-                ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            📄 Vložit / Nahrát HTML kód
-          </button>
-        </div>
-
-        {/* TAB 1: AI Prompt Generator */}
-        {activeTab === 'prompt_generator' && (
+      {/* =================================================================== */}
+      {/* KROK 1: Nápad pro AI & Parametry Mini Appky                         */}
+      {/* =================================================================== */}
+      {currentStep === 1 && (
+        <div className="space-y-5 animate-in fade-in duration-200">
+          {/* Section 1: AI Prompt Generator */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
             <div className="space-y-1">
-              <span className="text-xs font-bold text-white uppercase tracking-wider">
+              <span className="text-xs font-bold text-white uppercase tracking-wider block">
                 1. Vyberte hru a zadejte své nápady
               </span>
               <p className="text-[11px] text-slate-400 leading-relaxed">
@@ -363,30 +449,39 @@ function CreatePluginPage() {
             <div className="space-y-3">
               <div>
                 <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-                  Cílová desková hra
+                  Cílová desková hra *
                 </label>
                 <select
-                  value={aiGameTitle}
-                  onChange={(e) => {
-                    setAiGameTitle(e.target.value)
-                    const g = games.find((item) => item.title === e.target.value)
-                    if (g) setSelectedGameId(g.id)
-                  }}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2 px-3 text-xs text-white focus:border-amber-500 focus:outline-none"
+                  ref={gameSelectRef}
+                  value={selectedGameId}
+                  onChange={(e) => handleSelectGame(e.target.value)}
+                  disabled={loadingGames}
+                  className={`w-full rounded-lg border py-2.5 px-3 text-xs text-white focus:outline-none disabled:opacity-50 transition-all ${
+                    fieldErrors.game
+                      ? 'border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30'
+                      : 'border-slate-700 bg-slate-950 focus:border-amber-500'
+                  }`}
                 >
+                  <option value="">-- Vyberte deskovou hru --</option>
                   {games.map((g) => (
-                    <option key={g.id} value={g.title}>
+                    <option key={g.id} value={g.id}>
                       {g.title}
                     </option>
                   ))}
                 </select>
+                {fieldErrors.game && (
+                  <p className="text-[11px] font-semibold text-rose-400 mt-1.5 flex items-center gap-1 animate-in fade-in">
+                    <span>⚠️</span>
+                    <span>{fieldErrors.game}</span>
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
+                <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">
                   Požadované funkce
                 </label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {[
                     'Vícekrokové fáze tahu',
                     'Házení kostkami s animací',
@@ -399,20 +494,20 @@ function CreatePluginPage() {
                     return (
                       <label
                         key={feat}
-                        className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors text-[11px] ${
+                        className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer text-xs transition-colors ${
                           isChecked
-                            ? 'border-amber-500/50 bg-amber-500/10 text-white'
-                            : 'border-slate-800 bg-slate-950 text-slate-400'
+                            ? 'bg-amber-500/10 border-amber-500/40 text-amber-200'
+                            : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white'
                         }`}
                       >
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={(e) => {
-                            if (e.target.checked) setAiFeatures([...aiFeatures, feat])
-                            else setAiFeatures(aiFeatures.filter((f) => f !== feat))
+                            if (e.target.checked) setAiFeatures((prev) => [...prev, feat])
+                            else setAiFeatures((prev) => prev.filter((f) => f !== feat))
                           }}
-                          className="rounded border-slate-700 text-amber-500 focus:ring-0 h-3 w-3"
+                          className="rounded border-slate-700 bg-slate-900 text-amber-500 focus:ring-0"
                         />
                         <span>{feat}</span>
                       </label>
@@ -429,36 +524,160 @@ function CreatePluginPage() {
                   rows={3}
                   value={aiIdea}
                   onChange={(e) => setAiIdea(e.target.value)}
-                  placeholder="Např.: Chci 3 fáze: hod 6 kostkami, výběr bodovaných kombinací a možnost riskovat další hod. Po nule nastane zkáza..."
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none resize-none"
+                  placeholder="Např: Chci 3 fáze: hod 6 kostkami, výběr bodovaných kombinací a možnost riskovat další hod. Po nule nastane zkáza..."
+                  className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xs text-white placeholder-slate-600 focus:border-amber-500 focus:outline-none resize-none"
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={handleCopyPrompt}
-                className="w-full rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 py-2.5 text-xs font-bold text-slate-950 shadow-md transition-all flex items-center justify-center gap-2"
-              >
-                <span>📋</span>
-                <span>{copiedPrompt ? '✓ Prompt zkopírován do schránky!' : 'Zkopírovat prompt pro AI (ChatGPT / Claude)'}</span>
-              </button>
-
-              <p className="text-[10px] text-slate-500 text-center">
-                Vložte prompt do ChatGPT nebo Claude a vygenerovaný HTML kód pak vložte do záložky „Vložit / Nahrát HTML kód“.
-              </p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={handleCopyPrompt}
+                  className="w-full rounded-xl bg-amber-500 hover:bg-amber-400 py-2.5 text-xs font-bold text-slate-950 shadow transition-all active:scale-95 flex items-center justify-center gap-2"
+                >
+                  <span>{copiedPrompt ? '✓' : '📋'}</span>
+                  <span>{copiedPrompt ? 'Zkopírováno do schránky!' : 'Zkopírovat prompt pro AI (ChatGPT / Claude)'}</span>
+                </button>
+                <p className="text-[10px] text-slate-500 text-center mt-1.5">
+                  Vložte prompt do ChatGPT nebo Claude a vygenerovaný HTML kód pak nahrajete ve 2. kroku.
+                </p>
+              </div>
             </div>
           </div>
-        )}
 
-        {/* TAB 2: Upload / Paste Code */}
-        {activeTab === 'upload_code' && (
+          {/* Section 2: Form Metadata */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+            <span className="text-xs font-bold text-white uppercase tracking-wider block">
+              2. Informace o Mini Appce pro schválení
+            </span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-slate-400 block mb-1">Přiřazená hra *</label>
+                <select
+                  value={selectedGameId}
+                  onChange={(e) => handleSelectGame(e.target.value)}
+                  disabled={loadingGames}
+                  className={`w-full rounded-lg border py-2 px-3 text-xs text-white focus:outline-none disabled:opacity-50 transition-all ${
+                    fieldErrors.game
+                      ? 'border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30'
+                      : 'border-slate-700 bg-slate-950 focus:border-amber-500'
+                  }`}
+                >
+                  <option value="">-- Vyberte deskovou hru --</option>
+                  {games.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.title}
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.game && (
+                  <p className="text-[11px] font-semibold text-rose-400 mt-1 flex items-center gap-1">
+                    <span>⚠️</span>
+                    <span>{fieldErrors.game}</span>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="text-[11px] font-semibold text-slate-400 block mb-1">Verze</label>
+                <input
+                  type="text"
+                  value={version}
+                  onChange={(e) => setVersion(e.target.value)}
+                  placeholder="1.0.0"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 px-3 text-xs text-white font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-400 block mb-1">
+                Název Mini Appky <span className="text-rose-400">*</span>
+              </label>
+              <input
+                ref={nameInputRef}
+                type="text"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  if (fieldErrors.name && e.target.value.trim()) {
+                    setFieldErrors((prev) => ({ ...prev, name: undefined }))
+                    setSubmitError(null)
+                  }
+                }}
+                required
+                placeholder="Např. KCD Farkle Kostky"
+                className={`w-full rounded-lg border py-2.5 px-3 text-xs text-white focus:outline-none transition-all ${
+                  fieldErrors.name
+                    ? 'border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30 placeholder-rose-300'
+                    : 'border-slate-700 bg-slate-950 focus:border-amber-500'
+                }`}
+              />
+              {fieldErrors.name && (
+                <p className="text-[11px] font-semibold text-rose-400 mt-1.5 flex items-center gap-1 animate-in fade-in">
+                  <span>⚠️</span>
+                  <span>{fieldErrors.name}</span>
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="text-[11px] font-semibold text-slate-400 block mb-1">Popis funkcí pro hráče</label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Vysvětlete stručně, co Mini Appka dělá..."
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none resize-none"
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* KROK 2: Nahrání kódu & Potvrzení odeslání                           */}
+      {/* =================================================================== */}
+      {currentStep === 2 && (
+        <form id="miniapp-submit-form" onSubmit={handleSubmit} className="space-y-5 animate-in fade-in duration-200">
+          {/* Summary Box from Step 1 */}
+          <div className="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-lg shrink-0">
+                ⚡
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold text-white truncate">{name || 'Mini Appka'}</span>
+                  <span className="text-[10px] text-slate-400 font-mono bg-slate-800 px-1.5 py-0.2 rounded">
+                    v{version}
+                  </span>
+                  <span className="text-xs text-amber-400 font-medium">({selectedGame?.title || 'Hra'})</span>
+                </div>
+                <p className="text-[11px] text-slate-400 truncate mt-0.5">
+                  {description || 'Bez doplňujícího popisu'}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setCurrentStep(1)}
+              className="rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:text-white transition-colors shrink-0"
+            >
+              ✏️ Upravit informace
+            </button>
+          </div>
+
+          {/* Upload & Paste Code Box */}
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
             <div className="space-y-1">
-              <span className="text-xs font-bold text-white uppercase tracking-wider">
-                2. Nahrajte nebo vložte HTML kód
+              <span className="text-xs font-bold text-white uppercase tracking-wider block">
+                Nahrání zdrojového HTML kódu <span className="text-rose-400">*</span>
               </span>
               <p className="text-[11px] text-slate-400">
-                Přetáhněte soubor .html nebo vložte kód přímo do textového pole.
+                Přetáhněte soubor .html z počítače nebo zkopírujte vygenerovaný kód do textového pole.
               </p>
             </div>
 
@@ -478,7 +697,9 @@ function CreatePluginPage() {
               }}
               onClick={() => fileInputRef.current?.click()}
               className={`flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed cursor-pointer transition-all ${
-                isDragging
+                fieldErrors.code
+                  ? 'border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30'
+                  : isDragging
                   ? 'border-amber-400 bg-amber-500/10'
                   : 'border-slate-700 bg-slate-950/60 hover:border-slate-500'
               }`}
@@ -503,11 +724,16 @@ function CreatePluginPage() {
                 Nebo vložte HTML kód ze schránky (Ctrl+V):
               </label>
               <textarea
+                ref={codeTextareaRef}
                 rows={6}
                 value={pasteInput}
                 onChange={(e) => setPasteInput(e.target.value)}
                 placeholder="Vložte vygenerovaný <!DOCTYPE html>..."
-                className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 font-mono text-xs text-white placeholder-slate-600 focus:border-amber-500 focus:outline-none resize-none"
+                className={`w-full rounded-xl border p-2.5 font-mono text-xs text-white placeholder-slate-600 focus:outline-none resize-none transition-all ${
+                  fieldErrors.code
+                    ? 'border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30'
+                    : 'border-slate-700 bg-slate-950 focus:border-amber-500'
+                }`}
               />
               <button
                 type="button"
@@ -518,7 +744,14 @@ function CreatePluginPage() {
               </button>
             </div>
 
-            {/* Import status */}
+            {fieldErrors.code && (
+              <p className="text-[11px] font-semibold text-rose-400 flex items-center gap-1 animate-in fade-in">
+                <span>⚠️</span>
+                <span>{fieldErrors.code}</span>
+              </p>
+            )}
+
+            {/* Import Status Message */}
             {importStatus && (
               <div
                 className={`rounded-xl p-3 text-xs border ${
@@ -530,80 +763,101 @@ function CreatePluginPage() {
                 {importStatus.message}
               </div>
             )}
+
+            {/* Loaded Code Details */}
+            {htmlCode && (
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                    <span className="font-semibold text-white">Připravený kód Mini Appky</span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    {Math.round(htmlCode.length / 1024 * 10) / 10} KB • {htmlCode.split('\n').length} řádků
+                  </span>
+                </div>
+                <pre className="font-mono text-[10px] text-slate-400 bg-slate-900/60 rounded p-2 overflow-x-auto max-h-24">
+                  {htmlCode.slice(0, 300)}...
+                </pre>
+              </div>
+            )}
+          </div>
+        </form>
+      )}
+
+      {/* =================================================================== */}
+      {/* Sticky Bottom Actions Bar (With live visible validation alert)       */}
+      {/* =================================================================== */}
+      <div className="sticky bottom-4 z-30 space-y-2">
+        {/* Real-time Alert Banner visible right above the action buttons */}
+        {submitError && (
+          <div className="bg-rose-950/90 border border-rose-500/50 rounded-xl p-3 px-4 text-xs font-semibold text-rose-200 flex items-center justify-between gap-2 shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom-2">
+            <div className="flex items-center gap-2">
+              <span className="text-base shrink-0">⚠️</span>
+              <span>{submitError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSubmitError(null)}
+              className="text-rose-400 hover:text-white px-1.5 py-0.5 rounded text-sm transition-colors shrink-0"
+              title="Zavřít upozornění"
+            >
+              ✕
+            </button>
           </div>
         )}
 
-        {/* Form Fields: Metadata & Submission */}
-        <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
-          <span className="text-xs font-bold text-white uppercase tracking-wider block">
-            3. Informace o Mini Appce pro schválení
-          </span>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="text-[11px] font-semibold text-slate-400 block mb-1">Přiřazená hra</label>
-              <select
-                value={selectedGameId}
-                onChange={(e) => setSelectedGameId(e.target.value)}
-                disabled={loadingGames}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 px-3 text-xs text-white focus:border-amber-500 focus:outline-none disabled:opacity-50"
+        <div className="bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl p-3 px-5 shadow-2xl flex items-center justify-between gap-4">
+          {currentStep === 1 ? (
+            <>
+              <Link
+                to="/plugins"
+                onClick={(e) => {
+                  if ((name.trim() || description.trim()) && !window.confirm('Opravdu chcete odejít do katalogu? Rozpracovaná data budou ztracena.')) {
+                    e.preventDefault()
+                  }
+                }}
+                className="text-xs font-semibold text-slate-400 hover:text-rose-400 transition-colors px-2 py-1.5"
               >
-                {games.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.title}
-                  </option>
-                ))}
-              </select>
-            </div>
+                Zrušit
+              </Link>
 
-            <div>
-              <label className="text-[11px] font-semibold text-slate-400 block mb-1">Verze</label>
-              <input
-                type="text"
-                value={version}
-                onChange={(e) => setVersion(e.target.value)}
-                placeholder="1.0.0"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 px-3 text-xs text-white font-mono focus:border-amber-500 focus:outline-none"
-              />
-            </div>
-          </div>
+              <button
+                type="button"
+                onClick={handleProceedToStep2}
+                className="rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-7 py-2.5 text-xs shadow-md shadow-amber-500/20 flex items-center gap-2 active:scale-95 transition-all"
+              >
+                <span>Pokračovat</span>
+                <span>➔</span>
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubmitError(null)
+                  setFieldErrors({})
+                  setCurrentStep(1)
+                }}
+                className="text-xs font-semibold text-slate-400 hover:text-white transition-colors px-2 py-1.5 flex items-center gap-1.5"
+              >
+                <span>←</span>
+                <span>Zpět</span>
+              </button>
 
-          <div>
-            <label className="text-[11px] font-semibold text-slate-400 block mb-1">Název Mini Appky</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-              placeholder="Např. KCD Farkle Kostky"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 px-3 text-xs text-white focus:border-amber-500 focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="text-[11px] font-semibold text-slate-400 block mb-1">Popis funkcí pro hráče</label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Vysvětlete stručně, co Mini Appka dělá..."
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5 text-xs text-white focus:border-amber-500 focus:outline-none resize-none"
-            />
-          </div>
-
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 py-3 text-xs font-bold text-slate-950 shadow-md transition-all active:scale-95 disabled:opacity-50"
-            >
-              {submitting ? 'Odesílám ke schválení...' : '🚀 Odeslat Mini Appku ke schválení administrátorem'}
-            </button>
-            <p className="text-[10px] text-slate-500 text-center mt-2">
-              Po odeslání Mini Appku zkontroluje administrátor v testovacím sandboxu před zařazením do katalogu.
-            </p>
-          </div>
-        </form>
+              <button
+                type="submit"
+                form="miniapp-submit-form"
+                disabled={submitting || !htmlCode.trim()}
+                className="rounded-full bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold px-7 py-2.5 text-xs shadow-lg shadow-amber-500/20 flex items-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+              >
+                <span>{submitting ? 'Odesílám...' : 'Odeslat ke schválení'}</span>
+                <span>➔</span>
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   )
