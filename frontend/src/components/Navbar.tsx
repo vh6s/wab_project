@@ -10,7 +10,6 @@ import {
   PuzzleIcon,
   UsersIcon,
   SearchIcon,
-  BellIcon,
   PlusCircleIcon,
   MenuIcon,
   XIcon,
@@ -170,19 +169,6 @@ export function Navbar() {
             <div className="h-8.5 w-20 animate-pulse rounded-lg bg-slate-800 shrink-0" />
           ) : isAuthenticated && user ? (
             <>
-              {/* Notifications Button */}
-              <button
-                type="button"
-                className="relative rounded-lg p-2 text-slate-400 hover:bg-slate-800 hover:text-white transition-colors shrink-0"
-                title="Upozornění"
-              >
-                <BellIcon className="h-4.5 w-4.5" />
-                <span className="absolute right-1.5 top-1.5 flex h-2 w-2">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-75" />
-                  <span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
-                </span>
-              </button>
-
               {/* User Dropdown */}
               <div className="relative shrink-0">
                 <button
