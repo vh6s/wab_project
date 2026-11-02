@@ -2,20 +2,22 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useCreateMiniApp } from '../hooks/useCreateMiniApp'
 import { MiniAppAiPromptHelper } from '../components/plugins/MiniAppAiPromptHelper'
 import { MiniAppCodeUpload } from '../components/plugins/MiniAppCodeUpload'
+import { GameSearchSelect } from '../components/games/GameSearchSelect'
 
 export const Route = createFileRoute('/plugins/new')({
+  validateSearch: (search: Record<string, unknown>): { gameId?: string } => ({
+    gameId: typeof search.gameId === 'string' ? search.gameId : undefined,
+  }),
   component: CreatePluginPage,
 })
 
 function CreatePluginPage() {
+  const { gameId } = Route.useSearch()
   const {
     fileInputRef,
     nameInputRef,
-    gameSelectRef,
     codeTextareaRef,
-    games,
-    loadingGames,
-    selectedGameId,
+    selectedGame,
     name,
     setName,
     description,
@@ -24,8 +26,6 @@ function CreatePluginPage() {
     setFieldErrors,
     aiIdea,
     setAiIdea,
-    aiFeatures,
-    setAiFeatures,
     copiedPrompt,
     htmlCode,
     pasteInput,
@@ -35,12 +35,14 @@ function CreatePluginPage() {
     submitError,
     setSubmitError,
     submitSuccess,
+    resetForm,
     handleSelectGame,
+    handleClearGame,
     handleProcessInput,
     handleFileUpload,
     handleCopyPrompt,
     handleSubmit,
-  } = useCreateMiniApp()
+  } = useCreateMiniApp(gameId)
 
   const handleCancelClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (
@@ -70,9 +72,77 @@ function CreatePluginPage() {
         </p>
       </div>
 
+      {/* Top Success Alert Banner */}
       {submitSuccess && (
-        <div role="status" className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-200">
-          ✓ {submitSuccess}
+        <div
+          role="alert"
+          className="rounded-2xl border border-emerald-500/50 bg-emerald-500/10 p-5 text-emerald-200 flex items-center justify-between gap-4 shadow-xl"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 font-extrabold text-lg">
+              ✓
+            </span>
+            <div>
+              <p className="font-bold text-white text-base">Úspěšně odesláno ke schválení!</p>
+              <p className="text-sm text-emerald-300">
+                Herní plugin byl úspěšně odeslán a čeká na schválení administrátorem.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/plugins"
+            search={{ submitted: 'true' }}
+            className="shrink-0 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+          >
+            Přejít do katalogu →
+          </Link>
+        </div>
+      )}
+
+      {/* Prominent Success Modal Dialog Alert */}
+      {submitSuccess && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="plugin-success-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200"
+        >
+          <div className="relative w-full max-w-md rounded-2xl border border-emerald-500/50 bg-slate-900 p-6 sm:p-8 shadow-2xl text-center space-y-5">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+              <svg className="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+
+            <div className="space-y-2">
+              <h3 id="plugin-success-title" className="text-xl font-bold text-white">
+                Úspěšně odesláno ke schválení!
+              </h3>
+              <p className="text-sm text-slate-200 leading-relaxed font-medium">
+                Herní plugin byl úspěšně odeslán a čeká na schválení administrátorem.
+              </p>
+              <p className="text-xs text-slate-400">
+                Jakmile administrátor plugin schválí, objeví se ve veřejném katalogu a bude připraven k použití u herních stolů.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-3 pt-3">
+              <Link
+                to="/plugins"
+                search={{ submitted: 'true' }}
+                className="w-full rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 text-sm transition-colors text-center"
+              >
+                Přejít do katalogu pluginů
+              </Link>
+              <button
+                type="button"
+                onClick={resetForm}
+                className="w-full rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-white font-semibold px-4 py-2.5 text-sm transition-colors"
+              >
+                Vytvořit další plugin
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -87,33 +157,15 @@ function CreatePluginPage() {
 
             <div className="space-y-4">
               <div>
-                <label htmlFor="plugin-game-select" className="block text-sm font-semibold text-slate-200 mb-1.5">
-                  Cílová desková hra <span className="text-rose-400">*</span>
-                </label>
-                <select
-                  id="plugin-game-select"
-                  ref={gameSelectRef}
-                  value={selectedGameId}
-                  onChange={(e) => handleSelectGame(e.target.value)}
-                  disabled={loadingGames}
-                  className={`w-full rounded-xl border py-2.5 px-3.5 text-sm text-white focus:outline-none disabled:opacity-50 ${
-                    fieldErrors.game
-                      ? 'border-rose-500 bg-rose-500/10'
-                      : 'border-slate-700 bg-slate-950 focus:border-amber-500'
-                  }`}
-                >
-                  <option value="">-- Vyberte deskovou hru ze seznamu --</option>
-                  {games.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.title}
-                    </option>
-                  ))}
-                </select>
-                {fieldErrors.game && (
-                  <p role="alert" className="text-sm font-semibold text-rose-400 mt-1.5">
-                    {fieldErrors.game}
-                  </p>
-                )}
+                <GameSearchSelect
+                  selectedGame={selectedGame}
+                  onSelectGame={handleSelectGame}
+                  onClearGame={handleClearGame}
+                  error={fieldErrors.game}
+                  label="Cílová desková hra"
+                  required
+                  placeholder="Hledat hru (např. Catan, Prší, Mars, Kostky...)"
+                />
               </div>
 
               <div>
@@ -166,8 +218,6 @@ function CreatePluginPage() {
             <MiniAppAiPromptHelper
               aiIdea={aiIdea}
               setAiIdea={setAiIdea}
-              aiFeatures={aiFeatures}
-              setAiFeatures={setAiFeatures}
               copiedPrompt={copiedPrompt}
               onCopyPrompt={handleCopyPrompt}
             />
@@ -210,22 +260,40 @@ function CreatePluginPage() {
         )}
 
         <div className="rounded-2xl border border-slate-800 bg-slate-900/95 backdrop-blur p-4 flex items-center justify-between gap-4 shadow-xl">
-          <Link
-            to="/plugins"
-            onClick={handleCancelClick}
-            className="text-sm font-semibold text-slate-300 hover:text-white px-3 py-2"
-          >
-            Zrušit
-          </Link>
+          {submitSuccess ? (
+            <>
+              <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
+                <span>✓</span>
+                <span>Odesláno ke schválení administrátorem</span>
+              </div>
+              <Link
+                to="/plugins"
+                search={{ submitted: 'true' }}
+                className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-2.5 text-sm transition-colors"
+              >
+                Přejít do katalogu →
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/plugins"
+                onClick={handleCancelClick}
+                className="text-sm font-semibold text-slate-300 hover:text-white px-3 py-2"
+              >
+                Zrušit
+              </Link>
 
-          <button
-            type="submit"
-            form="create-plugin-form"
-            disabled={submitting}
-            className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-2.5 text-sm transition-colors disabled:opacity-50"
-          >
-            {submitting ? 'Odesílám...' : 'Odeslat ke schválení →'}
-          </button>
+              <button
+                type="submit"
+                form="create-plugin-form"
+                disabled={submitting}
+                className="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-6 py-2.5 text-sm transition-colors disabled:opacity-50"
+              >
+                {submitting ? 'Odesílám...' : 'Odeslat ke schválení →'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

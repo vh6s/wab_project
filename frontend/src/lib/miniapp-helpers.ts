@@ -1,8 +1,8 @@
 /**
  * Helper: Generate structured AI Prompt for Mini Apps
  */
-export function buildMiniAppAiPrompt(gameTitle: string, userIdea: string, features: string[]): string {
-  const featuresText = features.length > 0 ? `\nPožadované prvky:\n- ${features.join('\n- ')}` : ''
+export function buildMiniAppAiPrompt(gameTitle: string, userIdea: string, features: string[] = []): string {
+  const featuresText = features && features.length > 0 ? `\nPožadované prvky:\n- ${features.join('\n- ')}` : ''
   const customReq = userIdea.trim() ? `\nSpecifické požadavky a herní logika:\n${userIdea.trim()}` : ''
 
   return `Jsi seniorní UI/UX designér a vývojář interaktivních herních pluginů pro českou platformu deskových her Deskoverz.

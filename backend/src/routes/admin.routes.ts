@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { adminGetPlugins, adminReviewPlugin } from '../controllers/plugins.controller.js';
+import { adminGetPlugins, adminReviewPlugin, adminUpdatePlugin } from '../controllers/plugins.controller.js';
 import {
   adminGetUsers,
   adminGetUserById,
@@ -9,7 +9,7 @@ import {
 } from '../controllers/admin.controller.js';
 import { validate } from '../middlewares/validate.js';
 import { authenticate, requireRole } from '../middlewares/auth.js';
-import { reviewPluginSchema } from '../schemas/plugins.schema.js';
+import { reviewPluginSchema, adminUpdatePluginSchema } from '../schemas/plugins.schema.js';
 import { adminBanUserSchema, adminUpdateUserRoleSchema } from '../schemas/admin.schema.js';
 
 const router = Router();
@@ -279,5 +279,37 @@ router.get('/plugins', adminGetPlugins);
  *         description: Plugin not found
  */
 router.patch('/plugins/:id/review', validate({ body: reviewPluginSchema }), adminReviewPlugin);
+
+/**
+ * @openapi
+ * /api/admin/plugins/{id}:
+ *   patch:
+ *     tags:
+ *       - Admin
+ *     summary: Update community plugin code or metadata
+ *     description: Allows administrators to modify the UI schema, HTML code, name, description, or version of a plugin. Requires ADMIN role.
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Plugin UUID
+ *     responses:
+ *       200:
+ *         description: Plugin updated successfully
+ *       400:
+ *         description: Validation error
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden (Admin role required)
+ *       404:
+ *         description: Plugin not found
+ */
+router.patch('/plugins/:id', validate({ body: adminUpdatePluginSchema }), adminUpdatePlugin);
 
 export default router;

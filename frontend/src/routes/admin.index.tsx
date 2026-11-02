@@ -61,9 +61,7 @@ function AdminPluginsApprovalPage() {
       setPlugins((prev) =>
         prev.map((p) => (p.id === plugin.id ? { ...p, status: 'APPROVED', rejectionReason: null } : p))
       )
-      if (inspectingPlugin?.id === plugin.id) {
-        setInspectingPlugin((prev) => (prev ? { ...prev, status: 'APPROVED', rejectionReason: null } : null))
-      }
+      setInspectingPlugin(null)
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Chyba při schvalování.')
     } finally {
@@ -84,10 +82,8 @@ function AdminPluginsApprovalPage() {
       setPlugins((prev) =>
         prev.map((p) => (p.id === pluginId ? { ...p, status: 'REJECTED', rejectionReason } : p))
       )
-      if (inspectingPlugin?.id === pluginId) {
-        setInspectingPlugin((prev) => (prev ? { ...prev, status: 'REJECTED', rejectionReason } : null))
-      }
       setRejectingPlugin(null)
+      setInspectingPlugin(null)
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Chyba při zamítnutí.')
     } finally {
@@ -183,6 +179,10 @@ function AdminPluginsApprovalPage() {
           onClose={() => setInspectingPlugin(null)}
           onApprove={handleApprove}
           onOpenReject={(p) => setRejectingPlugin(p)}
+          onUpdatePlugin={(updated) => {
+            setPlugins((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
+            setInspectingPlugin(updated)
+          }}
         />
       )}
 

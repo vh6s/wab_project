@@ -34,6 +34,24 @@ export const reviewPluginSchema = z.object({
   }
 );
 
+export const adminUpdatePluginSchema = z.object({
+  name: z
+    .string()
+    .min(3, 'Plugin name must be at least 3 characters long.')
+    .max(100, 'Plugin name cannot exceed 100 characters.')
+    .optional(),
+  description: z.string().max(1000, 'Description cannot exceed 1000 characters.').optional(),
+  version: z
+    .string()
+    .regex(/^\d+\.\d+\.\d+$/, 'Version must follow semantic versioning format (e.g. 1.0.0).')
+    .optional(),
+  uiSchema: z.record(z.string(), z.unknown(), {
+    message: 'uiSchema must be a valid object containing the plugin HTML code.',
+  }).optional(),
+  defaultState: z.record(z.string(), z.unknown()).optional(),
+});
+
 export type CreatePluginInput = z.infer<typeof createPluginSchema>;
 export type ReviewPluginInput = z.infer<typeof reviewPluginSchema>;
+export type AdminUpdatePluginInput = z.infer<typeof adminUpdatePluginSchema>;
 

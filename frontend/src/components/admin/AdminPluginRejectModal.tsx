@@ -24,7 +24,7 @@ export function AdminPluginRejectModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <div className="relative w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-5 shadow-2xl space-y-3">
         <div className="flex items-center justify-between border-b border-slate-800 pb-2">
           <h3 className="text-xs font-bold text-white">

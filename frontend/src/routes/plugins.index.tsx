@@ -6,10 +6,15 @@ import type { Game } from '../types/api'
 import { SearchIcon, PlusCircleIcon, DiceIcon, SwordsIcon } from '../components/icons'
 
 export const Route = createFileRoute('/plugins/')({
+  validateSearch: (search: Record<string, unknown>): { submitted?: string } => ({
+    submitted: typeof search.submitted === 'string' ? search.submitted : undefined,
+  }),
   component: PluginsCatalogPage,
 })
 
 function PluginsCatalogPage() {
+  const { submitted } = Route.useSearch()
+  const [showSubmittedAlert, setShowSubmittedAlert] = useState<boolean>(submitted === 'true')
   const [plugins, setPlugins] = useState<Plugin[]>([])
   const [games, setGames] = useState<Game[]>([])
   const [selectedGameId, setSelectedGameId] = useState<string>('')
@@ -67,6 +72,34 @@ function PluginsCatalogPage() {
           <span>Vytvořit herní plugin</span>
         </Link>
       </div>
+
+      {/* Submission Success Alert */}
+      {showSubmittedAlert && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-emerald-200 flex items-center justify-between gap-3 shadow-lg animate-in fade-in"
+        >
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 font-bold">
+              ✓
+            </span>
+            <div>
+              <p className="font-bold text-white text-sm">Herní plugin byl úspěšně odeslán!</p>
+              <p className="text-xs text-emerald-300">
+                Plugin nyní čeká na schválení administrátorem. Jakmile bude schválen, zobrazí se zde v katalogu a bude dostupný všem hráčům.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSubmittedAlert(false)}
+            aria-label="Zavřít oznámení"
+            className="rounded-lg p-1.5 text-emerald-300 hover:text-white hover:bg-emerald-500/20 transition-colors"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Search & Filter */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

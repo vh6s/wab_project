@@ -1,9 +1,10 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent } from 'react'
 import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
-import { SwordsIcon, PlusCircleIcon, SearchIcon } from '../components/icons'
+import { SwordsIcon, PlusCircleIcon } from '../components/icons'
+import { GameSearchSelect } from '../components/games/GameSearchSelect'
 import { api, ApiError } from '../lib/api'
-import type { Game, GameSession, GamesListResponse } from '../types/api'
+import type { Game, GameSession } from '../types/api'
 import type { Plugin, PluginsListResponse } from '../types/plugin'
 
 export const Route = createFileRoute('/sessions/new')({
@@ -25,12 +26,6 @@ function CreateSessionPage() {
   // Game selection state
   const [selectedGame, setSelectedGame] = useState<Game | null>(null)
   const [gameId, setGameId] = useState<string>(initialGameId || '')
-  const [gameSearch, setGameSearch] = useState('')
-  const [searchResults, setSearchResults] = useState<Game[]>([])
-  const [popularGames, setPopularGames] = useState<Game[]>([])
-  const [searching, setSearching] = useState(false)
-  const [showSearchDropdown, setShowSearchDropdown] = useState(false)
-  const searchContainerRef = useRef<HTMLDivElement>(null)
 
   // Plugin state
   const [plugins, setPlugins] = useState<Plugin[]>([])
@@ -45,17 +40,6 @@ function CreateSessionPage() {
   const [experienceLevel, setExperienceLevel] = useState<'ALL' | 'BEGINNER' | 'EXPERIENCED' | 'COMPETITIVE'>('ALL')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  // Close dropdown on outside click
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
-        setShowSearchDropdown(false)
-      }
-    }
-    document.addEventListener('mousedown', handleOutsideClick)
-    return () => document.removeEventListener('mousedown', handleOutsideClick)
-  }, [])
 
   // Load initial game if passed in URL
   useEffect(() => {
@@ -73,43 +57,8 @@ function CreateSessionPage() {
           setSelectedGame(null)
           setGameId('')
         })
-    } else {
-      // Load quick popular suggestions
-      api
-        .get<GamesListResponse | Game[]>('/games', { limit: 8, sort: 'popular' })
-        .then((res) => {
-          const list = Array.isArray(res) ? res : res.games ?? []
-          setPopularGames(list)
-        })
-        .catch(() => {})
     }
   }, [initialGameId])
-
-  // Live search query for games
-  useEffect(() => {
-    if (!gameSearch.trim()) {
-      setSearchResults([])
-      setSearching(false)
-      return
-    }
-
-    setSearching(true)
-    const timer = setTimeout(() => {
-      api
-        .get<GamesListResponse | Game[]>('/games', {
-          search: gameSearch.trim(),
-          limit: 10,
-        })
-        .then((res) => {
-          const list = Array.isArray(res) ? res : res.games ?? []
-          setSearchResults(list)
-        })
-        .catch(() => setSearchResults([]))
-        .finally(() => setSearching(false))
-    }, 200)
-
-    return () => clearTimeout(timer)
-  }, [gameSearch])
 
   // Load plugins when a game is chosen
   useEffect(() => {
@@ -143,8 +92,11 @@ function CreateSessionPage() {
     setGameId(g.id)
     setMinPlayers(g.minPlayers)
     setMaxPlayers(g.maxPlayers)
-    setShowSearchDropdown(false)
-    setGameSearch('')
+  }
+
+  const handleClearGame = () => {
+    setSelectedGame(null)
+    setGameId('')
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -242,156 +194,14 @@ function CreateSessionPage() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Desková hra: Searchable Autocomplete or Selected Card */}
-          <div ref={searchContainerRef} className="relative">
-            <label className="block text-sm font-semibold text-slate-200 mb-1.5">
-              Desková hra *
-            </label>
-
-            {selectedGame ? (
-              <div className="rounded-xl border border-amber-500/40 bg-amber-500/[0.08] p-3 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  {selectedGame.imageUrl ? (
-                    <img
-                      src={selectedGame.imageUrl}
-                      alt={selectedGame.title}
-                      className="h-11 w-11 rounded-lg object-cover border border-amber-500/30 shrink-0"
-                    />
-                  ) : (
-                    <div className="h-11 w-11 rounded-lg bg-slate-800 flex items-center justify-center font-black text-amber-400 shrink-0 border border-slate-700 text-xs">
-                      {selectedGame.title.slice(0, 2).toUpperCase()}
-                    </div>
-                  )}
-                  <div className="min-w-0">
-                    <p className="text-sm font-bold text-white truncate">{selectedGame.title}</p>
-                    <p className="text-xs text-slate-300 truncate">
-                      {selectedGame.category || 'Desková hra'} · {selectedGame.minPlayers}–{selectedGame.maxPlayers} hráčů
-                      {selectedGame.bggRank ? ` · #${selectedGame.bggRank}` : ''}
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedGame(null)
-                    setGameId('')
-                    setShowSearchDropdown(true)
-                  }}
-                  className="shrink-0 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-500/50 hover:text-white transition-colors"
-                >
-                  Změnit
-                </button>
-              </div>
-            ) : (
-              <div className="relative">
-                <div className="relative">
-                  <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="search"
-                    autoFocus
-                    value={gameSearch}
-                    onChange={(e) => {
-                      setGameSearch(e.target.value)
-                      setShowSearchDropdown(true)
-                    }}
-                    onFocus={() => setShowSearchDropdown(true)}
-                    placeholder="Hledat hru (např. Catan, Prší, Mars...)"
-                    className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-                  />
-                </div>
-
-                {/* Dropdown with live results or popular suggestions */}
-                {showSearchDropdown && (
-                  <div className="absolute left-0 right-0 top-full mt-1.5 z-40 max-h-64 overflow-y-auto rounded-xl border border-slate-800 bg-[#0d121c] p-1.5 shadow-2xl backdrop-blur-md space-y-1">
-                    {searching ? (
-                      <div className="p-3 text-center text-xs text-slate-400">Vyhledávám v katalogu...</div>
-                    ) : searchResults.length > 0 ? (
-                      searchResults.map((g) => (
-                        <button
-                          key={g.id}
-                          type="button"
-                          onClick={() => handleSelectGame(g)}
-                          className="w-full flex items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-slate-800/90 transition-colors group"
-                        >
-                          {g.imageUrl ? (
-                            <img
-                              src={g.imageUrl}
-                              alt={g.title}
-                              className="h-9 w-9 rounded-md object-cover border border-slate-700 shrink-0"
-                            />
-                          ) : (
-                            <div className="h-9 w-9 rounded-md bg-slate-800 flex items-center justify-center font-bold text-amber-400 text-xs shrink-0">
-                              {g.title.slice(0, 2).toUpperCase()}
-                            </div>
-                          )}
-                          <div className="min-w-0 flex-1">
-                            <p className="text-xs sm:text-sm font-bold text-white group-hover:text-amber-400 truncate">
-                              {g.title}
-                            </p>
-                            <p className="text-[11px] text-slate-400 truncate">
-                              {g.category || 'Desková hra'} · {g.minPlayers}–{g.maxPlayers} hráčů
-                              {g.yearPublished ? ` (${g.yearPublished})` : ''}
-                            </p>
-                          </div>
-                          {g.bggRank && (
-                            <span className="text-[10px] font-extrabold text-amber-400 shrink-0">
-                              #{g.bggRank}
-                            </span>
-                          )}
-                        </button>
-                      ))
-                    ) : gameSearch.trim() ? (
-                      <div className="p-3 text-center text-xs text-slate-400">
-                        Žádná hra nebyla nalezena. Zkuste jiný název.
-                      </div>
-                    ) : popularGames.length > 0 ? (
-                      <>
-                        <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Populární a doporučené hry
-                        </div>
-                        {popularGames.map((g) => (
-                          <button
-                            key={g.id}
-                            type="button"
-                            onClick={() => handleSelectGame(g)}
-                            className="w-full flex items-center gap-3 rounded-lg px-2.5 py-2 text-left hover:bg-slate-800/90 transition-colors group"
-                          >
-                            {g.imageUrl ? (
-                              <img
-                                src={g.imageUrl}
-                                alt={g.title}
-                                className="h-9 w-9 rounded-md object-cover border border-slate-700 shrink-0"
-                              />
-                            ) : (
-                              <div className="h-9 w-9 rounded-md bg-slate-800 flex items-center justify-center font-bold text-amber-400 text-xs shrink-0">
-                                {g.title.slice(0, 2).toUpperCase()}
-                              </div>
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <p className="text-xs sm:text-sm font-bold text-white group-hover:text-amber-400 truncate">
-                                {g.title}
-                              </p>
-                              <p className="text-[11px] text-slate-400 truncate">
-                                {g.category || 'Desková hra'} · {g.minPlayers}–{g.maxPlayers} hráčů
-                              </p>
-                            </div>
-                            {g.bggRank && (
-                              <span className="text-[10px] font-extrabold text-amber-400 shrink-0">
-                                #{g.bggRank}
-                              </span>
-                            )}
-                          </button>
-                        ))}
-                      </>
-                    ) : (
-                      <div className="p-3 text-center text-xs text-slate-400">
-                        Zadejte název hry pro vyhledání v katalogu.
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <GameSearchSelect
+            selectedGame={selectedGame}
+            onSelectGame={handleSelectGame}
+            onClearGame={handleClearGame}
+            label="Desková hra"
+            required
+            placeholder="Hledat hru (např. Catan, Prší, Mars...)"
+          />
 
           <div>
             <label htmlFor="session-plugin" className="block text-sm font-semibold text-slate-200 mb-1.5">

@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
-import type { CreatePluginInput, ReviewPluginInput } from '../schemas/plugins.schema.js';
+import type { CreatePluginInput, ReviewPluginInput, AdminUpdatePluginInput } from '../schemas/plugins.schema.js';
 import type { PluginStatus } from '@prisma/client';
 
 /**
@@ -299,6 +299,64 @@ export async function adminReviewPlugin(
 
   res.json({
     message: `Plugin status has been set to ${status}.`,
+    plugin: updatedPlugin,
+  });
+}
+
+/**
+ * Admin: Updates plugin metadata, schema, or code.
+ */
+export async function adminUpdatePlugin(
+  req: Request<{ id: string }, {}, AdminUpdatePluginInput>,
+  res: Response
+): Promise<void> {
+  const { id } = req.params;
+  const { name, description, version, uiSchema, defaultState } = req.body;
+
+  const plugin = await prisma.plugin.findUnique({
+    where: { id },
+  });
+
+  if (!plugin) {
+    res.status(404).json({ error: 'Plugin not found.' });
+    return;
+  }
+
+  const updatedPlugin = await prisma.plugin.update({
+    where: { id },
+    data: {
+      ...(name ? { name } : {}),
+      ...(description !== undefined ? { description } : {}),
+      ...(version ? { version } : {}),
+      ...(uiSchema !== undefined ? { uiSchema: uiSchema as Prisma.InputJsonValue } : {}),
+      ...(defaultState !== undefined ? { defaultState: defaultState as Prisma.InputJsonValue } : {}),
+    },
+    include: {
+      game: {
+        select: {
+          id: true,
+          title: true,
+          imageUrl: true,
+        },
+      },
+      author: {
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          avatarUrl: true,
+        },
+      },
+      _count: {
+        select: {
+          sessions: true,
+        },
+      },
+    },
+  });
+
+  res.json({
+    message: 'Plugin code and metadata have been successfully updated.',
     plugin: updatedPlugin,
   });
 }
