@@ -17,6 +17,7 @@ export interface AuthResponse {
 
 export interface Game {
   id: string
+  bggId?: number | null
   title: string
   description: string | null
   minPlayers: number
@@ -25,12 +26,34 @@ export interface Game {
   minAge: number | null
   category: string | null
   imageUrl: string | null
+  yearPublished?: number | null
+  bggRank?: number | null
+  bayesAverage?: number | null
+  averageRating?: number | null
+  usersRated?: number
+  isExpansion?: boolean
+  abstractsRank?: number | null
+  cgsRank?: number | null
+  childrensGamesRank?: number | null
+  familyGamesRank?: number | null
+  partyGamesRank?: number | null
+  strategyGamesRank?: number | null
+  thematicRank?: number | null
+  wargamesRank?: number | null
   createdAt: string
   updatedAt: string
   _count?: {
     sessions?: number
     plugins?: number
   }
+}
+
+export interface GamesListResponse {
+  total: number
+  page: number
+  limit: number
+  totalPages: number
+  games: Game[]
 }
 
 export interface GameAnalytics {

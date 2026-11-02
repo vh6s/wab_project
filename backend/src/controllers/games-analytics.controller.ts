@@ -182,12 +182,17 @@ export async function getGlobalGamesAnalytics(_req: Request, res: Response): Pro
     s.participants.forEach((p) => cData.uniquePlayerIds.add(p.userId));
   }
 
-  // Count catalog games per category
-  const allCatalogGames = await prisma.game.findMany({ select: { category: true } });
-  for (const cg of allCatalogGames) {
+  // Count catalog games per category using SQL groupBy
+  const categoryGroups = await prisma.game.groupBy({
+    by: ['category'],
+    _count: { _all: true },
+  });
+  for (const cg of categoryGroups) {
     const cat = cg.category || 'Uncategorized';
-    if (categoryMap.has(cat)) {
-      categoryMap.get(cat)!.gamesCount += 1;
+    if (!categoryMap.has(cat)) {
+      categoryMap.set(cat, { totalSessions: 0, uniquePlayerIds: new Set<string>(), gamesCount: cg._count._all });
+    } else {
+      categoryMap.get(cat)!.gamesCount = cg._count._all;
     }
   }
 

@@ -41,22 +41,43 @@ model User {
 
 /// Board game in the central catalog
 model Game {
-  id              String   @id @default(uuid())
-  title           String   @unique
-  description     String?
-  minPlayers      Int      @default(1)
-  maxPlayers      Int      @default(4)
-  playTimeMinutes Int?
-  minAge          Int?
-  category        String?
-  imageUrl        String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id                  String   @id @default(uuid())
+  bggId               Int?     @unique
+  title               String   @unique
+  description         String?
+  minPlayers          Int      @default(1)
+  maxPlayers          Int      @default(4)
+  playTimeMinutes     Int?
+  minAge              Int?
+  category            String?
+  imageUrl            String?
+  yearPublished       Int?
+  bggRank             Int?
+  bayesAverage        Float?
+  averageRating       Float?
+  usersRated          Int      @default(0)
+  isExpansion         Boolean  @default(false)
+  abstractsRank       Int?
+  cgsRank             Int?
+  childrensGamesRank  Int?
+  familyGamesRank     Int?
+  partyGamesRank      Int?
+  strategyGamesRank   Int?
+  thematicRank        Int?
+  wargamesRank        Int?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
 
-  sessions        GameSession[]
-  plugins         Plugin[]
-  userCollections UserGameCollection[]
+  sessions            GameSession[]
+  plugins             Plugin[]
+  userCollections     UserGameCollection[]
 
+  @@index([bggRank])
+  @@index([averageRating])
+  @@index([usersRated])
+  @@index([yearPublished])
+  @@index([category])
+  @@index([isExpansion])
   @@map("games")
 }
 

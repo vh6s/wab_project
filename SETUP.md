@@ -113,16 +113,19 @@ npm run db:push
 Populate your database with initial data:
 
 ```bash
-# Option A: Full development seed (Roles, 20 real BoardGameGeek games, demo users)
+# Option A: Full development seed (Roles, full BGG CSV games dataset [182k+ games], demo users, and game plugins)
 npm run db:seed
 
-# Option B: Production seed only (Essential system roles only)
+# Option B: Seed only the board games catalog from BGG CSV dataset
+npm run db:seed:games
+
+# Option C: Production seed only (Essential system roles only)
 npm run db:seed:prod
 ```
 
 > **Granular seed commands (run inside `backend/`):**
 > - `npm run db:seed:roles` – Seed only system roles (`USER`, `BUSINESS`, `ADMIN`)
-> - `npm run db:seed:games` – Seed only the 20 real board games catalog
+> - `npm run db:seed:games` – Seed the board games catalog from `backend/prisma/data/boardgames2.11.2026.csv` (optional limit: `SEED_GAMES_LIMIT=5000 npm run db:seed:games`)
 > - `npm run db:seed:users` – Seed only the development demo accounts (Password: `Password123`)
 
 ---
