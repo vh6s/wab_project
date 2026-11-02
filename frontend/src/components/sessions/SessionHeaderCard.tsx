@@ -1,18 +1,24 @@
+import { useState, useRef, useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
+import { VideoIcon } from '../icons'
 import type { GameSession } from '../../types/api'
 
 interface SessionHeaderCardProps {
   session: GameSession
+  currentUserId?: string
   isAuthenticated: boolean
   isHost: boolean
   isParticipant?: boolean
   freeSlots: number
   actionLoading: boolean
-  hasPlugin: boolean
-  showPlugin: boolean
-  setShowPlugin: (val: boolean) => void
-  showVideo: boolean
-  setShowVideo: (val: boolean) => void
+  showCallPanel: boolean
+  setShowCallPanel: (val: boolean) => void
+  showChatPanel: boolean
+  setShowChatPanel: (val: boolean) => void
+  showSidebar: boolean
+  setShowSidebar: (val: boolean) => void
+  videoPlacement: 'sidebar' | 'center'
+  setVideoPlacement: (val: 'sidebar' | 'center') => void
   onStatusChange: (status: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED') => void
   onTogglePause: () => void
   onOpenFinishModal: () => void
@@ -21,137 +27,258 @@ interface SessionHeaderCardProps {
 
 export function SessionHeaderCard({
   session,
+  currentUserId,
   isAuthenticated,
   isHost,
   isParticipant,
   freeSlots,
   actionLoading,
-  hasPlugin,
-  showPlugin,
-  setShowPlugin,
-  showVideo,
-  setShowVideo,
+  showCallPanel,
+  setShowCallPanel,
+  showChatPanel,
+  setShowChatPanel,
+  showSidebar,
+  setShowSidebar,
+  videoPlacement,
+  setVideoPlacement,
   onStatusChange,
   onTogglePause,
   onOpenFinishModal,
   onJoinOrLeave,
 }: SessionHeaderCardProps) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
   const statusLabel =
     session.status === 'OPEN'
-      ? 'Otevřený stůl'
+      ? 'Otevřený'
       : session.status === 'IN_PROGRESS'
       ? session.gameState?.isPaused
         ? 'Pozastaveno'
-        : 'Probíhá hra'
+        : 'Probíhá'
       : 'Dokončeno'
 
+  const statusColor =
+    session.status === 'OPEN'
+      ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      : session.status === 'IN_PROGRESS'
+      ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+      : 'bg-slate-800 text-slate-300 border-slate-700'
+
+  const rawState = (session.gameState?.pluginState ?? session.gameState ?? {}) as Record<string, unknown>
+  const farkleState = (rawState.kcd_farkle ?? rawState) as Record<string, unknown>
+  const roundNumber = Number(farkleState.round ?? session.gameState?.roundNumber ?? 1)
+  const activePlayerId = String(farkleState.activePlayerId ?? session.gameState?.currentTurnUserId ?? session.hostId ?? '')
+  const activeParticipant = session.participants?.find((p) => p.userId === activePlayerId)
+  const activePlayerLabel =
+    activePlayerId === currentUserId
+      ? 'Vy'
+      : activeParticipant?.user?.username || session.host?.username || 'Hráč'
+  const targetScore = Number(farkleState.targetScore ?? 4000)
+
   return (
-    <header className="rounded-2xl border border-slate-800 bg-slate-900 p-6 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
-        <Link to="/sessions" className="font-semibold hover:text-amber-400 transition-colors">
-          ← Všechny herní stoly
+    <header className="rounded-2xl border border-slate-800/80 bg-[#0d111a] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      {/* Left: Back button + Title + Status + Subtitle */}
+      <div className="flex items-center gap-3 min-w-0">
+        <Link
+          to="/sessions"
+          aria-label="Zpět na herní stoly"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-900/80 text-slate-400 hover:border-slate-700 hover:text-white transition-colors"
+        >
+          ‹
         </Link>
-        <span className="rounded-lg bg-slate-800 px-3 py-1 text-xs font-semibold text-amber-400">
-          {statusLabel}
-        </span>
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-base font-bold text-white truncate">{session.title}</h1>
+            <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusColor}`}>
+              {statusLabel}
+            </span>
+          </div>
+          <p className="text-xs text-slate-400 truncate">
+            {session.game?.title || 'Desková hra'}
+            {session.plugin?.name ? ` · ${session.plugin.name}` : ''}
+          </p>
+        </div>
       </div>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-sm font-semibold text-amber-400">{session.game?.title || 'Desková hra'}</p>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">{session.title}</h1>
-          {session.description && <p className="text-sm text-slate-300 pt-1">{session.description}</p>}
+      {/* Center: Round / Active Turn / Target Pill */}
+      <div className="hidden md:flex items-center divide-x divide-slate-800 rounded-xl border border-slate-800/90 bg-[#121723] px-3.5 py-1.5 text-xs">
+        <div className="pr-3 flex items-center gap-1.5 text-slate-400">
+          <span>Kolo</span>
+          <strong className="font-bold text-amber-400">{roundNumber}</strong>
         </div>
+        <div className="px-3 flex items-center gap-1.5 text-slate-400">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+          <span>Na tahu</span>
+          <strong className="font-bold text-white">{activePlayerLabel}</strong>
+        </div>
+        <div className="pl-3 flex items-center gap-1.5 text-slate-400">
+          <span>Cíl</span>
+          <strong className="font-bold text-slate-200">{targetScore.toLocaleString('cs-CZ')}</strong>
+        </div>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          {!isAuthenticated ? (
-            <Link to="/login" className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950">
-              Přihlásit se ke stolu
-            </Link>
-          ) : isHost ? (
-            <>
-              {session.status === 'OPEN' && (
-                <button
-                  type="button"
-                  disabled={actionLoading}
-                  onClick={() => onStatusChange('IN_PROGRESS')}
-                  className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
-                >
-                  Zahájit hru
-                </button>
-              )}
-              {session.status === 'IN_PROGRESS' && (
-                <>
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={onTogglePause}
-                    className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-700"
-                  >
-                    {session.gameState?.isPaused ? 'Pokračovat ve hře' : 'Pozastavit'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={onOpenFinishModal}
-                    className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
-                  >
-                    Ukončit a zapsat výsledky
-                  </button>
-                </>
-              )}
+      {/* Right: Call toggle + Primary CTA + Sidebar toggle + Menu */}
+      <div className="flex items-center gap-2">
+        {isParticipant && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!showSidebar && videoPlacement === 'sidebar') setShowSidebar(true)
+              setShowCallPanel(!showCallPanel)
+            }}
+            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              showCallPanel
+                ? 'border-slate-700 bg-slate-800/90 text-white hover:bg-slate-700'
+                : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+            }`}
+          >
+            <VideoIcon className="h-3.5 w-3.5" />
+            <span>Hovor</span>
+          </button>
+        )}
+
+        {!isAuthenticated ? (
+          <Link to="/login" className="rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400">
+            Přihlásit se
+          </Link>
+        ) : isHost && session.status === 'OPEN' ? (
+          <button
+            type="button"
+            disabled={actionLoading}
+            onClick={() => onStatusChange('IN_PROGRESS')}
+            className="rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+          >
+            Zahájit hru
+          </button>
+        ) : isHost && session.status === 'IN_PROGRESS' ? (
+          <button
+            type="button"
+            disabled={actionLoading}
+            onClick={onOpenFinishModal}
+            className="rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+          >
+            Zapsat výsledky
+          </button>
+        ) : !isParticipant && freeSlots > 0 && session.status !== 'COMPLETED' ? (
+          <button
+            type="button"
+            disabled={actionLoading}
+            onClick={() => onJoinOrLeave('join')}
+            className="rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+          >
+            Připojit se
+          </button>
+        ) : null}
+
+        {/* Toggle Right Sidebar Button */}
+        <button
+          type="button"
+          onClick={() => setShowSidebar(!showSidebar)}
+          aria-label={showSidebar ? 'Skrýt pravý panel' : 'Zobrazit pravý panel'}
+          title={showSidebar ? 'Skrýt pravý panel' : 'Zobrazit pravý panel'}
+          className={`flex h-8 w-8 items-center justify-center rounded-xl border text-xs transition-colors ${
+            showSidebar
+              ? 'border-slate-700 bg-slate-800/90 text-white'
+              : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
+          }`}
+        >
+          ◫
+        </button>
+
+        {/* More Options Dropdown */}
+        <div ref={menuRef} className="relative">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(!menuOpen)}
+            aria-label="Další možnosti stolu"
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white transition-colors"
+          >
+            •••
+          </button>
+          {menuOpen && (
+            <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-800 bg-[#0d111a] p-1.5 shadow-2xl z-30 space-y-0.5 text-xs">
               <button
                 type="button"
-                disabled={actionLoading}
-                onClick={() => onStatusChange('CANCELLED')}
-                className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-500/20"
+                onClick={() => {
+                  setVideoPlacement(videoPlacement === 'center' ? 'sidebar' : 'center')
+                  setShowCallPanel(true)
+                  setMenuOpen(false)
+                }}
+                className="w-full text-left rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-800 transition-colors"
               >
-                Zrušit stůl
+                {videoPlacement === 'center' ? '⤡ Připnout hovor do panelu vpravo' : '⤢ Přesunout hovor na střed'}
               </button>
-            </>
-          ) : isParticipant ? (
-            <button
-              type="button"
-              disabled={actionLoading}
-              onClick={() => onJoinOrLeave('leave')}
-              className="rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-300"
-            >
-              Opustit stůl
-            </button>
-          ) : freeSlots > 0 && session.status !== 'COMPLETED' ? (
-            <button
-              type="button"
-              disabled={actionLoading}
-              onClick={() => onJoinOrLeave('join')}
-              className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
-            >
-              Připojit se ke stolu
-            </button>
-          ) : null}
-
-          {hasPlugin && (
-            <button
-              type="button"
-              aria-pressed={showPlugin}
-              onClick={() => setShowPlugin(!showPlugin)}
-              className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-sm font-semibold text-slate-200 hover:text-white"
-            >
-              {showPlugin ? 'Skrýt herní plugin' : 'Zobrazit herní plugin'}
-            </button>
-          )}
-          {isParticipant && (
-            <button
-              type="button"
-              aria-pressed={showVideo}
-              onClick={() => setShowVideo(!showVideo)}
-              className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-sm font-semibold text-slate-200 hover:text-white"
-            >
-              {showVideo ? 'Skrýt video' : 'Videohovor'}
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCallPanel(!showCallPanel)
+                  setMenuOpen(false)
+                }}
+                className="w-full text-left rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                {showCallPanel ? 'Skrýt panel hovoru' : 'Zobrazit panel hovoru'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowChatPanel(!showChatPanel)
+                  setMenuOpen(false)
+                }}
+                className="w-full text-left rounded-lg px-3 py-2 text-slate-200 hover:bg-slate-800 transition-colors"
+              >
+                {showChatPanel ? 'Skrýt chat u stolu' : 'Zobrazit chat u stolu'}
+              </button>
+              {isHost && session.status === 'IN_PROGRESS' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTogglePause()
+                    setMenuOpen(false)
+                  }}
+                  className="w-full text-left rounded-lg px-3 py-2 text-amber-300 hover:bg-slate-800 transition-colors"
+                >
+                  {session.gameState?.isPaused ? 'Pokračovat ve hře' : 'Pozastavit hru'}
+                </button>
+              )}
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onStatusChange('CANCELLED')
+                  }}
+                  className="w-full text-left rounded-lg px-3 py-2 text-rose-400 hover:bg-rose-500/10 transition-colors"
+                >
+                  Zrušit stůl
+                </button>
+              )}
+              {!isHost && isParticipant && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false)
+                    onJoinOrLeave('leave')
+                  }}
+                  className="w-full text-left rounded-lg px-3 py-2 text-rose-400 hover:bg-rose-500/10 transition-colors"
+                >
+                  Opustit stůl
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
     </header>
   )
 }
-

@@ -4,7 +4,6 @@ import { api, ApiError } from '../lib/api'
 import type { Plugin, PluginsListResponse } from '../types/plugin'
 import type { Game } from '../types/api'
 import { SearchIcon, PlusCircleIcon, DiceIcon, SwordsIcon } from '../components/icons'
-import { PluginCatalogGuide } from '../components/plugins/PluginCatalogGuide'
 
 export const Route = createFileRoute('/plugins/')({
   component: PluginsCatalogPage,
@@ -68,8 +67,6 @@ function PluginsCatalogPage() {
           <span>Vytvořit herní plugin</span>
         </Link>
       </div>
-
-      <PluginCatalogGuide />
 
       {/* Search & Filter */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

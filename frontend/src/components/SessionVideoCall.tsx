@@ -26,6 +26,10 @@ interface VideoCallParticipant {
 interface SessionVideoCallProps {
   sessionId: string
   isParticipant: boolean
+  placement?: 'sidebar' | 'center'
+  onTogglePlacement?: () => void
+  onRequestCenterStage?: () => void
+  onHide?: () => void
 }
 
 const DEFAULT_ICE_SERVERS = [
@@ -36,7 +40,14 @@ const DEFAULT_ICE_SERVERS = [
   { urls: 'stun:stun4.l.google.com:19302' },
 ]
 
-export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallProps) {
+export function SessionVideoCall({
+  sessionId,
+  isParticipant,
+  placement = 'sidebar',
+  onTogglePlacement,
+  onRequestCenterStage,
+  onHide,
+}: SessionVideoCallProps) {
   const [isInCall, setIsInCall] = useState(false)
   const [isAudioMuted, setIsAudioMuted] = useState(false)
   const [isVideoMuted, setIsVideoMuted] = useState(false)
@@ -432,6 +443,7 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
 
         setIsScreenSharing(true)
         setSpotlightId('local') // Focus local screen share
+        onRequestCenterStage?.()
         if (socketRef.current) {
           socketRef.current.emit('webrtc:mediaState', {
             sessionId,
@@ -455,97 +467,129 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
   }
 
   const spotlightParticipant = spotlightId && spotlightId !== 'local' ? remoteParticipants.get(spotlightId) : null
+  const isSidebar = placement === 'sidebar' && !isFullscreen
+
+  // Compact idle card matching the new session design
+  if (!isInCall) {
+    return (
+      <div className="rounded-2xl border border-slate-800/80 bg-[#0d111a] p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-bold text-white">Hovor</h2>
+          <div className="flex items-center gap-1.5">
+            {onTogglePlacement && (
+              <button
+                type="button"
+                onClick={onTogglePlacement}
+                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-400 hover:bg-slate-800/70 hover:text-slate-200 transition-colors"
+                title={placement === 'sidebar' ? 'Přesunout hovor na střed obrazovky' : 'Připnout hovor do pravého panelu'}
+              >
+                {placement === 'sidebar' ? '⤢ Na střed' : '⤡ Vpravo'}
+              </button>
+            )}
+            {onHide && (
+              <button
+                type="button"
+                onClick={onHide}
+                className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-400 hover:bg-slate-800/70 hover:text-slate-200 transition-colors"
+                title="Skrýt panel hovoru"
+              >
+                Skrýt
+              </button>
+            )}
+          </div>
+        </div>
+
+        {callError && (
+          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+            {callError}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-[#121723] px-3.5 py-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-800/80 border border-slate-700/70 text-slate-300">
+              <VideoIcon className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-white leading-tight">Hovor neběží</p>
+              <p className="text-xs text-slate-400 truncate mt-0.5">Kamera, zvuk a sdílení obrazovky</p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleStartCall}
+            className="shrink-0 rounded-lg bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition-colors"
+          >
+            Připojit
+          </button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div
       ref={containerRef}
-      className={`rounded-3xl border border-slate-800 bg-slate-900/90 p-6 backdrop-blur-xl space-y-5 transition-all ${
-        isFullscreen ? 'fixed inset-0 z-50 rounded-none border-none p-8 overflow-y-auto flex flex-col justify-between' : ''
+      className={`rounded-2xl border border-slate-800/80 bg-[#0d111a] p-4 space-y-3 transition-all ${
+        isFullscreen ? 'fixed inset-0 z-50 rounded-none border-none p-6 overflow-y-auto flex flex-col justify-between' : ''
       }`}
     >
       {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
-        <div>
-          <h2 className="text-base font-bold text-white flex items-center gap-2">
-            <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Živý přenos, Webkamera & Zvuk</span>
-          </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Komunikujte v reálném čase, sdílejte stůl nebo zvětšete vybraný obraz na celou obrazovku.
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2.5">
+        <div className="flex items-center gap-2">
+          <span className="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+          <h2 className="text-sm font-bold text-white">Hovor</h2>
+          <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-400">
+            {1 + remoteParticipants.size} v hovoru
+          </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          {isInCall && (
+        <div className="flex items-center gap-1.5">
+          {onTogglePlacement && !isFullscreen && (
             <button
               type="button"
-              onClick={toggleFullscreen}
-              className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors"
-              title={isFullscreen ? 'Ukončit celou obrazovku' : 'Celá obrazovka'}
+              onClick={onTogglePlacement}
+              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors"
+              title={placement === 'sidebar' ? 'Zvětšit hovor a sdílení na střed obrazovky' : 'Vrátit hovor do pravého panelu'}
             >
-              {isFullscreen ? <MinimizeIcon className="h-4 w-4" /> : <MaximizeIcon className="h-4 w-4" />}
-              <span>{isFullscreen ? 'Zmenšit' : 'Celá obrazovka'}</span>
+              <span>{placement === 'sidebar' ? '⤢ Na střed' : '⤡ Do panelu'}</span>
             </button>
           )}
-
-          {!isInCall ? (
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2 py-1 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors"
+            title={isFullscreen ? 'Ukončit celou obrazovku' : 'Celá obrazovka'}
+          >
+            {isFullscreen ? <MinimizeIcon className="h-3.5 w-3.5" /> : <MaximizeIcon className="h-3.5 w-3.5" />}
+          </button>
+          {onHide && !isFullscreen && (
             <button
               type="button"
-              onClick={handleStartCall}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 px-4 py-2 text-xs font-bold text-slate-950 hover:from-emerald-400 hover:to-teal-500 shadow-md shadow-emerald-500/20 transition-all"
+              onClick={onHide}
+              className="rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-400 hover:bg-slate-800 hover:text-slate-200 transition-colors"
+              title="Skrýt panel hovoru"
             >
-              <VideoIcon className="h-4 w-4" />
-              <span>Zapnout hovor</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleLeaveCall}
-              className="flex items-center gap-1.5 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs font-bold text-red-400 hover:bg-red-500/20 transition-all"
-            >
-              <PhoneOffIcon className="h-4 w-4" />
-              <span>Odpojit hovor</span>
+              Skrýt
             </button>
           )}
         </div>
       </div>
 
       {callError && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-300">
-          ⚠️ {callError}
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-300">
+          {callError}
         </div>
       )}
 
       {/* Main Video Arena */}
-      {isInCall ? (
-        <div className="space-y-4 flex-1 flex flex-col justify-center">
-          {/* Top Bar Switcher between Grid and Spotlight */}
-          <div className="flex items-center justify-between text-xs text-slate-400 px-1">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-white">
-                {spotlightId ? '🔍 Režim zvětšení' : '⊞ Mřížka (Všichni stejně)'}
-              </span>
-              <span className="text-[11px] text-slate-500">
-                ({1 + remoteParticipants.size} {1 + remoteParticipants.size === 1 ? 'hráč' : 1 + remoteParticipants.size < 5 ? 'hráči' : 'hráčů'} u stolu)
-              </span>
-            </div>
-
-            {spotlightId && (
-              <button
-                type="button"
-                onClick={() => setSpotlightId(null)}
-                className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition-colors shadow-sm"
-              >
-                <span>⊞ Zobrazit všechny stejně</span>
-              </button>
-            )}
-          </div>
-
-          {/* SPOTLIGHT MODE: Main large stage + All thumbnails strip below */}
-          {spotlightId ? (
-            <div className="space-y-4">
-              {/* Main Spotlight Stage */}
-              <div className="relative aspect-video w-full rounded-2xl bg-slate-950 border border-slate-700 overflow-hidden shadow-2xl flex items-center justify-center max-h-[460px] sm:max-h-[500px]">
+      <div className="space-y-3 flex-1 flex flex-col justify-center">
+        {/* SPOTLIGHT MODE: Main large stage + All thumbnails strip below */}
+        {spotlightId ? (
+          <div className="space-y-3">
+            {/* Main Spotlight Stage */}
+            <div className="relative aspect-video w-full rounded-xl bg-slate-950 border border-slate-800 overflow-hidden flex items-center justify-center max-h-[440px]">
                 {spotlightId === 'local' ? (
                   <>
                     <video
@@ -694,8 +738,10 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
           ) : (
             /* EQUAL GRID MODE: All participants displayed with equal prominence */
             <div
-              className={`grid gap-4 ${
-                remoteParticipants.size === 0
+              className={`grid gap-3 ${
+                isSidebar
+                  ? 'grid-cols-1'
+                  : remoteParticipants.size === 0
                   ? 'grid-cols-1 max-w-lg mx-auto'
                   : remoteParticipants.size === 1
                   ? 'grid-cols-1 md:grid-cols-2'
@@ -707,7 +753,7 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
               {/* Local Player Tile */}
               <div
                 onClick={() => setSpotlightId('local')}
-                className="group relative aspect-video rounded-2xl bg-slate-950 border border-slate-800 hover:border-amber-400/80 overflow-hidden flex items-center justify-center shadow-inner cursor-pointer transition-all"
+                className="group relative aspect-video rounded-xl bg-slate-950 border border-slate-800 hover:border-amber-400/80 overflow-hidden flex items-center justify-center shadow-inner cursor-pointer transition-all"
                 title="Kliknutím zvětšíte na hlavní obrazovku"
               >
                 <video
@@ -728,34 +774,34 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
                 />
 
                 {isVideoMuted && !isScreenSharing && (
-                  <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-1.5 text-xs">
-                    <VideoOffIcon className="h-8 w-8 text-slate-600" />
+                  <div className="absolute inset-0 bg-slate-900 flex flex-col items-center justify-center text-slate-400 gap-1 text-xs">
+                    <VideoOffIcon className="h-6 w-6 text-slate-600" />
                     <span className="font-medium">Kamera je vypnutá</span>
                   </div>
                 )}
 
                 {/* Top overlay */}
-                <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md px-2.5 py-1 rounded-xl text-[11px] font-bold text-white border border-slate-700 shadow-md">
+                <div className="absolute top-2 left-2 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md px-2 py-0.5 rounded-lg text-[10px] font-bold text-white border border-slate-700 shadow-md">
                   <span>Vy</span>
                   {isScreenSharing && (
-                    <span className="text-[10px] text-amber-400 bg-amber-500/20 px-1 rounded font-mono">
+                    <span className="text-[9px] text-amber-400 bg-amber-500/20 px-1 rounded font-mono">
                       Sdílíte
                     </span>
                   )}
                 </div>
 
                 {/* Audio icon */}
-                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 bg-slate-900/90 px-2 py-1 rounded-lg text-xs border border-slate-800 shadow">
+                <div className="absolute bottom-2 right-2 flex items-center gap-1 bg-slate-900/90 px-1.5 py-0.5 rounded-md text-xs border border-slate-800 shadow">
                   {isAudioMuted ? (
-                    <MicOffIcon className="h-3.5 w-3.5 text-red-400" />
+                    <MicOffIcon className="h-3 w-3 text-red-400" />
                   ) : (
-                    <MicIcon className="h-3.5 w-3.5 text-emerald-400" />
+                    <MicIcon className="h-3 w-3 text-emerald-400" />
                   )}
                 </div>
 
                 {/* Hover overlay hint */}
                 <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center pointer-events-none">
-                  <span className="rounded-xl bg-slate-900/90 px-3 py-1.5 text-xs font-bold text-white border border-slate-700 shadow-lg">
+                  <span className="rounded-lg bg-slate-900/90 px-2.5 py-1 text-[11px] font-bold text-white border border-slate-700 shadow-lg">
                     🔍 Zvětšit obraz
                   </span>
                 </div>
@@ -771,10 +817,10 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
                 />
               ))}
 
-              {/* Waiting placeholder when alone */}
-              {remoteParticipants.size === 0 && (
-                <div className="aspect-video rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 flex flex-col items-center justify-center p-6 text-center text-slate-500 space-y-2">
-                  <VideoIcon className="h-8 w-8 text-slate-700" />
+              {/* Waiting placeholder when alone in center stage */}
+              {!isSidebar && remoteParticipants.size === 0 && (
+                <div className="aspect-video rounded-xl border border-dashed border-slate-800 bg-slate-950/40 flex flex-col items-center justify-center p-4 text-center text-slate-500 space-y-1.5">
+                  <VideoIcon className="h-6 w-6 text-slate-700" />
                   <p className="text-xs">Čeká se na připojení dalších spoluhráčů do hovoru...</p>
                 </div>
               )}
@@ -782,64 +828,60 @@ export function SessionVideoCall({ sessionId, isParticipant }: SessionVideoCallP
           )}
 
           {/* Bottom Call Controls Toolbar */}
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-3 border-t border-slate-800/80">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-2.5 border-t border-slate-800/80">
             <button
               type="button"
               onClick={handleToggleAudio}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold border transition-all ${
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
                 isAudioMuted
-                  ? 'border-red-500/40 bg-red-500/10 text-red-400'
+                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-400'
                   : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
               }`}
+              title={isAudioMuted ? 'Zapnout mikrofon' : 'Ztlumit zvuk'}
             >
-              {isAudioMuted ? <MicOffIcon className="h-4 w-4" /> : <MicIcon className="h-4 w-4 text-emerald-400" />}
-              <span>{isAudioMuted ? 'Zapnout mikrofon' : 'Ztlumit zvuk'}</span>
+              {isAudioMuted ? <MicOffIcon className="h-3.5 w-3.5" /> : <MicIcon className="h-3.5 w-3.5 text-emerald-400" />}
+              <span>{isSidebar ? (isAudioMuted ? 'Mikrofon' : 'Zvuk') : isAudioMuted ? 'Zapnout mikrofon' : 'Ztlumit zvuk'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleToggleVideo}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold border transition-all ${
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
                 isVideoMuted
-                  ? 'border-red-500/40 bg-red-500/10 text-red-400'
+                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-400'
                   : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
               }`}
+              title={isVideoMuted ? 'Zapnout kameru' : 'Vypnout kameru'}
             >
-              {isVideoMuted ? <VideoOffIcon className="h-4 w-4" /> : <VideoIcon className="h-4 w-4 text-indigo-400" />}
-              <span>{isVideoMuted ? 'Zapnout kameru' : 'Vypnout kameru'}</span>
+              {isVideoMuted ? <VideoOffIcon className="h-3.5 w-3.5" /> : <VideoIcon className="h-3.5 w-3.5 text-indigo-400" />}
+              <span>{isSidebar ? 'Kamera' : isVideoMuted ? 'Zapnout kameru' : 'Vypnout kameru'}</span>
             </button>
 
             <button
               type="button"
               onClick={handleToggleScreenShare}
-              className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold border transition-all ${
+              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
                 isScreenSharing
                   ? 'border-amber-500/40 bg-amber-500/20 text-amber-400'
                   : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
               }`}
+              title={isScreenSharing ? 'Zastavit sdílení obrazovky' : 'Sdílet obrazovku'}
             >
-              <ScreenShareIcon className="h-4 w-4 text-amber-400" />
-              <span>{isScreenSharing ? 'Zastavit sdílení' : 'Sdílet obrazovku'}</span>
+              <ScreenShareIcon className="h-3.5 w-3.5 text-amber-400" />
+              <span>{isScreenSharing ? 'Zastavit' : 'Sdílet obrazovku'}</span>
             </button>
 
             <button
               type="button"
-              onClick={toggleFullscreen}
-              className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700"
+              onClick={handleLeaveCall}
+              className="flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-bold text-rose-400 hover:bg-rose-500/20 transition-all"
+              title="Odpojit hovor"
             >
-              {isFullscreen ? <MinimizeIcon className="h-4 w-4" /> : <MaximizeIcon className="h-4 w-4" />}
-              <span>{isFullscreen ? 'Normální zobrazení' : 'Fullscreen'}</span>
+              <PhoneOffIcon className="h-3.5 w-3.5" />
+              <span>Odpojit</span>
             </button>
           </div>
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-slate-800/80 bg-slate-950/40 p-8 text-center space-y-2">
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
-            Hovor není aktivní. Můžete zapnout přenos webkamery a zvuku pro živou komunikaci se spoluhráči,
-            nebo sdílet obrazovku s pravidly či digitální deskou.
-          </p>
-        </div>
-      )}
+      </div>
     </div>
   )
 }

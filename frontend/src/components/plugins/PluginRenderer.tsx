@@ -42,7 +42,7 @@ export function PluginRenderer({
 
   if (!rawHtml.trim()) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-slate-950 p-6 text-center text-xs text-slate-500">
+      <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center text-sm text-slate-400">
         Herní plugin neobsahuje žádný spustitelný HTML kód.
       </div>
     )
@@ -59,7 +59,6 @@ export function PluginRenderer({
       isHost={isHost}
       isPaused={isPaused}
       className="w-full"
-      minHeight={520}
     />
   )
 }

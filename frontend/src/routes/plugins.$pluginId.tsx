@@ -137,7 +137,7 @@ function PluginDetailPage() {
       </section>
 
       {/* Interactive Testing Area */}
-      <section aria-labelledby="plugin-preview-heading" className="space-y-3">
+      <section aria-labelledby="plugin-preview-heading" className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 id="plugin-preview-heading" className="text-lg font-bold text-white">
             Vyzkoušejte si herní plugin nanečisto
@@ -147,18 +147,16 @@ function PluginDetailPage() {
           </span>
         </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-4 sm:p-6">
-          <PluginRenderer
-            key={sandboxResetKey}
-            schema={plugin.uiSchema}
-            currentUserId="player_1"
-            participants={[
-              { id: 'player_1', username: 'Vy (Hráč 1)' },
-              { id: 'player_2', username: 'Spoluhráč 2' },
-              { id: 'player_3', username: 'Spoluhráč 3' },
-            ]}
-          />
-        </div>
+        <PluginRenderer
+          key={sandboxResetKey}
+          schema={plugin.uiSchema}
+          currentUserId="player_1"
+          participants={[
+            { id: 'player_1', username: 'Vy (Hráč 1)' },
+            { id: 'player_2', username: 'Spoluhráč 2' },
+            { id: 'player_3', username: 'Spoluhráč 3' },
+          ]}
+        />
       </section>
     </div>
   )

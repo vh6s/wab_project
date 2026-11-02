@@ -29,8 +29,12 @@ function SessionRoomPage() {
   const [actionLoading, setActionLoading] = useState(false)
   const [showFinishModal, setShowFinishModal] = useState(false)
   const [participantScores, setParticipantScores] = useState<Record<string, { score: number; isWinner: boolean }>>({})
-  const [showPlugin, setShowPlugin] = useState(true)
-  const [showVideo, setShowVideo] = useState(false)
+
+  // Workspace layout state
+  const [showSidebar, setShowSidebar] = useState(true)
+  const [showCallPanel, setShowCallPanel] = useState(true)
+  const [showChatPanel, setShowChatPanel] = useState(true)
+  const [videoPlacement, setVideoPlacement] = useState<'sidebar' | 'center'>('sidebar')
 
   const fetchSession = useCallback(async () => {
     try {
@@ -147,9 +151,12 @@ function SessionRoomPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-10 space-y-6">
-        <div className="h-8 w-48 bg-slate-800 rounded animate-pulse" />
-        <div className="h-96 bg-slate-900 rounded-2xl animate-pulse" />
+      <div className="mx-auto max-w-[1440px] px-4 py-6 space-y-4">
+        <div className="h-14 bg-slate-900 rounded-2xl animate-pulse" />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 h-[540px] bg-slate-900 rounded-2xl animate-pulse" />
+          <div className="h-[540px] bg-slate-900 rounded-2xl animate-pulse" />
+        </div>
       </div>
     )
   }
@@ -170,19 +177,23 @@ function SessionRoomPage() {
   const hasPlugin = Boolean(session.plugin?.uiSchema)
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 space-y-6">
+    <div className="mx-auto max-w-[1440px] px-3 sm:px-5 py-4 space-y-3">
       <SessionHeaderCard
         session={session}
+        currentUserId={user?.id}
         isAuthenticated={isAuthenticated}
         isHost={isHost}
         isParticipant={isParticipant}
         freeSlots={freeSlots}
         actionLoading={actionLoading}
-        hasPlugin={hasPlugin}
-        showPlugin={showPlugin}
-        setShowPlugin={setShowPlugin}
-        showVideo={showVideo}
-        setShowVideo={setShowVideo}
+        showCallPanel={showCallPanel}
+        setShowCallPanel={setShowCallPanel}
+        showChatPanel={showChatPanel}
+        setShowChatPanel={setShowChatPanel}
+        showSidebar={showSidebar}
+        setShowSidebar={setShowSidebar}
+        videoPlacement={videoPlacement}
+        setVideoPlacement={setVideoPlacement}
         onStatusChange={handleStatusChange}
         onTogglePause={handleTogglePause}
         onOpenFinishModal={() => setShowFinishModal(true)}
@@ -190,55 +201,114 @@ function SessionRoomPage() {
       />
 
       {actionError && (
-        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm font-semibold text-rose-200">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-xs font-semibold text-rose-200">
           {actionError}
         </div>
       )}
 
-      {!hasPlugin && isParticipant && session.status !== 'COMPLETED' && (
-        <SessionTurnTracker
-          sessionId={sessionId}
-          isHost={isHost}
-          isParticipant={isParticipant}
-          isPaused={Boolean(session.gameState?.isPaused)}
-          onTogglePause={handleTogglePause}
-        />
-      )}
+      {/* Main 2-Column Session Workspace */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* Call & Screen Share Panel (stays mounted so switching sidebar <-> center never drops WebRTC) */}
+        {isParticipant && (
+          <div
+            className={
+              !showCallPanel || (!showSidebar && videoPlacement === 'sidebar')
+                ? 'hidden'
+                : videoPlacement === 'center'
+                ? showSidebar
+                  ? 'lg:col-span-8 lg:col-start-1 lg:row-start-1 w-full'
+                  : 'lg:col-span-12 w-full'
+                : 'lg:col-span-4 lg:col-start-9 lg:row-start-1 w-full'
+            }
+          >
+            <SessionVideoCall
+              sessionId={sessionId}
+              isParticipant={Boolean(isParticipant)}
+              placement={videoPlacement}
+              onTogglePlacement={() => setVideoPlacement(videoPlacement === 'center' ? 'sidebar' : 'center')}
+              onRequestCenterStage={() => {
+                setVideoPlacement('center')
+                setShowCallPanel(true)
+              }}
+              onHide={() => setShowCallPanel(false)}
+            />
+          </div>
+        )}
 
-      {showPlugin && hasPlugin && session.plugin?.uiSchema && (
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-3">
-          <h2 className="text-base font-bold text-white">{session.plugin.name}</h2>
-          <PluginRenderer
-            schema={session.plugin.uiSchema}
-            state={session.gameState?.pluginState ?? session.gameState ?? {}}
-            onStateChange={handlePluginStateChange}
-            readOnly={!isParticipant || session.status === 'COMPLETED'}
-            currentUserId={user?.id}
-            participants={session.participants
-              .filter((p) => p.status === 'JOINED')
-              .map((p) => ({ id: p.userId, username: p.user.username, avatarUrl: p.user.avatarUrl, role: p.role }))}
-            sessionId={sessionId}
-            isHost={isHost}
-            isParticipant={isParticipant}
-            isPaused={Boolean(session.gameState?.isPaused)}
-            onTogglePause={handleTogglePause}
-            hostId={session.hostId}
-          />
-        </section>
-      )}
+        {/* Left Main Stage: Active Game Plugin (or Turn Tracker) */}
+        <div
+          className={`min-w-0 w-full space-y-3 ${
+            showSidebar ? 'lg:col-span-8 lg:col-start-1' : 'lg:col-span-12'
+          } ${isParticipant && showCallPanel && videoPlacement === 'center' ? 'lg:row-start-2' : 'lg:row-start-1 lg:row-span-2'}`}
+        >
+          {hasPlugin && session.plugin?.uiSchema ? (
+            <section
+              aria-label={session.plugin.name}
+              className="rounded-2xl border border-slate-800/80 bg-[#0d111a] p-2 sm:p-4 overflow-hidden"
+            >
+              <PluginRenderer
+                schema={session.plugin.uiSchema}
+                state={session.gameState?.pluginState ?? session.gameState ?? {}}
+                onStateChange={handlePluginStateChange}
+                readOnly={!isParticipant || session.status === 'COMPLETED'}
+                currentUserId={user?.id}
+                participants={session.participants
+                  .filter((p) => p.status === 'JOINED')
+                  .map((p) => ({ id: p.userId, username: p.user.username, avatarUrl: p.user.avatarUrl, role: p.role }))}
+                sessionId={sessionId}
+                isHost={isHost}
+                isParticipant={isParticipant}
+                isPaused={Boolean(session.gameState?.isPaused)}
+                onTogglePause={handleTogglePause}
+                hostId={session.hostId}
+              />
+            </section>
+          ) : (
+            <div className="rounded-2xl border border-slate-800/80 bg-[#0d111a] p-5 space-y-4">
+              {isParticipant && session.status !== 'COMPLETED' ? (
+                <SessionTurnTracker
+                  sessionId={sessionId}
+                  isHost={isHost}
+                  isParticipant={Boolean(isParticipant)}
+                  isPaused={Boolean(session.gameState?.isPaused)}
+                  onTogglePause={handleTogglePause}
+                />
+              ) : (
+                <div className="py-12 text-center space-y-2">
+                  <h2 className="text-base font-bold text-white">{session.game?.title || 'Herní stůl'}</h2>
+                  <p className="text-xs text-slate-400">
+                    {session.description || 'Tento stůl běží bez herního pluginu. Použijte hovor a chat vpravo pro komunikaci.'}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
-      {showVideo && isParticipant && <SessionVideoCall sessionId={sessionId} isParticipant={isParticipant} />}
-
-      <SessionChatAndPlayers
-        session={session}
-        messages={messages}
-        newMessage={newMessage}
-        setNewMessage={setNewMessage}
-        onSendMessage={handleSendMessage}
-        currentUserId={user?.id}
-        isParticipant={isParticipant}
-        freeSlots={freeSlots}
-      />
+        {/* Right Sidebar: Players & Score + Table Chat */}
+        {showSidebar && (
+          <aside
+            className={`w-full lg:col-span-4 lg:col-start-9 space-y-3 ${
+              isParticipant && showCallPanel && videoPlacement === 'sidebar'
+                ? 'lg:row-start-2'
+                : 'lg:row-start-1 lg:row-span-2'
+            }`}
+          >
+            <SessionChatAndPlayers
+              session={session}
+              messages={messages}
+              newMessage={newMessage}
+              setNewMessage={setNewMessage}
+              onSendMessage={handleSendMessage}
+              currentUserId={user?.id}
+              isParticipant={isParticipant}
+              freeSlots={freeSlots}
+              showChatPanel={showChatPanel}
+              onToggleChatPanel={() => setShowChatPanel(!showChatPanel)}
+            />
+          </aside>
+        )}
+      </div>
 
       {showFinishModal && (
         <SessionFinishModal
