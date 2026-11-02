@@ -8,6 +8,7 @@ import { PluginRenderer } from '../components/plugins/PluginRenderer'
 import { SessionHeaderCard } from '../components/sessions/SessionHeaderCard'
 import { SessionChatAndPlayers } from '../components/sessions/SessionChatAndPlayers'
 import { SessionFinishModal } from '../components/sessions/SessionFinishModal'
+import { useSessionRealtime } from '../hooks/useSessionRealtime'
 import { api, ApiError } from '../lib/api'
 import type { GameSession, SessionMessage } from '../types/api'
 
@@ -62,9 +63,41 @@ function SessionRoomPage() {
   useEffect(() => {
     fetchSession()
     fetchMessages()
-    const interval = setInterval(fetchMessages, 5000)
+    const interval = setInterval(fetchMessages, 10000)
     return () => clearInterval(interval)
   }, [fetchSession, fetchMessages])
+
+  const isHost = session?.hostId === user?.id
+  const isParticipant = session?.participants?.some((p) => p.userId === user?.id)
+  const freeSlots = session ? Math.max(0, session.maxPlayers - (session.participants?.length || 0)) : 0
+
+  // Real-time Socket.io bridge for instant chat, live plugin state, and turn sync
+  const { sendChatMessage, broadcastGameState, advanceTurn } = useSessionRealtime({
+    sessionId,
+    isAuthenticated,
+    isParticipant: Boolean(isParticipant),
+    onNewMessage: (msg) => {
+      setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]))
+    },
+    onGameStateChange: (newGameState) => {
+      setSession((prev) => (prev ? { ...prev, gameState: newGameState } : prev))
+    },
+    onTurnChange: (newTurn) => {
+      setSession((prev) =>
+        prev
+          ? {
+              ...prev,
+              gameState: {
+                ...(prev.gameState ?? {}),
+                turn: newTurn,
+                currentTurnUserId: newTurn.currentUserId,
+                roundNumber: newTurn.roundNumber,
+              },
+            }
+          : prev
+      )
+    },
+  })
 
   useEffect(() => {
     if (session?.participants) {
@@ -75,10 +108,6 @@ function SessionRoomPage() {
       setParticipantScores(initial)
     }
   }, [session?.participants])
-
-  const isHost = session?.hostId === user?.id
-  const isParticipant = session?.participants?.some((p) => p.userId === user?.id)
-  const freeSlots = session ? Math.max(0, session.maxPlayers - (session.participants?.length || 0)) : 0
 
   const runAction = async (fn: () => Promise<void>, fallbackMsg: string) => {
     setActionError(null)
@@ -94,14 +123,35 @@ function SessionRoomPage() {
 
   const handleTogglePause = () =>
     runAction(async () => {
-      await api.patch(`/sessions/${sessionId}/state`, { gameState: { isPaused: !session?.gameState?.isPaused } })
+      const newPaused = !session?.gameState?.isPaused
+      const updatedState = { ...(session?.gameState ?? {}), isPaused: newPaused }
+      setSession((prev) => (prev ? { ...prev, gameState: updatedState } : prev))
+      await broadcastGameState(updatedState)
       await fetchSession()
     }, 'Nepodařilo se změnit stav pozastavení.')
 
   const handlePluginStateChange = async (newPluginState: Record<string, unknown>) => {
     if (!session) return
-    setSession((prev) => (prev ? { ...prev, gameState: { ...(prev.gameState ?? {}), ...newPluginState } } : prev))
-    api.patch(`/sessions/${sessionId}/state`, { gameState: newPluginState }).catch(() => {})
+    const merged = { ...(session.gameState ?? {}), ...newPluginState }
+    setSession((prev) => (prev ? { ...prev, gameState: merged } : prev))
+    await broadcastGameState(merged)
+  }
+
+  const handlePluginNextTurn = async () => {
+    await advanceTurn()
+    await fetchSession()
+  }
+
+  const handlePluginSaveScore = (score: number, isWinner: boolean) => {
+    if (user?.id) {
+      setParticipantScores((prev) => ({
+        ...prev,
+        [user.id]: { score, isWinner },
+      }))
+      if (isWinner && isHost) {
+        setShowFinishModal(true)
+      }
+    }
   }
 
   const handleFinishGame = (e: FormEvent) => {
@@ -140,10 +190,10 @@ function SessionRoomPage() {
   const handleSendMessage = async (e: FormEvent) => {
     e.preventDefault()
     if (!newMessage.trim()) return
+    const text = newMessage.trim()
+    setNewMessage('')
     try {
-      await api.post(`/sessions/${sessionId}/messages`, { content: newMessage.trim() })
-      setNewMessage('')
-      await fetchMessages()
+      await sendChatMessage(text)
     } catch (err: unknown) {
       if (err instanceof ApiError) setActionError(err.message)
     }
@@ -244,7 +294,7 @@ function SessionRoomPage() {
           {hasPlugin && session.plugin?.uiSchema ? (
             <section
               aria-label={session.plugin.name}
-              className="rounded-2xl border border-slate-800/80 bg-[#0d111a] p-2 sm:p-4 overflow-hidden"
+              className="rounded-2xl border border-slate-800/80 bg-[#0d111a] p-3 sm:p-5 overflow-hidden"
             >
               <PluginRenderer
                 schema={session.plugin.uiSchema}
@@ -261,6 +311,16 @@ function SessionRoomPage() {
                 isPaused={Boolean(session.gameState?.isPaused)}
                 onTogglePause={handleTogglePause}
                 hostId={session.hostId}
+                activePlayerId={String(
+                  (session.gameState?.pluginState as Record<string, unknown> | undefined)?.activePlayerId ??
+                    (session.gameState as Record<string, unknown> | undefined)?.activePlayerId ??
+                    session.gameState?.turn?.currentUserId ??
+                    session.gameState?.currentTurnUserId ??
+                    session.hostId ??
+                    ''
+                )}
+                onNextTurn={handlePluginNextTurn}
+                onSaveScore={handlePluginSaveScore}
               />
             </section>
           ) : (

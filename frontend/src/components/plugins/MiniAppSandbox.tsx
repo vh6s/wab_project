@@ -197,13 +197,13 @@ export function MiniAppSandbox({
   onNextTurn,
   onSaveScore,
   className = '',
-  minHeight = 200,
+  minHeight = 480,
 }: MiniAppSandboxProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const [internalState, setInternalState] = useState<Record<string, unknown>>({})
   const currentState = externalState ?? internalState
   const [isIframeReady, setIsIframeReady] = useState(false)
-  const [contentHeight, setContentHeight] = useState<number>(typeof minHeight === 'number' ? minHeight : 320)
+  const [contentHeight, setContentHeight] = useState<number>(typeof minHeight === 'number' ? minHeight : 480)
 
   const activeUserId = activePlayerId || participants[0]?.id || currentUserId
   const currentUserObj = participants.find((p) => p.id === currentUserId) || {

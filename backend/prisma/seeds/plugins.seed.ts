@@ -7,84 +7,80 @@ export const KCD_FARKLE_MINIAPP_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 p-4 font-sans antialiased select-none">
-  <div class="max-w-2xl mx-auto space-y-4">
-    <!-- Header with turn and round info -->
-    <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-4 py-2 text-xs">
-      <div class="flex items-center gap-2">
-        <span class="text-amber-400 font-bold text-sm">🎲 Kostky KCD Farkle</span>
-        <span class="text-slate-500">•</span>
-        <span id="activePlayerDisplay" class="text-white font-semibold">Na tahu: Hráč</span>
+<body class="bg-transparent text-slate-100 m-0 p-0 font-sans antialiased select-none overflow-hidden">
+  <div class="w-full space-y-3">
+    <!-- Top Phase Indicator & Stats Pills (Mockup Layout) -->
+    <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+      <div>
+        <div id="phaseIndicator" class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">FÁZE 1</div>
+        <div id="instructionText" class="text-sm font-bold text-white">Hodit kostkami</div>
       </div>
+
       <div class="flex items-center gap-2">
-        <span class="text-slate-400">Kolo:</span>
-        <span id="roundNumber" class="text-amber-400 font-mono font-bold">1</span>
+        <div class="rounded-xl border border-slate-800 bg-[#121723] px-3.5 py-1.5 text-center min-w-[76px]">
+          <div class="text-[10px] font-bold uppercase text-slate-400">ZAJIŠTĚNO</div>
+          <div id="bankedPoints" class="text-xs sm:text-sm font-mono font-black text-emerald-400">0 b</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#121723] px-3.5 py-1.5 text-center min-w-[76px]">
+          <div class="text-[10px] font-bold uppercase text-slate-400">VYBRÁNO</div>
+          <div id="selectedPoints" class="text-xs sm:text-sm font-mono font-black text-amber-400">0 b</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#121723] px-3.5 py-1.5 text-center min-w-[64px]">
+          <div class="text-[10px] font-bold uppercase text-slate-400">V RUCE</div>
+          <div id="diceInHand" class="text-xs sm:text-sm font-mono font-black text-white">6</div>
+        </div>
       </div>
     </div>
 
-    <!-- Multi-Step Screens -->
-    <div id="gameScreen" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-xl">
-      <div class="flex items-center justify-between text-xs text-slate-400 pb-2 border-b border-slate-800">
-        <span id="phaseIndicator" class="font-bold text-amber-400 uppercase tracking-wider">Fáze 1: Hod kostkami</span>
-        <span id="diceSummary">V ruce: 6 kostek</span>
-      </div>
+    <!-- Center Arena: Pure Dice Board matching user mockup -->
+    <div class="min-h-[340px] sm:min-h-[390px] rounded-2xl border border-slate-800/80 bg-[#0a0e17] p-6 sm:p-8 flex flex-col items-center justify-center relative shadow-inner">
+      <div id="diceContainer" class="flex flex-wrap items-center justify-center gap-3 sm:gap-5 py-4 min-h-[90px]"></div>
 
-      <!-- Turn points preview -->
-      <div class="grid grid-cols-2 gap-3 text-center">
-        <div class="bg-slate-950/80 rounded-xl p-2.5 border border-slate-800">
-          <p class="text-[10px] uppercase font-bold text-slate-500">Zajištěno v tomto tahu</p>
-          <p id="bankedPoints" class="text-xl font-mono font-black text-emerald-400">0 b</p>
-        </div>
-        <div class="bg-slate-950/80 rounded-xl p-2.5 border border-slate-800">
-          <p class="text-[10px] uppercase font-bold text-slate-500">Vybráno k odložení</p>
-          <p id="selectedPoints" class="text-xl font-mono font-black text-amber-400">0 b</p>
-        </div>
-      </div>
+      <p id="hintText" class="text-xs text-slate-500 mt-4 text-center">Kliknutím kostku odložíte stranou</p>
 
-      <!-- Dice Board -->
-      <div id="diceContainer" class="flex flex-wrap items-center justify-center gap-3 py-6 min-h-[110px]"></div>
-
-      <!-- Bust Alert -->
-      <div id="bustAlert" class="hidden rounded-xl bg-rose-500/15 border border-rose-500/30 p-3 text-center space-y-2">
-        <p class="text-sm font-bold text-rose-300">💥 ZKÁZA! Žádná bodovaná kombinace</p>
-        <p class="text-xs text-rose-200/80">Všechny body z tohoto tahu propadají a tah přechází na dalšího hráče.</p>
-        <button id="bustNextBtn" class="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-4 py-1.5 rounded-lg transition-colors">
+      <!-- Bust Alert Banner -->
+      <div id="bustAlert" class="hidden absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-2xl bg-rose-950/90 border border-rose-500/50 p-5 text-center space-y-3 shadow-2xl backdrop-blur-md max-w-md mx-auto z-20">
+        <p class="text-base font-extrabold text-rose-300">💥 ZKÁZA! Žádná bodovaná kombinace</p>
+        <p class="text-xs text-rose-200/90">Všechny body z tohoto tahu propadají a tah přechází na dalšího hráče.</p>
+        <button id="bustNextBtn" class="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-5 py-2 rounded-xl transition-all shadow-lg active:scale-95">
           Předat tah dalšímu hráči ➔
         </button>
       </div>
-
-      <!-- Action Buttons -->
-      <div id="actionControls" class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-800">
-        <button id="rollBtn" class="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs py-2.5 px-4 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-40">
-          🎲 Hodit kostkami
-        </button>
-
-        <button id="bankBtn" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2.5 px-4 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-40">
-          ✓ Zapsat body a ukončit tah
-        </button>
-      </div>
     </div>
 
-    <!-- Players Scoreboard -->
-    <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-3 text-xs">
-      <div class="flex items-center justify-between text-slate-400 font-bold uppercase tracking-wider text-[10px] mb-2">
-        <span>Celkové skóre u stolu (Cíl: 4 000 b)</span>
-        <span id="playerCount">2 hráči</span>
-      </div>
-      <div id="scoreboardList" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+    <!-- Action Buttons matching user mockup -->
+    <div id="actionControls" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+      <button id="rollBtn" class="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm py-3 px-6 shadow-md transition-all active:scale-95 disabled:opacity-40 disabled:pointer-events-none flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.5" fill="currentColor"/><circle cx="16" cy="16" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="16" cy="8" r="1.5" fill="currentColor"/><circle cx="8" cy="16" r="1.5" fill="currentColor"/></svg>
+        <span>Hodit kostkami</span>
+      </button>
+
+      <button id="bankBtn" class="rounded-xl border border-slate-800 bg-[#121824] hover:bg-[#182234] text-slate-300 hover:text-white font-bold text-sm py-3 px-6 transition-all active:scale-95 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-2">
+        <span class="text-emerald-400 font-bold text-base">✓</span>
+        <span>Zapsat body</span>
+      </button>
     </div>
   </div>
 
   <script>
     (function() {
-      var DICE_SYMBOLS = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
       var state = {
         dice: [1, 2, 3, 4, 5, 6],
         selected: [],
         banked: [],
         turnPoints: 0,
-        isRolled: false,
-        scores: {}
+        scores: {},
+        isRolled: false
+      };
+
+      // 3x3 dot grid positions for authentic dice pips
+      var DOT_PATTERNS = {
+        1: [4],
+        2: [0, 8],
+        3: [0, 4, 8],
+        4: [0, 2, 6, 8],
+        5: [0, 2, 4, 6, 8],
+        6: [0, 2, 3, 5, 6, 8]
       };
 
       var diceContainer = document.getElementById('diceContainer');
@@ -93,35 +89,30 @@ export const KCD_FARKLE_MINIAPP_HTML = `<!DOCTYPE html>
       var bustAlert = document.getElementById('bustAlert');
       var bustNextBtn = document.getElementById('bustNextBtn');
       var phaseIndicator = document.getElementById('phaseIndicator');
+      var instructionText = document.getElementById('instructionText');
+      var bankedPoints = document.getElementById('bankedPoints');
+      var selectedPoints = document.getElementById('selectedPoints');
+      var diceInHand = document.getElementById('diceInHand');
 
-      function calculatePoints(diceValues) {
+      function calculatePoints(values) {
         var counts = {};
-        for (var i = 1; i <= 6; i++) counts[i] = 0;
-        diceValues.forEach(function(v) { counts[v] = (counts[v] || 0) + 1; });
-
+        values.forEach(function(v) { counts[v] = (counts[v] || 0) + 1; });
         var pts = 0;
-        // 1-6 straight
-        if ([1,2,3,4,5,6].every(function(n) { return counts[n] === 1; })) {
-          return 1500;
+        if (counts[1] < 3) pts += (counts[1] || 0) * 100;
+        if (counts[5] < 3) pts += (counts[5] || 0) * 50;
+        if (counts[1] >= 3) pts += 1000 * Math.pow(2, counts[1] - 3);
+        for (var n = 2; n <= 6; n++) {
+          if (counts[n] >= 3) pts += (n * 100) * Math.pow(2, counts[n] - 3);
         }
+        if ([1,2,3,4,5,6].every(function(n) { return counts[n] === 1; })) pts = 1500;
+        return pts;
+      }
 
-        // Trios & multiples
-        for (var val = 1; val <= 6; val++) {
-          var c = counts[val];
-          if (c >= 3) {
-            var base = (val === 1) ? 1000 : val * 100;
-            if (c === 3) pts += base;
-            else if (c === 4) pts += base * 2;
-            else if (c === 5) pts += base * 4;
-            else if (c === 6) pts += base * 8;
-            counts[val] = 0;
-          }
-        }
-
-        // Single 1s and 5s
-        pts += counts[1] * 100;
-        pts += counts[5] * 50;
-
+      function calculateSelected() {
+        var selectedVals = state.selected.map(function(i) { return state.dice[i]; });
+        var pts = calculatePoints(selectedVals);
+        selectedPoints.textContent = pts + ' b';
+        bankBtn.disabled = (state.turnPoints + pts) === 0;
         return pts;
       }
 
@@ -129,105 +120,99 @@ export const KCD_FARKLE_MINIAPP_HTML = `<!DOCTYPE html>
         diceContainer.innerHTML = '';
         state.dice.forEach(function(val, idx) {
           var isSelected = state.selected.indexOf(idx) !== -1;
-          var btn = document.createElement('button');
-          btn.className = 'w-14 h-14 rounded-2xl flex items-center justify-center text-4xl shadow-lg transition-all ' +
-            (isSelected
-              ? 'bg-amber-500 text-slate-950 scale-105 ring-4 ring-amber-400/30'
-              : 'bg-slate-800 hover:bg-slate-700 text-white border border-slate-700');
-          btn.textContent = DICE_SYMBOLS[val] || val;
-          btn.disabled = !state.isRolled;
-          btn.onclick = function() { toggleSelect(idx); };
-          diceContainer.appendChild(btn);
+          var isBanked = state.banked.indexOf(idx) !== -1;
+
+          var die = document.createElement('div');
+          die.className = 'w-14 h-14 sm:w-16 sm:h-16 rounded-2xl grid grid-cols-3 grid-rows-3 p-2.5 sm:p-3 cursor-pointer transition-all ' +
+            (isBanked ? 'bg-[#151a24] opacity-30 border border-slate-800 cursor-not-allowed' :
+             isSelected ? 'bg-amber-500/15 border-2 border-amber-400 ring-2 ring-amber-400/40 scale-105 shadow-lg shadow-amber-500/20' :
+             'bg-[#171d2b] hover:border-slate-600 border border-slate-800 shadow-md hover:scale-105');
+
+          for (var i = 0; i < 9; i++) {
+            var dot = document.createElement('span');
+            var hasDot = DOT_PATTERNS[val] && DOT_PATTERNS[val].indexOf(i) !== -1;
+            dot.className = 'flex items-center justify-center ' + (hasDot ? (isSelected ? 'bg-amber-300' : 'bg-white') + ' w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full m-auto shadow-sm' : '');
+            die.appendChild(dot);
+          }
+
+          if (!isBanked && state.isRolled) {
+            die.onclick = function() { toggleSelect(idx); };
+          }
+          diceContainer.appendChild(die);
         });
 
-        document.getElementById('bankedPoints').textContent = state.turnPoints + ' b';
-        document.getElementById('selectedPoints').textContent = calculateSelected() + ' b';
-        document.getElementById('diceSummary').textContent = 'V ruce: ' + state.dice.length + ' kostek';
-        rollBtn.disabled = state.isRolled && state.selected.length === 0;
-        bankBtn.disabled = (state.turnPoints + calculateSelected()) === 0;
-      }
-
-      function calculateSelected() {
-        var selectedVals = state.selected.map(function(idx) { return state.dice[idx]; });
-        return calculatePoints(selectedVals);
+        bankedPoints.textContent = state.turnPoints + ' b';
+        diceInHand.textContent = Math.max(0, state.dice.length - state.banked.length - state.selected.length);
       }
 
       function toggleSelect(idx) {
         var pos = state.selected.indexOf(idx);
-        if (pos === -1) {
-          state.selected.push(idx);
-        } else {
-          state.selected.splice(pos, 1);
-        }
+        if (pos === -1) state.selected.push(idx);
+        else state.selected.splice(pos, 1);
+        calculateSelected();
         renderDice();
+        sync();
       }
 
-      rollBtn.onclick = function() {
-        if (state.selected.length > 0) {
+      function roll() {
+        var unbankedCount = 6 - state.banked.length - state.selected.length;
+        if (unbankedCount <= 0) {
+          state.banked = [];
+          state.selected = [];
+          unbankedCount = 6;
+        } else {
           state.turnPoints += calculateSelected();
-          var remaining = [];
-          for (var i = 0; i < state.dice.length; i++) {
-            if (state.selected.indexOf(i) === -1) {
-              remaining.push(state.dice[i]);
-            }
-          }
-          state.dice = remaining.length === 0 ? [1,2,3,4,5,6] : remaining;
+          state.banked = state.banked.concat(state.selected);
           state.selected = [];
         }
 
-        // Roll
-        state.isRolled = true;
-        phaseIndicator.textContent = 'Fáze 2: Výběr bodovaných kostek';
-        bustAlert.classList.add('hidden');
-
-        for (var d = 0; d < state.dice.length; d++) {
-          state.dice[d] = Math.floor(Math.random() * 6) + 1;
+        var newDice = [];
+        for (var i = 0; i < unbankedCount; i++) {
+          newDice.push(Math.floor(Math.random() * 6) + 1);
         }
+        state.dice = newDice;
+        state.banked = [];
+        state.selected = [];
+        state.isRolled = true;
 
-        // Check Farkle / Bust
-        var possiblePoints = calculatePoints(state.dice);
+        phaseIndicator.textContent = 'FÁZE 2';
+        instructionText.textContent = 'Vyberte bodované kostky';
+
+        var possiblePoints = calculatePoints(newDice);
         if (possiblePoints === 0) {
           bustAlert.classList.remove('hidden');
           rollBtn.disabled = true;
           bankBtn.disabled = true;
-          phaseIndicator.textContent = 'ZKÁZA! Tah ztracen';
+          state.turnPoints = 0;
+        } else {
+          bustAlert.classList.add('hidden');
+          rollBtn.disabled = false;
         }
 
+        calculateSelected();
         renderDice();
         sync();
-      };
-
-      bankBtn.onclick = function() {
-        bankAndEndTurn();
-      };
-
-      bustNextBtn.onclick = function() {
-        state.turnPoints = 0;
-        state.selected = [];
-        state.isRolled = false;
-        state.dice = [1, 2, 3, 4, 5, 6];
-        bustAlert.classList.add('hidden');
-        sync();
-        if (window.Deskoverz) {
-          window.Deskoverz.nextTurn();
-        }
-      };
+      }
 
       function bankAndEndTurn() {
-        var currentSelected = calculateSelected();
-        var total = state.turnPoints + currentSelected;
+        var selPts = calculateSelected();
+        var total = state.turnPoints + selPts;
         if (total > 0 && window.Deskoverz) {
           var user = window.Deskoverz.currentUser;
-          if (user) {
-            var curScore = state.scores[user.id] || 0;
-            state.scores[user.id] = curScore + total;
-            window.Deskoverz.saveScore(state.scores[user.id], state.scores[user.id] >= 4000);
-          }
+          var curId = user ? user.id : 'player';
+          var curScore = (state.scores[curId] || 0) + total;
+          state.scores[curId] = curScore;
+
+          window.Deskoverz.saveScore(curScore, curScore >= 4000);
+
           state.turnPoints = 0;
           state.selected = [];
           state.banked = [];
           state.isRolled = false;
           state.dice = [1, 2, 3, 4, 5, 6];
+
+          phaseIndicator.textContent = 'FÁZE 1';
+          instructionText.textContent = 'Hodit kostkami';
           sync();
           window.Deskoverz.nextTurn();
         }
@@ -239,51 +224,63 @@ export const KCD_FARKLE_MINIAPP_HTML = `<!DOCTYPE html>
             kcd_farkle: {
               dice: state.dice,
               banked: state.banked,
+              selected: state.selected,
               turnPoints: state.turnPoints,
-              scores: state.scores
-            }
+              scores: state.scores,
+              isRolled: state.isRolled
+            },
+            scores: state.scores,
+            targetScore: 4000
           });
         }
       }
 
-      function renderScoreboard() {
-        var list = document.getElementById('scoreboardList');
-        list.innerHTML = '';
-        var players = (window.Deskoverz && window.Deskoverz.players) || [];
-        document.getElementById('playerCount').textContent = players.length + ' hráčů';
+      rollBtn.onclick = roll;
+      bankBtn.onclick = bankAndEndTurn;
+      bustNextBtn.onclick = function() {
+        bustAlert.classList.add('hidden');
+        state.turnPoints = 0;
+        state.selected = [];
+        state.banked = [];
+        state.isRolled = false;
+        state.dice = [1, 2, 3, 4, 5, 6];
+        phaseIndicator.textContent = 'FÁZE 1';
+        instructionText.textContent = 'Hodit kostkami';
+        rollBtn.disabled = false;
+        sync();
+        if (window.Deskoverz) window.Deskoverz.nextTurn();
+      };
 
-        players.forEach(function(p) {
-          var score = state.scores[p.id] || 0;
-          var isCurrent = window.Deskoverz && window.Deskoverz.activePlayerId === p.id;
-          var card = document.createElement('div');
-          card.className = 'p-2 rounded-lg border ' + (isCurrent ? 'bg-amber-500/10 border-amber-500/40' : 'bg-slate-950 border-slate-800');
-          card.innerHTML = '<div class="flex items-center justify-between"><span class="font-semibold text-slate-200 truncate">' + p.username + '</span>' +
-            (isCurrent ? '<span class="text-[9px] bg-amber-400 text-slate-950 px-1 rounded font-bold">NA TAHU</span>' : '') +
-            '</div><div class="text-sm font-mono font-bold text-amber-400 mt-1">' + score + ' b</div>';
-          list.appendChild(card);
-        });
-      }
-
-      // SDK listeners
       if (window.Deskoverz) {
         window.Deskoverz.onStateChange(function(remoteState) {
-          if (remoteState && remoteState.kcd_farkle) {
-            var kcd = remoteState.kcd_farkle;
-            if (kcd.scores) state.scores = kcd.scores;
-            renderScoreboard();
+          if (remoteState) {
+            var fState = remoteState.kcd_farkle || remoteState;
+            if (fState.scores) state.scores = fState.scores;
+            if (fState.dice && Array.isArray(fState.dice)) {
+              var isMyTurn = !window.Deskoverz.activePlayerId || !window.Deskoverz.currentUser || window.Deskoverz.activePlayerId === window.Deskoverz.currentUser.id;
+              if (!isMyTurn || !state.isRolled) {
+                state.dice = fState.dice;
+                state.banked = fState.banked || [];
+                state.selected = fState.selected || [];
+                state.turnPoints = Number(fState.turnPoints) || 0;
+                state.isRolled = Boolean(fState.isRolled);
+                if (state.isRolled) {
+                  phaseIndicator.textContent = 'FÁZE 2';
+                  instructionText.textContent = isMyTurn ? 'Vyberte bodované kostky' : 'Spoluhráč vybírá kostky';
+                } else {
+                  phaseIndicator.textContent = 'FÁZE 1';
+                  instructionText.textContent = isMyTurn ? 'Hodit kostkami' : 'Čekání na hod spoluhráče';
+                }
+                calculateSelected();
+                renderDice();
+              }
+            }
           }
-        });
-
-        window.Deskoverz.onTurnChange(function(turnId) {
-          var players = window.Deskoverz.players || [];
-          var active = players.find(function(p) { return p.id === turnId; });
-          document.getElementById('activePlayerDisplay').textContent = 'Na tahu: ' + (active ? active.username : 'Hráč');
-          renderScoreboard();
         });
       }
 
       renderDice();
-      renderScoreboard();
+      calculateSelected();
     })();
   </script>
 </body>
@@ -296,89 +293,93 @@ export const PRSI_MINIAPP_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 p-4 font-sans select-none">
-  <div class="max-w-xl mx-auto space-y-4">
-    <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
-      <div class="flex items-center gap-2">
-        <span class="text-emerald-400 font-bold text-sm">🃏 Prší Asistent</span>
-        <span class="text-slate-500">•</span>
-        <span id="turnDisplay" class="text-xs text-white font-semibold">Na tahu: Hráč</span>
+<body class="bg-transparent text-slate-100 m-0 p-0 font-sans select-none overflow-hidden">
+  <div class="w-full space-y-3">
+    <!-- Top Phase & Suit Badge -->
+    <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+      <div>
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">PRAVIDLO SVRŠKA</div>
+        <div class="text-sm font-bold text-white">Zvolte barvu po zahrání Svrška</div>
       </div>
-      <button id="nextTurnBtn" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg transition-all active:scale-95">
-        Další tah ➔
-      </button>
-    </div>
 
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-      <div class="flex items-center justify-between">
-        <div>
-          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-400">Volba barvy (Svršek)</h3>
-          <p class="text-[11px] text-slate-400">Klikněte na barvu, kterou zahraný Svršek nařídil stolu:</p>
-        </div>
-        <span id="currentSuitBadge" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30">
+      <div class="flex items-center gap-2">
+        <span id="currentSuitBadge" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30">
           ♥️ Červené (Srdce)
         </span>
       </div>
+    </div>
 
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <button onclick="setSuit('hearts', '♥️ Červené (Srdce)', 'text-rose-400 border-rose-500/40 bg-rose-500/10')" class="suit-btn flex flex-col items-center justify-center p-3 rounded-xl border border-slate-800 hover:border-rose-500/50 bg-slate-950 hover:bg-rose-500/10 transition-all">
-          <span class="text-2xl mb-1">♥️</span>
-          <span class="text-xs font-semibold text-rose-400">Červené</span>
+    <!-- Center Arena: 4 Large Suit Cards -->
+    <div class="rounded-2xl border border-slate-800/80 bg-[#0a0e17] p-5 sm:p-6 space-y-4 shadow-inner">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button type="button" onclick="setSuit('hearts', '♥️ Červené (Srdce)', 'text-rose-400 border-rose-500/40 bg-rose-500/10')" class="suit-btn flex flex-col items-center justify-center p-4 rounded-xl border border-slate-800 hover:border-rose-500/50 bg-[#121723] hover:bg-rose-500/10 transition-all hover:scale-105 active:scale-95">
+          <span class="text-3xl mb-1.5">♥️</span>
+          <span class="text-xs font-bold text-rose-400">Červené</span>
         </button>
 
-        <button onclick="setSuit('leaves', '🍃 Zelené (Listy)', 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10')" class="suit-btn flex flex-col items-center justify-center p-3 rounded-xl border border-slate-800 hover:border-emerald-500/50 bg-slate-950 hover:bg-emerald-500/10 transition-all">
-          <span class="text-2xl mb-1">🍃</span>
-          <span class="text-xs font-semibold text-emerald-400">Zelené</span>
+        <button type="button" onclick="setSuit('leaves', '🍃 Zelené (Listy)', 'text-emerald-400 border-emerald-500/40 bg-emerald-500/10')" class="suit-btn flex flex-col items-center justify-center p-4 rounded-xl border border-slate-800 hover:border-emerald-500/50 bg-[#121723] hover:bg-emerald-500/10 transition-all hover:scale-105 active:scale-95">
+          <span class="text-3xl mb-1.5">🍃</span>
+          <span class="text-xs font-bold text-emerald-400">Zelené</span>
         </button>
 
-        <button onclick="setSuit('bells', '🔔 Kule', 'text-amber-400 border-amber-500/40 bg-amber-500/10')" class="suit-btn flex flex-col items-center justify-center p-3 rounded-xl border border-slate-800 hover:border-amber-500/50 bg-slate-950 hover:bg-amber-500/10 transition-all">
-          <span class="text-2xl mb-1">🔔</span>
-          <span class="text-xs font-semibold text-amber-400">Kule</span>
+        <button type="button" onclick="setSuit('bells', '🔔 Kule', 'text-amber-400 border-amber-500/40 bg-amber-500/10')" class="suit-btn flex flex-col items-center justify-center p-4 rounded-xl border border-slate-800 hover:border-amber-500/50 bg-[#121723] hover:bg-amber-500/10 transition-all hover:scale-105 active:scale-95">
+          <span class="text-3xl mb-1.5">🔔</span>
+          <span class="text-xs font-bold text-amber-400">Kule</span>
         </button>
 
-        <button onclick="setSuit('acorns', '🌰 Žaludy', 'text-amber-600 border-amber-700/40 bg-amber-700/10')" class="suit-btn flex flex-col items-center justify-center p-3 rounded-xl border border-slate-800 hover:border-amber-700/50 bg-slate-950 hover:bg-amber-700/10 transition-all">
-          <span class="text-2xl mb-1">🌰</span>
-          <span class="text-xs font-semibold text-amber-600">Žaludy</span>
+        <button type="button" onclick="setSuit('acorns', '🌰 Žaludy', 'text-amber-600 border-amber-700/40 bg-amber-700/10')" class="suit-btn flex flex-col items-center justify-center p-4 rounded-xl border border-slate-800 hover:border-amber-700/50 bg-[#121723] hover:bg-amber-700/10 transition-all hover:scale-105 active:scale-95">
+          <span class="text-3xl mb-1.5">🌰</span>
+          <span class="text-xs font-bold text-amber-500">Žaludy</span>
         </button>
+      </div>
+
+      <!-- Penalty & Skip Row -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800/80">
+        <div class="rounded-xl border border-slate-800 bg-[#121723] p-3 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-300">🃏 Sedmy (Trestné karty)</span>
+            <span id="penaltyCardsCount" class="font-mono font-black text-amber-400">0 karet</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="addPenalty(2)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-2 rounded-lg border border-slate-700 text-slate-200 transition-colors">
+              +2 (1 Sedma)
+            </button>
+            <button type="button" onclick="addPenalty(4)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-2 rounded-lg border border-slate-700 text-slate-200 transition-colors">
+              +4 (2 Sedmy)
+            </button>
+            <button type="button" onclick="clearPenalty()" class="bg-slate-800 hover:bg-slate-700 text-xs py-2 px-3 rounded-lg border border-slate-700 text-slate-400 transition-colors">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-800 bg-[#121723] p-3 space-y-2 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-300">🛑 Eso (Stojíš)</span>
+            <span class="text-[11px] text-slate-500">Přeskočí tah</span>
+          </div>
+          <button type="button" onclick="triggerSkip()" class="w-full bg-slate-800 hover:bg-slate-700 text-xs font-semibold py-2 rounded-lg border border-slate-700 text-slate-200 transition-colors">
+            Zahrát Eso (Přeskočit hráče)
+          </button>
+        </div>
       </div>
     </div>
 
-    <!-- Special Action Cards tracker -->
-    <div class="grid grid-cols-2 gap-3">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-200">Sedma (+2 karty)</span>
-          <span id="penaltyCardsCount" class="text-xs font-mono font-bold text-rose-400">0 karet</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="addPenalty(2)" class="flex-1 bg-slate-800 hover:bg-slate-700 text-xs py-1.5 rounded-lg border border-slate-700">
-            +2 karty
-          </button>
-          <button onclick="clearPenalty()" class="bg-slate-800 hover:bg-slate-700 text-xs px-2.5 py-1.5 rounded-lg border border-slate-700 text-slate-400">
-            Vzato
-          </button>
-        </div>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-bold text-slate-200">Eso (Stojíš)</span>
-          <span class="text-xs text-amber-400">Předat tah</span>
-        </div>
-        <button onclick="triggerSkip()" class="w-full bg-slate-800 hover:bg-slate-700 text-xs py-1.5 rounded-lg border border-slate-700 text-amber-300">
-          Hráč stojí (Přeskočit)
-        </button>
-      </div>
+    <!-- Bottom Action Button -->
+    <div class="pt-1">
+      <button type="button" id="nextTurnBtn" class="w-full rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3 px-6 text-sm transition-all shadow-lg active:scale-95">
+        Ukončit tah / Předat dalšímu ➔
+      </button>
     </div>
   </div>
 
   <script>
     var currentPenalty = 0;
 
-    function setSuit(suitKey, label, classes) {
+    function setSuit(suitKey, label, badgeClass) {
       var badge = document.getElementById('currentSuitBadge');
       badge.textContent = label;
-      badge.className = 'text-xs font-bold px-2.5 py-1 rounded-lg border ' + classes;
+      badge.className = 'text-xs font-bold px-3 py-1.5 rounded-xl border ' + badgeClass;
       if (window.Deskoverz) {
         window.Deskoverz.setState({ prsi_suit: suitKey, prsi_suit_label: label });
       }
@@ -416,11 +417,9 @@ export const PRSI_MINIAPP_HTML = `<!DOCTYPE html>
           currentPenalty = st.prsi_penalty;
           document.getElementById('penaltyCardsCount').textContent = currentPenalty + ' karet';
         }
-      });
-      window.Deskoverz.onTurnChange(function(turnId) {
-        var players = window.Deskoverz.players || [];
-        var active = players.find(function(p) { return p.id === turnId; });
-        document.getElementById('turnDisplay').textContent = 'Na tahu: ' + (active ? active.username : 'Hráč');
+        if (st && st.prsi_suit_label) {
+          document.getElementById('currentSuitBadge').textContent = st.prsi_suit_label;
+        }
       });
     }
   </script>
@@ -434,89 +433,117 @@ export const POKER_MINIAPP_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-950 text-slate-100 p-4 font-sans select-none">
-  <div class="max-w-xl mx-auto space-y-4">
-    <div class="flex items-center justify-between bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
+<body class="bg-transparent text-slate-100 m-0 p-0 font-sans select-none overflow-hidden">
+  <div class="w-full space-y-3">
+    <!-- Top Stage & Pills -->
+    <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+      <div>
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-400">FÁZE SÁZENÍ</div>
+        <div id="stageDisplay" class="text-sm font-bold text-white">Pre-Flop</div>
+      </div>
+
       <div class="flex items-center gap-2">
-        <span class="text-amber-400 font-bold text-sm">♠️ Poker Manažer</span>
-        <span class="text-slate-500">•</span>
-        <span id="stageDisplay" class="text-xs text-white font-semibold">Fáze: Pre-Flop</span>
+        <div class="rounded-xl border border-slate-800 bg-[#121723] px-3.5 py-1.5 text-center min-w-[80px]">
+          <div class="text-[10px] font-bold uppercase text-slate-400">POT</div>
+          <div id="potPill" class="text-xs sm:text-sm font-mono font-black text-amber-400">0 $</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-[#121723] px-3.5 py-1.5 text-center min-w-[80px]">
+          <div class="text-[10px] font-bold uppercase text-slate-400">SÁZKA</div>
+          <div id="betPill" class="text-xs sm:text-sm font-mono font-black text-emerald-400">20 $</div>
+        </div>
       </div>
-      <button id="nextStageBtn" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-3 py-1.5 rounded-lg transition-all active:scale-95">
-        Další kolo sázek ➔
+    </div>
+
+    <!-- Center Arena: Pot & Bet Cards -->
+    <div class="rounded-2xl border border-slate-800/80 bg-[#0a0e17] p-5 sm:p-6 space-y-4 shadow-inner">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-center">
+        <div class="bg-[#121723] rounded-2xl border border-slate-800 p-4">
+          <p class="text-[10px] uppercase font-bold text-slate-400">Společný bank (Pot)</p>
+          <p id="potDisplay" class="text-3xl font-mono font-black text-amber-400 mt-1">0 $</p>
+        </div>
+        <div class="bg-[#121723] rounded-2xl border border-slate-800 p-4">
+          <p class="text-[10px] uppercase font-bold text-slate-400">Aktuální sázka k dorovnání</p>
+          <p id="currentBetDisplay" class="text-3xl font-mono font-black text-emerald-400 mt-1">20 $</p>
+        </div>
+      </div>
+
+      <!-- Quick Pot Chips -->
+      <div class="bg-[#121723] border border-slate-800 rounded-xl p-3 space-y-2">
+        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Přidat žetony do banku:</span>
+        <div class="grid grid-cols-4 sm:grid-cols-6 gap-2">
+          <button type="button" onclick="addPot(10)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-mono font-bold text-slate-200 transition-colors">+10 $</button>
+          <button type="button" onclick="addPot(50)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-mono font-bold text-slate-200 transition-colors">+50 $</button>
+          <button type="button" onclick="addPot(100)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-mono font-bold text-slate-200 transition-colors">+100 $</button>
+          <button type="button" onclick="addPot(500)" class="bg-slate-800 hover:bg-slate-700 py-2 rounded-lg text-xs font-mono font-bold text-slate-200 transition-colors">+500 $</button>
+          <button type="button" onclick="raiseBet(50)" class="bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 py-2 rounded-lg text-xs font-bold transition-colors">Zvýšit</button>
+          <button type="button" onclick="resetPot()" class="bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 py-2 rounded-lg text-xs font-bold transition-colors">Vybrat</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+      <button type="button" onclick="callBet()" class="rounded-xl border border-emerald-500/30 bg-emerald-950/40 hover:bg-emerald-900/50 text-emerald-300 font-bold text-sm py-3 px-6 shadow-lg transition-all active:scale-95">
+        ✓ Dorovnat sázku
       </button>
-    </div>
 
-    <!-- Pot and Current Bet Display -->
-    <div class="grid grid-cols-2 gap-3 text-center">
-      <div class="bg-slate-900 rounded-2xl border border-slate-800 p-4">
-        <p class="text-[10px] uppercase font-bold text-slate-500">Společný bank (Pot)</p>
-        <p id="potDisplay" class="text-3xl font-mono font-black text-amber-400 mt-1">0 $</p>
-      </div>
-      <div class="bg-slate-900 rounded-2xl border border-slate-800 p-4">
-        <p class="text-[10px] uppercase font-bold text-slate-500">Aktuální sázka k dorovnání</p>
-        <p id="currentBetDisplay" class="text-3xl font-mono font-black text-emerald-400 mt-1">20 $</p>
-      </div>
-    </div>
-
-    <!-- Betting Controls -->
-    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
-      <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">Sázkové akce hráče</span>
-      <div class="grid grid-cols-3 gap-2">
-        <button onclick="bet(50)" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2.5 rounded-xl font-bold text-xs text-white">
-          + 50 $
-        </button>
-        <button onclick="bet(100)" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2.5 rounded-xl font-bold text-xs text-white">
-          + 100 $
-        </button>
-        <button onclick="bet(250)" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 p-2.5 rounded-xl font-bold text-xs text-white">
-          + 250 $
-        </button>
-      </div>
-      <button onclick="resetPot()" class="w-full bg-slate-950 hover:bg-rose-950/40 border border-slate-800 hover:border-rose-500/30 text-rose-300 text-xs py-2 rounded-xl transition-colors">
-        Vybrat pot & Začít nové kolo
+      <button type="button" id="nextStageBtn" class="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm py-3 px-6 shadow-lg transition-all active:scale-95">
+        Další kolo sázek ➔
       </button>
     </div>
   </div>
 
   <script>
-    var STAGES = ['Pre-Flop', 'Flop', 'Turn', 'River', 'Showdown'];
-    var currentStageIdx = 0;
     var pot = 0;
     var currentBet = 20;
+    var stages = ['Pre-Flop', 'Flop (3 karty)', 'Turn (4. karta)', 'River (5. karta)', 'Showdown'];
+    var stageIdx = 0;
 
-    function render() {
-      document.getElementById('stageDisplay').textContent = 'Fáze: ' + STAGES[currentStageIdx];
-      document.getElementById('potDisplay').textContent = pot + ' $';
-      document.getElementById('currentBetDisplay').textContent = currentBet + ' $';
+    function addPot(val) {
+      pot += val;
+      updateUI();
+      sync();
     }
 
-    function bet(amount) {
-      pot += amount;
-      currentBet = amount;
-      render();
-      if (window.Deskoverz) {
-        window.Deskoverz.setState({ poker: { pot: pot, currentBet: currentBet, stage: STAGES[currentStageIdx] } });
-      }
+    function raiseBet(val) {
+      currentBet += val;
+      pot += val;
+      updateUI();
+      sync();
+    }
+
+    function callBet() {
+      pot += currentBet;
+      updateUI();
+      sync();
+      if (window.Deskoverz) window.Deskoverz.nextTurn();
     }
 
     function resetPot() {
       pot = 0;
-      currentBet = 20;
-      currentStageIdx = 0;
-      render();
+      updateUI();
+      sync();
+    }
+
+    function updateUI() {
+      document.getElementById('potDisplay').textContent = pot + ' $';
+      document.getElementById('potPill').textContent = pot + ' $';
+      document.getElementById('currentBetDisplay').textContent = currentBet + ' $';
+      document.getElementById('betPill').textContent = currentBet + ' $';
+      document.getElementById('stageDisplay').textContent = stages[stageIdx];
+    }
+
+    function sync() {
       if (window.Deskoverz) {
-        window.Deskoverz.setState({ poker: { pot: 0, currentBet: 20, stage: 'Pre-Flop' } });
+        window.Deskoverz.setState({ poker: { pot: pot, currentBet: currentBet, stage: stages[stageIdx] } });
       }
     }
 
     document.getElementById('nextStageBtn').onclick = function() {
-      currentStageIdx = (currentStageIdx + 1) % STAGES.length;
-      render();
-      if (window.Deskoverz) {
-        window.Deskoverz.setState({ poker: { pot: pot, currentBet: currentBet, stage: STAGES[currentStageIdx] } });
-        window.Deskoverz.nextTurn();
-      }
+      stageIdx = (stageIdx + 1) % stages.length;
+      updateUI();
+      sync();
+      if (window.Deskoverz) window.Deskoverz.nextTurn();
     };
 
     if (window.Deskoverz) {
@@ -524,12 +551,12 @@ export const POKER_MINIAPP_HTML = `<!DOCTYPE html>
         if (st && st.poker) {
           pot = st.poker.pot || 0;
           currentBet = st.poker.currentBet || 20;
-          render();
+          updateUI();
         }
       });
     }
 
-    render();
+    updateUI();
   </script>
 </body>
 </html>`;

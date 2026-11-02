@@ -1,0 +1,148 @@
+import { useEffect, useRef, useCallback } from 'react'
+import { io, type Socket } from 'socket.io-client'
+import { api } from '../lib/api'
+import type { SessionMessage, SessionTurnState } from '../types/api'
+
+interface UseSessionRealtimeOptions {
+  sessionId: string
+  isAuthenticated: boolean
+  isParticipant: boolean
+  onNewMessage?: (msg: SessionMessage) => void
+  onGameStateChange?: (newGameState: Record<string, unknown>) => void
+  onTurnChange?: (newTurn: SessionTurnState) => void
+}
+
+export function useSessionRealtime({
+  sessionId,
+  isAuthenticated,
+  isParticipant,
+  onNewMessage,
+  onGameStateChange,
+  onTurnChange,
+}: UseSessionRealtimeOptions) {
+  const socketRef = useRef<Socket | null>(null)
+  const onNewMessageRef = useRef(onNewMessage)
+  const onGameStateChangeRef = useRef(onGameStateChange)
+  const onTurnChangeRef = useRef(onTurnChange)
+
+  useEffect(() => {
+    onNewMessageRef.current = onNewMessage
+    onGameStateChangeRef.current = onGameStateChange
+    onTurnChangeRef.current = onTurnChange
+  }, [onNewMessage, onGameStateChange, onTurnChange])
+
+  useEffect(() => {
+    if (!sessionId || !isAuthenticated) return
+
+    const token = api.getToken()
+    if (!token) return
+
+    const socketUrl =
+      typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+        ? window.location.origin
+        : 'http://localhost:4000'
+
+    const socket = io(socketUrl, {
+      auth: { token },
+      transports: ['websocket', 'polling'],
+      reconnectionAttempts: 5,
+    })
+
+    socketRef.current = socket
+
+    socket.on('connect', () => {
+      socket.emit('session:join', { sessionId })
+    })
+
+    socket.on('chat:newMessage', (msg: SessionMessage) => {
+      onNewMessageRef.current?.(msg)
+    })
+
+    socket.on('game:stateChanged', (data: { gameState: Record<string, unknown> }) => {
+      if (data?.gameState) {
+        onGameStateChangeRef.current?.(data.gameState)
+      }
+    })
+
+    socket.on('game:turnChanged', (data: { turn: SessionTurnState }) => {
+      if (data?.turn) {
+        onTurnChangeRef.current?.(data.turn)
+      }
+    })
+
+    return () => {
+      socket.emit('session:leave', { sessionId })
+      socket.disconnect()
+      socketRef.current = null
+    }
+  }, [sessionId, isAuthenticated])
+
+  const sendChatMessage = useCallback(
+    async (content: string) => {
+      const trimmed = content.trim()
+      if (!trimmed || !isParticipant) return
+
+      const socket = socketRef.current
+      if (socket && socket.connected) {
+        socket.emit(
+          'chat:send',
+          { sessionId, content: trimmed },
+          async (res: { status: string; message?: SessionMessage }) => {
+            if (res.status !== 'ok') {
+              // Fallback to HTTP API if socket reject
+              try {
+                await api.post(`/sessions/${sessionId}/messages`, { content: trimmed })
+              } catch {
+                // ignore
+              }
+            }
+          }
+        )
+      } else {
+        await api.post(`/sessions/${sessionId}/messages`, { content: trimmed })
+      }
+    },
+    [sessionId, isParticipant]
+  )
+
+  const broadcastGameState = useCallback(
+    async (gameState: Record<string, unknown>) => {
+      if (!isParticipant) return
+
+      const socket = socketRef.current
+      if (socket && socket.connected) {
+        socket.emit('game:updateState', { sessionId, gameState }, async (res: { status: string }) => {
+          if (res.status !== 'ok') {
+            api.patch(`/sessions/${sessionId}/state`, { gameState }).catch(() => {})
+          }
+        })
+      } else {
+        api.patch(`/sessions/${sessionId}/state`, { gameState }).catch(() => {})
+      }
+    },
+    [sessionId, isParticipant]
+  )
+
+  const advanceTurn = useCallback(async () => {
+    if (!isParticipant) return
+
+    const socket = socketRef.current
+    if (socket && socket.connected) {
+      socket.emit('game:nextTurn', { sessionId }, async (res: { status: string }) => {
+        if (res.status !== 'ok') {
+          api.post(`/sessions/${sessionId}/turn/next`).catch(() => {})
+        }
+      })
+    } else {
+      api.post(`/sessions/${sessionId}/turn/next`).catch(() => {})
+    }
+  }, [sessionId, isParticipant])
+
+  return {
+    socket: socketRef.current,
+    sendChatMessage,
+    broadcastGameState,
+    advanceTurn,
+  }
+}
+

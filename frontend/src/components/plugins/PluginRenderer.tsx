@@ -1,6 +1,11 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useMemo } from 'react'
 import type { PluginUiSchema } from '../../types/plugin'
 import { MiniAppSandbox } from './MiniAppSandbox'
+import {
+  KCD_FARKLE_MINIAPP_HTML,
+  PRSI_MINIAPP_HTML,
+  POKER_MINIAPP_HTML,
+} from '../../lib/miniapp-templates'
 
 interface PluginRendererProps {
   schema: PluginUiSchema
@@ -15,6 +20,9 @@ interface PluginRendererProps {
   isPaused?: boolean
   onTogglePause?: () => void
   hostId?: string
+  activePlayerId?: string
+  onNextTurn?: () => void
+  onSaveScore?: (score: number, isWinner: boolean) => void
 }
 
 export function PluginRenderer({
@@ -26,6 +34,9 @@ export function PluginRenderer({
   participants = [],
   isHost = false,
   isPaused = false,
+  activePlayerId,
+  onNextTurn,
+  onSaveScore,
 }: PluginRendererProps) {
   const [internalState, setInternalState] = useState<Record<string, unknown>>({})
   const currentState = externalState ?? internalState
@@ -40,7 +51,33 @@ export function PluginRenderer({
 
   const rawHtml = schema?.html || ''
 
-  if (!rawHtml.trim()) {
+  // Transparently upgrade legacy seeded templates to the modern mockup layouts
+  const effectiveHtml = useMemo(() => {
+    if (!rawHtml.trim()) return ''
+    if (
+      rawHtml.includes('CELKOVÉ SKÓRE U STOLU') ||
+      rawHtml.includes('Kostky KCD Farkle · Na tahu') ||
+      rawHtml.includes('Asistent pro hru v kostky') ||
+      (rawHtml.includes('Farkle') && !rawHtml.includes('phaseIndicator'))
+    ) {
+      return KCD_FARKLE_MINIAPP_HTML
+    }
+    if (
+      rawHtml.includes('Asistent pro hru Prší') ||
+      (rawHtml.includes('Prší') && rawHtml.includes('CELKOVÉ SKÓRE'))
+    ) {
+      return PRSI_MINIAPP_HTML
+    }
+    if (
+      rawHtml.includes('Poker Asistent') ||
+      (rawHtml.includes('Poker') && rawHtml.includes('CELKOVÉ SKÓRE'))
+    ) {
+      return POKER_MINIAPP_HTML
+    }
+    return rawHtml
+  }, [rawHtml])
+
+  if (!effectiveHtml.trim()) {
     return (
       <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center text-sm text-slate-400">
         Herní plugin neobsahuje žádný spustitelný HTML kód.
@@ -50,7 +87,7 @@ export function PluginRenderer({
 
   return (
     <MiniAppSandbox
-      html={rawHtml}
+      html={effectiveHtml}
       state={currentState}
       onStateChange={handleStateChange}
       readOnly={readOnly}
@@ -58,6 +95,9 @@ export function PluginRenderer({
       participants={participants}
       isHost={isHost}
       isPaused={isPaused}
+      activePlayerId={activePlayerId}
+      onNextTurn={onNextTurn}
+      onSaveScore={onSaveScore}
       className="w-full"
     />
   )
