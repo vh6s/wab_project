@@ -39,7 +39,7 @@ function PluginsCatalogPage() {
         if (err instanceof ApiError) {
           setError(err.message)
         } else {
-          setError('Nepodařilo se načíst herní pluginy. Zkontrolujte prosím připojení k síti a zkuste to znovu.')
+          setError('Nepodařilo se načíst herní pluginy. Zkontrolujte prosím připojení k síti.')
         }
       } finally {
         setLoading(false)
@@ -50,57 +50,53 @@ function PluginsCatalogPage() {
   }, [selectedGameId, search])
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-800 pb-8">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
-            <span>🧩</span>
-            <span>Komunitní herní rozšíření</span>
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-black text-white mt-1">
-            Katalog herních pluginů
-          </h1>
-          <p className="text-sm text-slate-300 mt-2 max-w-2xl leading-relaxed">
-            Objevte na míru přizpůsobená herní rozhraní, počítadla surovin a digitální desky pro vaše
-            oblíbené deskové hry. Můžete je použít při živém hraní u stolu i během online partií.
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Katalog herních pluginů</h1>
+          <p className="text-sm text-slate-300">
+            Interaktivní počítadla bodů, kostky a herní pomocníci pro vaše deskové hry.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link
-            to="/plugins/new"
-            className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all active:scale-95 whitespace-nowrap"
-          >
-            <PlusCircleIcon className="h-4 w-4" />
-            <span>Vytvořit herní plugin</span>
-          </Link>
-        </div>
+        <Link
+          to="/plugins/new"
+          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors self-start sm:self-auto"
+        >
+          <PlusCircleIcon className="h-4 w-4" />
+          <span>Vytvořit herní plugin</span>
+        </Link>
       </div>
 
-      {/* Quick Guide: How it works in 3 easy steps */}
       <PluginCatalogGuide />
 
-      {/* Filter and Search Bar */}
+      {/* Search & Filter */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        {/* Search */}
         <div className="relative sm:col-span-2">
+          <label htmlFor="plugins-search" className="sr-only">
+            Hledat herní plugin
+          </label>
           <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
-            type="text"
+            id="plugins-search"
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Hledat plugin podle názvu, popisu nebo herních prvků..."
-            className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 pl-10 pr-4 text-xs text-slate-200 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            placeholder="Hledat herní plugin podle názvu nebo popisu..."
+            className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none"
           />
         </div>
 
-        {/* Game Filter */}
         <div>
+          <label htmlFor="plugins-game-filter" className="sr-only">
+            Filtrovat podle deskové hry
+          </label>
           <select
+            id="plugins-game-filter"
             value={selectedGameId}
             onChange={(e) => setSelectedGameId(e.target.value)}
-            className="h-11 w-full rounded-xl border border-slate-700 bg-slate-900 px-3 text-xs text-slate-200 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
           >
             <option value="">Všechny deskové hry</option>
             {games.map((g) => (
@@ -112,41 +108,38 @@ function PluginsCatalogPage() {
         </div>
       </div>
 
-      {/* Error Notice */}
+      {/* Error */}
       {error && (
-        <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-medium text-rose-300">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-4 text-sm font-semibold text-rose-200">
           {error}
         </div>
       )}
 
-      {/* Loading Skeletons */}
+      {/* Loading */}
       {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-64 rounded-3xl bg-slate-800/40 animate-pulse border border-slate-800" />
+            <div key={i} className="h-56 rounded-2xl border border-slate-800 bg-slate-900 animate-pulse" />
           ))}
         </div>
       )}
 
       {/* Empty State */}
       {!loading && !error && plugins.length === 0 && (
-        <div className="rounded-3xl border border-slate-800 bg-slate-900/40 p-12 text-center space-y-4">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800 text-3xl">
-            🧩
-          </div>
-          <h3 className="text-base font-bold text-white">Nebyly nalezeny žádné herní pluginy</h3>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center space-y-3">
+          <h2 className="text-lg font-bold text-white">Žádný herní plugin nebyl nalezen</h2>
+          <p className="text-sm text-slate-300 max-w-md mx-auto">
             {selectedGameId
-              ? 'Pro vybranou deskovou hru zatím není k dispozici žádné komunitní rozšíření. Můžete být první, kdo ho vytvoří!'
-              : 'Aktuálním kritériím neodpovídají žádné herní doplňky. Zkuste změnit vyhledávání nebo vytvořte nový plugin.'}
+              ? 'Pro vybranou hru zatím nebyl vytvořen žádný herní plugin. Můžete přidat první!'
+              : 'Zadanému vyhledávání neodpovídá žádný herní plugin.'}
           </p>
           <div className="pt-2">
             <Link
               to="/plugins/new"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400"
             >
               <PlusCircleIcon className="h-4 w-4" />
-              <span>Vytvořit první plugin</span>
+              <span>Vytvořit herní plugin</span>
             </Link>
           </div>
         </div>
@@ -154,96 +147,51 @@ function PluginsCatalogPage() {
 
       {/* Plugins Grid */}
       {!loading && plugins.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {plugins.map((plugin) => {
-            return (
-              <div
-                key={plugin.id}
-                className="group flex flex-col justify-between rounded-3xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur-sm transition-all hover:border-amber-500/40 hover:bg-slate-900/90 hover:shadow-xl hover:shadow-amber-500/5"
-              >
-                <div className="space-y-4">
-                  {/* Top Game Badge & Version */}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/10 px-2.5 py-1 text-[11px] font-semibold text-indigo-400 border border-indigo-500/20">
-                      <DiceIcon className="h-3 w-3" />
-                      <span className="truncate max-w-[150px]">{plugin.game?.title || 'Univerzální hra'}</span>
-                    </span>
-                    <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-mono text-slate-400 border border-slate-700">
-                      v{plugin.version}
-                    </span>
-                  </div>
-
-                  {/* Plugin Name & Description */}
-                  <div>
-                    <h3 className="text-lg font-bold text-white group-hover:text-amber-400 transition-colors">
-                      {plugin.name}
-                    </h3>
-                    <p className="mt-1.5 text-xs text-slate-300 line-clamp-3 leading-relaxed">
-                      {plugin.description || 'Pro toto rozšíření zatím nebyl zadán bližší popis.'}
-                    </p>
-                  </div>
-
-                  {/* Plugin badges */}
-                  <div className="flex flex-wrap items-center gap-1.5 pt-2">
-                    <span className="rounded-lg bg-indigo-500/10 px-2 py-1 text-[10px] font-semibold text-indigo-300 border border-indigo-500/20">
-                      ⚡ Herní plugin
-                    </span>
-                    <span className="rounded-lg bg-slate-800/80 px-2 py-1 text-[10px] font-medium text-slate-300 border border-slate-700/60">
-                      Izolovaný sandbox
-                    </span>
-                  </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {plugins.map((plugin) => (
+            <article
+              key={plugin.id}
+              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-6 hover:border-amber-500/60 transition-colors"
+            >
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-2.5 py-1 font-semibold text-amber-400">
+                    <DiceIcon className="h-3.5 w-3.5" />
+                    <span>{plugin.game?.title || 'Desková hra'}</span>
+                  </span>
+                  <span className="text-slate-400">
+                    Autor: <strong className="text-slate-200">{plugin.author?.username || 'Hráč'}</strong>
+                  </span>
                 </div>
 
-                {/* Footer Author & Action buttons */}
-                <div className="mt-6 border-t border-slate-800/80 pt-4 space-y-4">
-                  <div className="flex items-center justify-between text-xs text-slate-400">
-                    <div className="flex items-center gap-2">
-                      {plugin.author?.avatarUrl ? (
-                        <img
-                          src={plugin.author.avatarUrl}
-                          alt=""
-                          className="h-5 w-5 rounded-full"
-                        />
-                      ) : (
-                        <span className="h-5 w-5 rounded-full bg-slate-700 flex items-center justify-center text-[10px] text-white">
-                          👤
-                        </span>
-                      )}
-                      <span className="font-medium text-slate-300">{plugin.author?.username || 'Komunita'}</span>
-                    </div>
+                <h2 className="text-xl font-bold text-white">{plugin.name}</h2>
 
-                    {plugin._count?.sessions !== undefined && (
-                      <span className="text-[11px] text-slate-400">
-                        {plugin._count.sessions} odehraných her
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <Link
-                      to="/plugins/$pluginId"
-                      params={{ pluginId: plugin.id }}
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 border border-slate-700 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors"
-                    >
-                      <span>🧪</span>
-                      <span>Vyzkoušet</span>
-                    </Link>
-
-                    <Link
-                      to="/sessions/new"
-                      className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors shadow-sm"
-                    >
-                      <SwordsIcon className="h-3.5 w-3.5" />
-                      <span>Hrát u stolu</span>
-                    </Link>
-                  </div>
-                </div>
+                <p className="text-sm text-slate-300 line-clamp-3 leading-relaxed">
+                  {plugin.description || 'Bez podrobného popisu.'}
+                </p>
               </div>
-            )
-          })}
+
+              <div className="mt-6 pt-4 border-t border-slate-800 grid grid-cols-2 gap-2.5">
+                <Link
+                  to="/plugins/$pluginId"
+                  params={{ pluginId: plugin.id }}
+                  className="flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800 py-2.5 text-sm font-semibold text-white hover:bg-slate-700 transition-colors"
+                >
+                  Vyzkoušet
+                </Link>
+
+                <Link
+                  to="/sessions/new"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+                >
+                  <SwordsIcon className="h-4 w-4" />
+                  <span>Hrát u stolu</span>
+                </Link>
+              </div>
+            </article>
+          ))}
         </div>
       )}
     </div>
   )
 }
-

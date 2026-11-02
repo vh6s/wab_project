@@ -14,7 +14,6 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  // If already logged in, redirect home
   if (isAuthenticated) {
     navigate({ to: '/' })
     return null
@@ -32,7 +31,7 @@ function LoginPage() {
       if (err instanceof ApiError) {
         setError(err.message)
       } else {
-        setError('Nepodařilo se přihlásit. Zkontrolujte připojení k serveru.')
+        setError('Nepodařilo se přihlásit. Zkontrolujte prosím připojení k síti.')
       }
     } finally {
       setLoading(false)
@@ -40,71 +39,67 @@ function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-[calc(100vh-16rem)] items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <div className="w-full max-w-md space-y-8 rounded-3xl border border-slate-800 bg-slate-900/80 p-8 backdrop-blur-xl shadow-2xl">
-        <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-tr from-amber-500 to-indigo-600 shadow-lg shadow-amber-500/20">
-            <DiceIcon className="h-7 w-7 text-white" />
+    <div className="flex min-h-[calc(100vh-14rem)] items-center justify-center px-4 py-10 sm:px-6">
+      <div className="w-full max-w-md space-y-6 rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8">
+        <div className="text-center space-y-2">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500 text-slate-950">
+            <DiceIcon className="h-6 w-6" />
           </div>
-          <h2 className="mt-4 text-2xl font-black tracking-tight text-white">
-            Vítejte zpět v Deskoverzu
-          </h2>
-          <p className="mt-1 text-xs text-slate-400">
-            Přihlaste se ke svému hráčskému nebo firemnímu profilu
+          <h1 className="text-2xl font-extrabold text-white">Přihlášení</h1>
+          <p className="text-sm text-slate-300">
+            Přihlaste se ke svému hráčskému nebo klubovému účtu.
           </p>
         </div>
 
         {error && (
-          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3.5 text-xs text-red-400 flex items-center gap-2">
-            <span>⚠️</span>
-            <span>{error}</span>
+          <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-3.5 text-sm font-semibold text-rose-200">
+            {error}
           </div>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <label htmlFor="login-email" className="block text-sm font-semibold text-slate-200 mb-1.5">
               E-mailová adresa
             </label>
             <input
+              id="login-email"
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="hrac@deskoverz.cz"
-              className="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              placeholder="hrac@priklad.cz"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
             />
           </div>
 
           <div>
-            <div className="flex items-center justify-between">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-300">
-                Heslo
-              </label>
-              <span className="text-[11px] text-amber-400 hover:underline cursor-pointer">
-                Zapomněli jste?
-              </span>
-            </div>
+            <label htmlFor="login-password" className="block text-sm font-semibold text-slate-200 mb-1.5">
+              Heslo
+            </label>
             <input
+              id="login-password"
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-1.5 block w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+              placeholder="Zadejte heslo"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all disabled:opacity-50"
+            className="w-full rounded-xl bg-amber-500 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors disabled:opacity-50"
           >
             {loading ? 'Přihlašuji...' : 'Přihlásit se'}
           </button>
         </form>
 
-        <div className="text-center text-xs text-slate-400 border-t border-slate-800 pt-4">
+        <div className="border-t border-slate-800 pt-4 text-center text-sm text-slate-300">
           Ještě nemáte účet?{' '}
           <Link to="/register" className="font-semibold text-amber-400 hover:underline">
             Zaregistrujte se zdarma
@@ -114,4 +109,3 @@ function LoginPage() {
     </div>
   )
 }
-

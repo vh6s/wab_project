@@ -1,34 +1,44 @@
 export function PluginCatalogGuide() {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-900/40 border border-slate-800 rounded-2xl p-4 text-xs">
-      <div className="flex items-center gap-3">
-        <div className="h-8 w-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold text-sm shrink-0">
+    <section
+      aria-label="Jak fungují herní pluginy"
+      className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-5"
+    >
+      <div className="flex items-start gap-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 font-bold text-sm text-amber-400 shrink-0">
           1
         </div>
         <div>
-          <span className="font-bold text-white block">Vyberte deskovku</span>
-          <span className="text-[11px] text-slate-400">Zvolte hru, pro kterou chcete vytvořit asistenta.</span>
+          <span className="font-bold text-white text-sm block">Vyberte si hru</span>
+          <span className="text-xs text-slate-300">
+            Zvolte deskovou hru, pro kterou hledáte nebo tvoříte herní plugin.
+          </span>
         </div>
       </div>
-      <div className="flex items-center gap-3">
-        <div className="h-8 w-8 rounded-lg bg-indigo-500/10 text-indigo-400 flex items-center justify-center font-bold text-sm shrink-0">
+
+      <div className="flex items-start gap-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 font-bold text-sm text-amber-400 shrink-0">
           2
         </div>
         <div>
-          <span className="font-bold text-white block">Vygenerujte přes AI</span>
-          <span className="text-[11px] text-slate-400">Zkopírujte připravený prompt do ChatGPT / Claude.</span>
+          <span className="font-bold text-white text-sm block">Vyzkoušejte nanečisto</span>
+          <span className="text-xs text-slate-300">
+            Každý herní plugin si můžete rovnou otevřít a vyzkoušet.
+          </span>
         </div>
       </div>
-      <div className="flex items-center gap-3">
-        <div className="h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-sm shrink-0">
+
+      <div className="flex items-start gap-3">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 font-bold text-sm text-amber-400 shrink-0">
           3
         </div>
         <div>
-          <span className="font-bold text-white block">Nahrajte a hrajte</span>
-          <span className="text-[11px] text-slate-400">Přetáhněte soubor .html a zapněte ho u stolu.</span>
+          <span className="font-bold text-white text-sm block">Zapněte u stolu</span>
+          <span className="text-xs text-slate-300">
+            Při zakládání herního stolu vyberte plugin a hrajte společně.
+          </span>
         </div>
       </div>
-    </div>
+    </section>
   )
 }
-

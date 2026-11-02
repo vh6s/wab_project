@@ -29,30 +29,29 @@ export function MiniAppAiPromptHelper({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <span className="text-xs font-bold text-white uppercase tracking-wider block flex items-center gap-1.5">
-          <span>🤖</span>
-          <span>2. Generátor zadání pro AI (ChatGPT / Claude)</span>
-        </span>
-        <p className="text-[11px] text-slate-400">
-          Nemáte kód? Zkopírujte připravené zadání do AI a získejte hotovou aplikaci.
+        <h2 className="text-base font-bold text-white">
+          2. Generátor zadání pro AI (volitelné)
+        </h2>
+        <p className="text-sm text-slate-300">
+          Nemáte hotový kód? Zkopírujte připravené zadání do AI (např. ChatGPT nebo Claude) a nechte si herní plugin vygenerovat.
         </p>
       </div>
 
-      <div className="space-y-3">
-        <div>
-          <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">
-            Požadované funkce pro AI
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-semibold text-slate-200">
+            Vyberte požadované prvky
+          </legend>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {AVAILABLE_FEATURES.map((feat) => {
               const isChecked = aiFeatures.includes(feat)
               return (
                 <label
                   key={feat}
-                  className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer text-xs transition-colors ${
+                  className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer text-sm transition-colors ${
                     isChecked
-                      ? 'bg-amber-500/10 border-amber-500/40 text-amber-200'
-                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white'
+                      ? 'bg-amber-500/15 border-amber-500 text-amber-200 font-medium'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
                   }`}
                 >
                   <input
@@ -62,35 +61,35 @@ export function MiniAppAiPromptHelper({
                       if (e.target.checked) setAiFeatures((prev) => [...prev, feat])
                       else setAiFeatures((prev) => prev.filter((f) => f !== feat))
                     }}
-                    className="rounded border-slate-700 bg-slate-900 text-amber-500 focus:ring-0"
+                    className="h-4 w-4 rounded border-slate-600 bg-slate-900 text-amber-500"
                   />
                   <span>{feat}</span>
                 </label>
               )
             })}
           </div>
-        </div>
+        </fieldset>
 
         <div>
-          <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">
-            Vlastní pravidla nebo mechaniky (volitelné)
+          <label htmlFor="plugin-ai-idea" className="block text-sm font-semibold text-slate-200 mb-1.5">
+            Vlastní pravidla nebo přání (volitelné)
           </label>
           <textarea
+            id="plugin-ai-idea"
             rows={2}
             value={aiIdea}
             onChange={(e) => setAiIdea(e.target.value)}
-            placeholder="Např: Chci 3 fáze: hod kostkami, výběr bodovaných kombinací a možnost riskovat další hod..."
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 p-2.5 text-xs text-white placeholder-slate-600 focus:border-amber-500 focus:outline-none resize-none"
+            placeholder="Např. Chci 3 fáze: hod kostkami, výběr bodovaných kombinací a možnost riskovat další hod..."
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
           />
         </div>
 
         <button
           type="button"
           onClick={onCopyPrompt}
-          className="w-full rounded-xl bg-amber-500 hover:bg-amber-400 py-2.5 text-xs font-bold text-slate-950 shadow transition-all active:scale-95 flex items-center justify-center gap-2"
+          className="w-full rounded-xl border border-amber-500/50 bg-amber-500/15 hover:bg-amber-500/25 py-3 text-sm font-bold text-amber-300 transition-colors flex items-center justify-center gap-2"
         >
-          <span>{copiedPrompt ? '✓' : '📋'}</span>
-          <span>{copiedPrompt ? 'Zkopírováno do schránky!' : 'Zkopírovat prompt pro AI (ChatGPT / Claude)'}</span>
+          <span>{copiedPrompt ? '✓ Zadání zkopírováno do schránky!' : 'Zkopírovat zadání pro AI'}</span>
         </button>
       </div>
     </div>

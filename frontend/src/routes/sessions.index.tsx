@@ -6,6 +6,13 @@ import type { GameSession } from '../types/api'
 
 export const Route = createFileRoute('/sessions/')({ component: SessionsIndexPage })
 
+const EXPERIENCE_LABELS: Record<string, string> = {
+  ALL: 'Všichni hráči',
+  BEGINNER: 'Začátečníci',
+  EXPERIENCED: 'Pokročilí',
+  COMPETITIVE: 'Turnajoví',
+}
+
 function SessionsIndexPage() {
   const [sessions, setSessions] = useState<GameSession[]>([])
   const [locationType, setLocationType] = useState<string>('ALL')
@@ -27,7 +34,7 @@ function SessionsIndexPage() {
       if (err instanceof ApiError) {
         setError(err.message)
       } else {
-        setError('Nepodařilo se načíst herní sezení. Zkontrolujte připojení k síti.')
+        setError('Nepodařilo se načíst herní stoly. Zkontrolujte prosím připojení k síti.')
       }
       setSessions([])
     } finally {
@@ -51,120 +58,105 @@ function SessionsIndexPage() {
   })
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
-            <SwordsIcon className="h-4 w-4" />
-            Herní lobby & Matchmaking
-          </div>
-          <h1 className="text-3xl font-black text-white mt-1">Otevřená herní sezení</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Připojte se k hernímu stolu nebo založte nové sezení pro svou herní partu.
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Otevřené herní stoly</h1>
+          <p className="text-sm text-slate-300">
+            Připojte se k rozehrané partii nebo založte nový stůl pro přátele.
           </p>
         </div>
 
         <Link
           to="/sessions/new"
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-5 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 transition-all self-start sm:self-auto"
+          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors self-start sm:self-auto"
         >
           <PlusCircleIcon className="h-4 w-4" />
-          <span>Založit nové sezení</span>
+          <span>Založit nový stůl</span>
         </Link>
       </div>
 
-      {/* Error state */}
+      {/* Filter Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtr podle místa hraní">
+          {[
+            { id: 'ALL', label: 'Všechny stoly' },
+            { id: 'OFFLINE', label: 'Osobní setkání' },
+            { id: 'ONLINE', label: 'Online' },
+          ].map((item) => {
+            const isActive = locationType === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setLocationType(item.id)}
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-amber-500 text-slate-950 font-bold'
+                    : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+
+        <div className="relative w-full sm:w-72">
+          <label htmlFor="sessions-search" className="sr-only">
+            Hledat herní stůl podle hry nebo města
+          </label>
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            id="sessions-search"
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Hledat podle hry nebo města..."
+            className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* Error State */}
       {error && (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-red-300 space-y-2">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-5 text-rose-200 space-y-3">
           <p className="text-sm font-semibold">{error}</p>
           <button
             type="button"
             onClick={fetchSessions}
-            className="rounded-lg bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/30 transition-colors"
+            className="rounded-lg bg-rose-500/20 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500/30 transition-colors"
           >
             Zkusit znovu
           </button>
         </div>
       )}
 
-      {/* Filter bar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setLocationType('ALL')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-              locationType === 'ALL'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            Všechna sezení
-          </button>
-          <button
-            type="button"
-            onClick={() => setLocationType('ONLINE')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-              locationType === 'ONLINE'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            Online
-          </button>
-          <button
-            type="button"
-            onClick={() => setLocationType('OFFLINE')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
-              locationType === 'OFFLINE'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            Osobní setkání
-          </button>
-        </div>
-
-        <div className="relative w-full sm:w-64">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filtrovat podle hry či města..."
-            className="h-8 w-full rounded-lg border border-slate-700 bg-slate-800 pl-8 pr-3 text-xs text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
-          />
-        </div>
-      </div>
-
-      {/* Loading state */}
+      {/* Loading State */}
       {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {[1, 2, 3].map((n) => (
-            <div key={n} className="h-56 rounded-2xl border border-slate-800 bg-slate-900/40 p-6 animate-pulse space-y-3">
-              <div className="h-5 w-28 bg-slate-800 rounded" />
-              <div className="h-6 w-44 bg-slate-800 rounded" />
-              <div className="h-10 w-full bg-slate-800 rounded" />
-            </div>
+            <div key={n} className="h-52 rounded-2xl border border-slate-800 bg-slate-900 p-6 animate-pulse" />
           ))}
         </div>
       )}
 
-      {/* Empty state */}
+      {/* Empty State */}
       {!loading && !error && filteredSessions.length === 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-12 text-center space-y-3">
-          <SwordsIcon className="mx-auto h-12 w-12 text-slate-600 mb-2" />
-          <h3 className="text-base font-bold text-white">Žádná otevřená herní sezení</h3>
-          <p className="text-xs text-slate-400 max-w-sm mx-auto">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center space-y-3">
+          <SwordsIcon className="mx-auto h-10 w-10 text-slate-500" />
+          <h2 className="text-lg font-bold text-white">Žádný otevřený stůl</h2>
+          <p className="text-sm text-slate-300 max-w-md mx-auto">
             {search
-              ? 'Žádné sezení neodpovídá zadanému filtru.'
-              : 'Aktuálně není k dispozici žádné otevřené sezení. Můžete vytvořit první stůl.'}
+              ? 'Zadanému vyhledávání neodpovídá žádný herní stůl.'
+              : 'Momentálně není otevřený žádný herní stůl. Založte první partii.'}
           </p>
           <div className="pt-2">
             <Link
               to="/sessions/new"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
             >
               <PlusCircleIcon className="h-4 w-4" />
               <span>Založit stůl</span>
@@ -173,9 +165,9 @@ function SessionsIndexPage() {
         </div>
       )}
 
-      {/* Sessions list */}
+      {/* Sessions Grid */}
       {!loading && !error && filteredSessions.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredSessions.map((session) => {
             const joinedCount = session.participants?.length || 1
             const formattedTime = new Date(session.startTime).toLocaleString('cs-CZ', {
@@ -184,45 +176,52 @@ function SessionsIndexPage() {
             })
 
             return (
-              <div
+              <Link
                 key={session.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/70 p-6 hover:border-amber-500/40 transition-all group"
+                to="/sessions/$sessionId"
+                params={{ sessionId: session.id }}
+                className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-6 hover:border-amber-500/60 transition-colors"
               >
-                <div>
-                  <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                    <span className="font-semibold text-amber-400">{session.game?.title || 'Desková hra'}</span>
-                    <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300">{formattedTime}</span>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-300">
+                    <span className="font-semibold text-amber-400">
+                      {session.game?.title || 'Desková hra'}
+                    </span>
+                    <span className="rounded-lg bg-slate-800 px-2.5 py-1">{formattedTime}</span>
                   </div>
-                  <Link
-                    to="/sessions/$sessionId"
-                    params={{ sessionId: session.id }}
-                    className="block text-lg font-bold text-white mb-2 leading-snug group-hover:text-amber-400 transition-colors"
-                  >
+
+                  <h2 className="text-xl font-bold text-white group-hover:text-amber-400 transition-colors">
                     {session.title}
-                  </Link>
-                  <div className="space-y-1 text-xs text-slate-400">
-                    <p>📍 {session.locationType === 'ONLINE' ? 'Online' : (session.location || 'Osobní sraz')}</p>
-                    <p>👤 Hostitel: <span className="text-slate-300 font-medium">{session.host?.username || 'Uživatel'}</span></p>
-                    <p className="text-[11px] text-slate-500">Pozvánka: <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-400">{session.inviteCode}</code></p>
+                  </h2>
+
+                  <div className="space-y-1 text-sm text-slate-300">
+                    <p>
+                      Místo:{' '}
+                      <span className="text-white">
+                        {session.locationType === 'ONLINE' ? 'Online' : session.location || 'Osobní setkání'}
+                      </span>
+                    </p>
+                    <p>
+                      Hostitel: <span className="text-white">{session.host?.username || 'Hráč'}</span>
+                    </p>
+                    <p>
+                      Úroveň:{' '}
+                      <span className="text-white">
+                        {EXPERIENCE_LABELS[session.experienceLevel] || 'Všichni hráči'}
+                      </span>
+                    </p>
                   </div>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-bold text-emerald-400">
-                      {joinedCount} / {session.maxPlayers} hráčů
-                    </span>
-                    <span className="text-[10px] text-slate-500 ml-1.5">• {session.experienceLevel}</span>
-                  </div>
-                  <Link
-                    to="/sessions/$sessionId"
-                    params={{ sessionId: session.id }}
-                    className="rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
-                  >
-                    Vstoupit do stolu
-                  </Link>
+                <div className="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-sm">
+                  <span className="font-bold text-emerald-400">
+                    {joinedCount} / {session.maxPlayers} hráčů
+                  </span>
+                  <span className="font-semibold text-amber-400 group-hover:underline">
+                    Otevřít stůl →
+                  </span>
                 </div>
-              </div>
+              </Link>
             )
           })}
         </div>
@@ -230,4 +229,3 @@ function SessionsIndexPage() {
     </div>
   )
 }
-

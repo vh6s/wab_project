@@ -14,7 +14,6 @@ function GamesIndexPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  // Personal collection filter tabs
   const [filterTab, setFilterTab] = useState<'all' | 'owned' | 'favorites' | 'wishlist'>('all')
   const [userCollection, setUserCollection] = useState<{
     owned: Set<string>
@@ -38,7 +37,6 @@ function GamesIndexPage() {
       const items = Array.isArray(response) ? response : (response?.games ?? [])
       setGames(items)
 
-      // Fetch user collection if authenticated
       if (isAuthenticated) {
         try {
           const colRes = await api.get<UserCollectionResponse>('/collection')
@@ -61,7 +59,7 @@ function GamesIndexPage() {
       if (err instanceof ApiError) {
         setError(err.message)
       } else {
-        setError('Nepodařilo se načíst katalog her. Zkontrolujte připojení k síti.')
+        setError('Nepodařilo se načíst katalog her. Zkontrolujte prosím připojení k síti.')
       }
       setGames([])
     } finally {
@@ -76,7 +74,6 @@ function GamesIndexPage() {
     return () => clearTimeout(timer)
   }, [fetchGames])
 
-  // Filter games based on personal collection tab
   const displayedGames = games.filter((game) => {
     if (filterTab === 'owned') return userCollection.owned.has(game.id)
     if (filterTab === 'favorites') return userCollection.favorites.has(game.id)
@@ -84,197 +81,151 @@ function GamesIndexPage() {
     return true
   })
 
+  const tabs: Array<{ id: 'all' | 'owned' | 'favorites' | 'wishlist'; label: string; count: number; authOnly?: boolean }> = [
+    { id: 'all', label: 'Všechny hry', count: games.length },
+    { id: 'owned', label: 'Moje vlastněné', count: userCollection.owned.size, authOnly: true },
+    { id: 'favorites', label: 'Oblíbené', count: userCollection.favorites.size, authOnly: true },
+    { id: 'wishlist', label: 'Chci hrát', count: userCollection.wishlist.size, authOnly: true },
+  ]
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
-            <DiceIcon className="h-4 w-4" />
-            Katalog deskových her
-          </div>
-          <h1 className="text-3xl font-black text-white mt-1">Databáze her</h1>
-          <p className="text-sm text-slate-400 mt-1">
-            Procházejte katalog, objevujte nové hry a prohlížejte si statistiky jednotlivých titulů.
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      {/* Header & Search */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-800 pb-6">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Katalog deskových her</h1>
+          <p className="text-sm text-slate-300">
+            Vyberte si hru pro zobrazení pravidel, statistik, sbírky a herních pluginů.
           </p>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="relative w-full sm:w-80">
+          <label htmlFor="games-search" className="sr-only">
+            Hledat deskovou hru
+          </label>
+          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
-            type="text"
+            id="games-search"
+            type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Hledat hru podle názvu či popisu..."
-            className="h-10 w-full rounded-xl border border-slate-700 bg-slate-900 pl-9 pr-4 text-xs text-slate-200 placeholder-slate-400 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+            placeholder="Hledat hru podle názvu..."
+            className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none"
           />
         </div>
       </div>
 
-      {/* Collection & Catalog Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-4">
-        <button
-          type="button"
-          onClick={() => setFilterTab('all')}
-          className={`rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
-            filterTab === 'all'
-              ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/20'
-              : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
-          }`}
-        >
-          Všechny hry ({games.length})
-        </button>
-
-        {isAuthenticated && (
-          <>
-            <button
-              type="button"
-              onClick={() => setFilterTab('owned')}
-              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
-                filterTab === 'owned'
-                  ? 'bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <span>📦</span>
-              <span>Moje vlastněné ({userCollection.owned.size})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFilterTab('favorites')}
-              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
-                filterTab === 'favorites'
-                  ? 'bg-rose-500 text-white font-bold shadow-md shadow-rose-500/20'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <span>❤️</span>
-              <span>Oblíbené ({userCollection.favorites.size})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setFilterTab('wishlist')}
-              className={`flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
-                filterTab === 'wishlist'
-                  ? 'bg-amber-400 text-slate-950 font-bold shadow-md shadow-amber-400/20'
-                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-800 hover:text-white'
-              }`}
-            >
-              <span>🌟</span>
-              <span>Chci hrát ({userCollection.wishlist.size})</span>
-            </button>
-          </>
-        )}
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtr her podle sbírky">
+        {tabs
+          .filter((t) => !t.authOnly || isAuthenticated)
+          .map((t) => {
+            const isActive = filterTab === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setFilterTab(t.id)}
+                className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                  isActive
+                    ? 'bg-amber-500 text-slate-950 font-bold'
+                    : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+                }`}
+              >
+                {t.label} ({t.count})
+              </button>
+            )
+          })}
       </div>
 
-      {/* Error state */}
+      {/* Error State */}
       {error && (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-red-300 space-y-2">
+        <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-5 text-rose-200 space-y-3">
           <p className="text-sm font-semibold">{error}</p>
           <button
             type="button"
             onClick={fetchGames}
-            className="rounded-lg bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-500/30 transition-colors"
+            className="rounded-lg bg-rose-500/20 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-500/30 transition-colors"
           >
             Zkusit znovu
           </button>
         </div>
       )}
 
-      {/* Loading state */}
+      {/* Loading State */}
       {loading && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-64 rounded-2xl border border-slate-800 bg-slate-900/40 p-6 animate-pulse space-y-4">
-              <div className="h-5 w-24 bg-slate-800 rounded-full" />
-              <div className="h-7 w-48 bg-slate-800 rounded" />
-              <div className="h-16 w-full bg-slate-800 rounded" />
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <div key={n} className="h-56 rounded-2xl border border-slate-800 bg-slate-900 p-6 animate-pulse" />
           ))}
         </div>
       )}
 
-      {/* Empty state */}
-      {!loading && !error && games.length === 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-12 text-center space-y-3">
-          <DiceIcon className="mx-auto h-12 w-12 text-slate-600" />
-          <h3 className="text-base font-bold text-white">Nenalezena žádná hra</h3>
-          <p className="text-xs text-slate-400 max-w-md mx-auto">
+      {/* Empty State */}
+      {!loading && !error && displayedGames.length === 0 && (
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center space-y-3">
+          <DiceIcon className="mx-auto h-10 w-10 text-slate-500" />
+          <h2 className="text-lg font-bold text-white">Žádná hra nebyla nalezena</h2>
+          <p className="text-sm text-slate-300 max-w-md mx-auto">
             {search
-              ? `Žádná hra neodpovídá hledanému výrazu "${search}".`
-              : 'V katalogu zatím nejsou k dispozici žádné hry.'}
+              ? `Hledanému výrazu „${search}“ neodpovídá žádná hra.`
+              : 'V této kategorii zatím nemáte žádné deskové hry.'}
           </p>
         </div>
       )}
 
       {/* Games Grid */}
       {!loading && !error && displayedGames.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {displayedGames.map((game) => (
-            <div
+            <Link
               key={game.id}
-              className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur-sm hover:border-amber-500/40 transition-all group"
+              to="/games/$gameId"
+              params={{ gameId: game.id }}
+              className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-6 hover:border-amber-500/60 transition-colors"
             >
-              <div>
-                <div className="flex items-center justify-between text-xs mb-3">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="rounded-full bg-slate-800 px-2.5 py-1 text-slate-300 font-medium border border-slate-700">
-                      {game.category || 'Bez kategorie'}
-                    </span>
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="rounded-lg bg-slate-800 px-2.5 py-1 font-medium text-slate-300">
+                    {game.category || 'Desková hra'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
                     {userCollection.owned.has(game.id) && (
-                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/30">
-                        📦 Vlastním
+                      <span className="rounded-lg bg-emerald-500/15 px-2 py-0.5 text-emerald-300 font-semibold">
+                        Vlastním
                       </span>
                     )}
                     {userCollection.favorites.has(game.id) && (
-                      <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-400 border border-rose-500/30">
-                        ❤️
-                      </span>
-                    )}
-                    {userCollection.wishlist.has(game.id) && (
-                      <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-400 border border-amber-500/30">
-                        🌟
+                      <span className="rounded-lg bg-rose-500/15 px-2 py-0.5 text-rose-300 font-semibold">
+                        Oblíbená
                       </span>
                     )}
                   </div>
-                  {game.minAge && (
-                    <span className="font-semibold text-amber-400">{game.minAge}+ let</span>
-                  )}
                 </div>
 
-                <Link
-                  to="/games/$gameId"
-                  params={{ gameId: game.id }}
-                  className="block text-xl font-bold text-white group-hover:text-amber-400 transition-colors"
-                >
+                <h2 className="text-xl font-bold text-white group-hover:text-amber-400 transition-colors">
                   {game.title}
-                </Link>
-                <p className="mt-2 text-xs text-slate-400 leading-relaxed line-clamp-3">
-                  {game.description || 'Bez popisu.'}
+                </h2>
+
+                <p className="text-sm text-slate-300 line-clamp-3 leading-relaxed">
+                  {game.description || 'Bez podrobného popisu.'}
                 </p>
+              </div>
 
-                <div className="mt-4 flex items-center gap-4 text-xs text-slate-400 border-t border-slate-800/80 pt-3">
-                  <span>👥 {game.minPlayers} - {game.maxPlayers} hráčů</span>
-                  {game.playTimeMinutes && <span>⏱️ ~{game.playTimeMinutes} min</span>}
+              <div className="mt-5 pt-4 border-t border-slate-800 flex items-center justify-between text-sm text-slate-300">
+                <div className="flex items-center gap-4">
+                  <span>{game.minPlayers}–{game.maxPlayers} hráčů</span>
+                  {game.playTimeMinutes && <span>~{game.playTimeMinutes} min</span>}
                 </div>
+                <span className="font-semibold text-amber-400 group-hover:underline">
+                  Otevřít →
+                </span>
               </div>
-
-              <div className="mt-6 flex items-center justify-between gap-2">
-                <Link
-                  to="/games/$gameId"
-                  params={{ gameId: game.id }}
-                  className="flex-1 text-center rounded-xl bg-slate-800 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition-colors"
-                >
-                  Detail hry
-                </Link>
-              </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
     </div>
   )
 }
-

@@ -28,16 +28,24 @@ export function MiniAppCodeUpload({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <span className="text-xs font-bold text-white uppercase tracking-wider block">
+        <h2 className="text-base font-bold text-white">
           3. Zdrojový HTML kód herního pluginu <span className="text-rose-400">*</span>
-        </span>
-        <p className="text-[11px] text-slate-400">
-          Přetáhněte soubor .html z počítače nebo zkopírujte vygenerovaný kód do textového pole.
+        </h2>
+        <p className="text-sm text-slate-300">
+          Nahrajte soubor .html z počítače nebo vložte zkopírovaný kód do textového pole níže.
         </p>
       </div>
 
-      {/* Drag & Drop Box */}
+      {/* Accessible File Upload Button / Dropzone */}
       <div
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            fileInputRef.current?.click()
+          }
+        }}
         onDragOver={(e) => {
           e.preventDefault()
           setIsDragging(true)
@@ -51,12 +59,12 @@ export function MiniAppCodeUpload({
           }
         }}
         onClick={() => fileInputRef.current?.click()}
-        className={`flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed cursor-pointer transition-all ${
+        className={`flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed cursor-pointer transition-colors ${
           fieldError
-            ? 'border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30'
+            ? 'border-rose-500 bg-rose-500/10'
             : isDragging
             ? 'border-amber-400 bg-amber-500/10'
-            : 'border-slate-700 bg-slate-950/60 hover:border-slate-500'
+            : 'border-slate-700 bg-slate-950 hover:border-slate-500'
         }`}
       >
         <input
@@ -68,75 +76,69 @@ export function MiniAppCodeUpload({
             if (e.target.files?.[0]) onFileUpload(e.target.files[0])
           }}
         />
-        <span className="text-2xl mb-1">📁</span>
-        <span className="text-xs font-bold text-white">Přetáhněte sem soubor .html</span>
-        <span className="text-[10px] text-slate-500 mt-0.5">nebo klikněte pro výběr z počítače</span>
+        <span className="text-sm font-bold text-white">
+          Vybrat soubor .html z počítače (nebo přetáhnout sem)
+        </span>
       </div>
 
       {/* Direct Paste Textarea */}
       <div className="space-y-2">
-        <label className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-          Nebo vložte HTML kód ze schránky (Ctrl+V):
+        <label htmlFor="plugin-html-paste" className="block text-sm font-semibold text-slate-200">
+          Nebo vložte HTML kód přímo do pole:
         </label>
         <textarea
+          id="plugin-html-paste"
           ref={codeTextareaRef}
-          rows={5}
+          rows={6}
           value={pasteInput}
           onChange={(e) => setPasteInput(e.target.value)}
           placeholder="Vložte vygenerovaný <!DOCTYPE html>..."
-          className={`w-full rounded-xl border p-2.5 font-mono text-xs text-white placeholder-slate-600 focus:outline-none resize-none transition-all ${
+          className={`w-full rounded-xl border p-3 font-mono text-sm text-white placeholder-slate-500 focus:outline-none ${
             fieldError
-              ? 'border-rose-500 bg-rose-500/10 ring-2 ring-rose-500/30'
+              ? 'border-rose-500 bg-rose-500/10'
               : 'border-slate-700 bg-slate-950 focus:border-amber-500'
           }`}
         />
         <button
           type="button"
           onClick={() => onProcessInput(pasteInput)}
-          className="w-full rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 py-2 text-xs font-semibold text-slate-200 transition-colors"
+          className="w-full rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 py-2.5 text-sm font-semibold text-white transition-colors"
         >
-          Načíst HTML kód
+          Načíst vložený HTML kód
         </button>
       </div>
 
       {fieldError && (
-        <p className="text-[11px] font-semibold text-rose-400 flex items-center gap-1 animate-in fade-in">
-          <span>⚠️</span>
-          <span>{fieldError}</span>
+        <p role="alert" className="text-sm font-semibold text-rose-400">
+          {fieldError}
         </p>
       )}
 
-      {/* Import Status Message */}
       {importStatus && (
         <div
-          className={`rounded-xl p-3 text-xs border ${
+          role="status"
+          className={`rounded-xl p-3.5 text-sm font-medium border ${
             importStatus.success
-              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-              : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+              : 'bg-rose-500/10 border-rose-500/30 text-rose-200'
           }`}
         >
           {importStatus.message}
         </div>
       )}
 
-      {/* Loaded Code Details */}
       {htmlCode && (
-        <div className="rounded-xl border border-slate-800 bg-slate-950 p-3 space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-emerald-400" />
-              <span className="font-semibold text-white">Připravený kód herního pluginu</span>
-            </div>
-            <span className="text-[10px] text-slate-500 font-mono">
-              {Math.round((htmlCode.length / 1024) * 10) / 10} KB • {htmlCode.split('\n').length} řádků
+        <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 space-y-2">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-semibold text-emerald-400">
+              ✓ Připravený kód herního pluginu
+            </span>
+            <span className="text-xs text-slate-400">
+              {htmlCode.split('\n').length} řádků
             </span>
           </div>
-          <pre className="font-mono text-[10px] text-slate-400 bg-slate-900/60 rounded p-2 overflow-x-auto max-h-24">
-            {htmlCode.slice(0, 300)}...
-          </pre>
         </div>
       )}
     </div>
   )
 }
-
