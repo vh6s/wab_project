@@ -107,6 +107,7 @@ function PluginDetailPage() {
           <div className="flex flex-col sm:flex-row md:flex-col gap-2.5 shrink-0">
             <Link
               to="/sessions/new"
+              search={{ gameId: plugin.gameId, pluginId: plugin.id }}
               className="flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
             >
               <SwordsIcon className="h-4 w-4" />

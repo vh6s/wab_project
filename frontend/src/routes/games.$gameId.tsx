@@ -89,7 +89,11 @@ function GameDetailPage() {
         <Link to="/games" className="text-sm font-semibold text-slate-300 hover:text-amber-400 transition-colors">
           ← Zpět do katalogu her
         </Link>
-        <Link to="/sessions/new" className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors">
+        <Link
+          to="/sessions/new"
+          search={{ gameId: game.id }}
+          className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+        >
           <PlusCircleIcon className="h-4 w-4" />
           <span>Založit stůl pro tuto hru</span>
         </Link>

@@ -155,6 +155,7 @@ export function GameCatalogCard({ game, isOwned, isFavorite, inWishlist }: GameC
         <div className="flex items-center gap-2">
           <Link
             to="/sessions/new"
+            search={{ gameId: game.id }}
             className="inline-flex items-center gap-1 rounded-lg border border-slate-800 bg-[#121723] px-2.5 py-1.5 font-semibold text-slate-300 hover:border-amber-500/40 hover:text-amber-400 transition-colors"
             title="Založit herní stůl"
           >

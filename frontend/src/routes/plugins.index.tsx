@@ -179,6 +179,7 @@ function PluginsCatalogPage() {
 
                 <Link
                   to="/sessions/new"
+                  search={{ gameId: plugin.gameId, pluginId: plugin.id }}
                   className="flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
                 >
                   <SwordsIcon className="h-4 w-4" />
