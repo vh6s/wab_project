@@ -131,17 +131,59 @@ Never mix HTTP handling, business logic, and database queries in a single functi
 
 ---
 
-## 7. AI Agent Operational Workflow (Step-by-Step Rules)
+## 7. Testing & TDD Standards (Vitest + Integration Testing)
+
+All new backend features, endpoints, and business rules must be developed using **Test-Driven Development (TDD)** following the **Red – Green – Refactor** cycle.
+
+### 7.1 Testing Stack & Structure
+- **Test Runner:** **Vitest** (`vitest.config.ts`) using standard `describe`, `it`, and `expect` syntax.
+- **Directory Structure:**
+  - `test/integration/*.test.ts`: End-to-end HTTP integration tests covering complete domain scenarios (Controller -> Service -> Database).
+  - `test/bootstrap.ts`: Global test lifecycle hooks (`beforeAll`, `beforeEach`, `afterAll`) handling database connection, test data seeding/cleanup, and teardown.
+  - `test/request.ts`: Shared HTTP request wrapper (e.g., `supertest` bound to the Express `app` instance) for executing requests without manually binding a network port.
+- **Isolated Test Database:**
+  - Tests must **NEVER** run against the development or production database.
+  - Always load `.env.test` pointing to a dedicated, isolated test database instance (e.g., separate PostgreSQL database or test container port).
+  - Reset or re-seed database state deterministically before test suites (`beforeEach` / `beforeAll`) so tests remain completely independent and repeatable.
+
+### 7.2 TDD Workflow (Red – Green – Refactor)
+1. **RED (Write a Failing Test First):**
+   - Before writing any new route, controller, or service method, create or update an integration test in `test/integration/`.
+   - Define the expected HTTP request, status code (`200`, `201`, `400`, `403`, `404`, etc.), and response payload shape, including edge cases and validation failures.
+   - Run `npm test` (`npx vitest run`) to verify the test fails as expected.
+2. **GREEN (Write Minimal Passing Code):**
+   - Implement the DTO/validation schema, route, controller handler, and service business logic required to satisfy the test.
+   - Run the test suite until all tests pass.
+3. **REFACTOR (Clean Up & Optimize):**
+   - Refactor duplicated code, optimize Prisma queries, and ensure strict adherence to SOLID and TypeScript rules while keeping all tests green.
+
+### 7.3 What Every Integration Test Suite Must Cover
+- **Happy Path:** Valid payload/request returns expected status code (`200`/`201`) and persists accurate changes in the database.
+- **Validation & Bad Input:** Missing or malformed fields trigger validation middleware and return `400 Bad Request`.
+- **Domain & Business Rules:** Invalid state transitions (e.g., joining a full gaming session, cancelling an already finished session) return appropriate error codes (`400`/`409`).
+- **Authorization & Ownership:** Unauthenticated requests return `401` and unauthorized role/ownership attempts return `403`.
+- **Not Found Cases:** Requests targeting non-existent entity IDs return `404`.
+
+---
+
+## 8. AI Agent Operational Workflow (Step-by-Step Rules)
 
 When executing any user prompt, the AI Agent must follow this exact workflow:
 
-1. **Understand Context First:** Before generating or modifying files, inspect existing types in `src/types/`, API helpers in `src/lib/api.ts`, and neighbouring components to match established patterns and styling conventions.
-2. **Preserve Existing Functionality:** Do not break or silently remove existing features, props, or API contracts while implementing a new task.
-3. **Incremental & Atomic Changes:** Modify only the files relevant to the request. Avoid unrelated formatting changes in untouched files.
-4. **Verify Compilation & Routes:**
+1. **Understand Context First:** Before generating or modifying files, inspect existing types in `src/types/`, API helpers in `src/lib/api.ts`, test helpers in `test/`, and neighbouring components to match established patterns.
+2. **Apply TDD for Backend & Logic Changes:**
+   - Write or update the corresponding integration test in `test/integration/` first (**Red**).
+   - Implement the feature across Route -> Controller -> Service (**Green**).
+   - Refactor and clean up (**Refactor**).
+3. **Preserve Existing Functionality:** Do not break or silently remove existing features, props, API contracts, or passing tests while implementing a new task.
+4. **Incremental & Atomic Changes:** Modify only the files relevant to the request. Avoid unrelated formatting changes in untouched files.
+5. **Verify Tests, Compilation & Routes:**
+   - Run the test suite via `npm test` and ensure all integration tests pass.
    - Whenever routes are added or modified, run `npm run generate-routes`.
    - Always verify that TypeScript compiles cleanly and the production build succeeds via `npm run build`.
-5. **Self-Review Checklist before Finishing:**
+6. **Self-Review Checklist before Finishing:**
+   - [ ] Did I write/update integration tests in `test/integration/` following the TDD cycle?
+   - [ ] Do all tests pass against the isolated `.env.test` database without side effects?
    - [ ] Did I accidentally include any developer jargon, endpoint paths, or tool names in the UI text?
    - [ ] Are all API calls placed inside `src/lib/api.ts` and types inside `src/types/`?
    - [ ] Are loading, empty, and error states handled gracefully with friendly user copy?
