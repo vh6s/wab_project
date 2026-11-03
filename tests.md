@@ -1,0 +1,126 @@
+# Dokumentace integračních testů backendu (`tests.md`)
+
+Tento dokument popisuje architekturu automatizovaného integračního testování backendu platformy **Deskoverz**, princip izolace testovací databáze, způsob spouštění testů a kompletní přehledové tabulky všech testovaných scénářů a stavových kódů pro hlavní doménové scénáře projektu:
+1. **Vytváření, správa a průběh herních stolů (`Sessions API`)**
+2. **Přidávání, správa a administrátorský audit herních pluginů (`Plugins API & Admin Audit`)**
+
+---
+
+## 1. Jak testovací infrastruktura funguje
+
+Testovací infrastruktura je navržena podle vzoru ze zadání předmětu a standardů definovaných v [`AGENTS.md`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/AGENTS.md) (sekce *7. Testing & TDD Standards*). Využívá kombinaci testovacího runneru **Vitest** a knihovny **Supertest** pro end-to-end HTTP integrační testování vrstvy `Route -> Middleware -> Controller -> Prisma ORM -> PostgreSQL`.
+
+### Přehled souborů testovací infrastruktury
+
+| Soubor | Účel a princip fungování |
+| :--- | :--- |
+| [`backend/.env.test`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/.env.test) | Obsahuje konfiguraci prostředí pro testy, zejména `DATABASE_URL` směřující na dedikovanou, plně izolovanou databázi `boardgames_test` a `NODE_ENV="test"`. |
+| [`backend/vitest.config.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/vitest.config.ts) | Konfigurace frameworku Vitest. Pomocí `loadEnv('test', process.cwd(), '')` načítá `.env.test`, registruje globální inicializační skript `./test/bootstrap.ts` a vypíná paralelismus souborů (`fileParallelism: false`), aby testovací sady nesoutěžily o stejnou testovací databázi. |
+| [`backend/test/bootstrap.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/bootstrap.ts) | Řídí životní cyklus databáze během testů:<br>• **`beforeAll`**: Zkontroluje bezpečnostní pojistku (zda `DATABASE_URL` skutečně ukazuje na `boardgames_test`, aby nikdy nedošlo ke smazání vývojové DB), v případě potřeby databázi `boardgames_test` v PostgreSQL automaticky vytvoří, nahraje do ní Prisma schéma a připojí Prisma klienta.<br>• **`beforeEach`**: Před každým jednotlivým testem vymaže všechny záznamy ze všech tabulek (`deleteMany({})`) ve správném pořadí cizích klíčů. Každý test tak začíná nad 100% čistou databází.<br>• **`afterAll`**: Po dokončení všech testů korektně odpojí Prisma klienta (`prisma.$disconnect()`). |
+| [`backend/test/request.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/request.ts) | Sdílená instance `supertest(server)` navázaná přímo na exportovaný Express/HTTP `server` ze [`src/index.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/src/index.ts). Umožňuje provádět HTTP požadavky bez nutnosti manuálního vázání síťového portu. |
+| [`backend/test/helpers.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/helpers.ts) | Pomocné tovární funkce (`createTestUser`, `createTestGame`, `createTestPlugin`, `createTestSession`) pro rychlou přípravu testovacích dat a generování platných JWT tokenů (`Authorization: Bearer <token>`) pro role `USER` i `ADMIN`. |
+| [`backend/test/integration/plugins.test.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/integration/plugins.test.ts) | Integrační testy pro vytváření herních pluginů, veřejný katalog, kontrolu přístupu a administrátorský audit/schvalování. |
+| [`backend/test/integration/sessions.test.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/integration/sessions.test.ts) | Integrační testy pro zakládání herních stolů, připojování/odpojování hráčů, správu kapacity, předávání hostitelství, správu tahů, chat, ukončení hry a kompletní E2E scénář. |
+
+---
+
+## 2. Jak testy spouštět
+
+### Předpoklady
+1. Musí běžet databázový kontejner PostgreSQL (definovaný v [`compose.yaml`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/compose.yaml)):
+   ```bash
+   npm run db:up
+   ```
+   *(Testovací databázi `boardgames_test` ani její tabulky nemusíte vytvářet ručně – skript `test/bootstrap.ts` ji při prvním spuštění testů automaticky vytvoří a inicializuje).*
+
+### Příkazy pro spuštění testů
+
+- **Spuštění všech integračních testů (z kořenové složky projektu nebo ze složky `backend/`):**
+  ```bash
+  npm test
+  ```
+- **Spuštění testů přímo ve složce `backend/`:**
+  ```bash
+  cd backend
+  npm test
+  ```
+- **Spuštění testů v interaktivním Watch módu (automatické přespouštění při úpravě kódu):**
+  ```bash
+  npm run test:watch
+  ```
+- **Spuštění pouze konkrétního testovacího souboru:**
+  ```bash
+  cd backend
+  npx vitest run test/integration/plugins.test.ts
+  npx vitest run test/integration/sessions.test.ts
+  ```
+
+---
+
+## 3. Přehled testů a stavových kódů: Herní pluginy (`plugins.test.ts`)
+
+Tato testovací sada ověřuje kompletní životní cyklus komunitních herních pluginů (Mini Apps) od jejich odeslání autorem až po bezpečnostní audit, úpravu kódu a schválení či zamítnutí administrátorem.
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace / Scénář |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/plugins` | `POST` | **`201 Created`** | Happy Path | Přihlášený uživatel odešle validní plugin s HTML kódem (`uiSchema.html`), verzí a `defaultState`. Plugin se uloží do DB s výchozím stavem `PENDING`. |
+| 2 | `/api/plugins` | `POST` | **`201 Created`** | Happy Path | Přihlášený uživatel odešle plugin bez uvedení `version` a `defaultState`. Automaticky se nastaví výchozí verze `1.0.0` a stav `PENDING`. |
+| 3 | `/api/plugins` | `POST` | **`400 Bad Request`** | Validace | Název pluginu (`name`) je kratší než 3 znaky. Zod validátor vrátí chybu pro pole `name`. |
+| 4 | `/api/plugins` | `POST` | **`400 Bad Request`** | Validace | Verze pluginu (`version`) neodpovídá sémantickému formátu `X.Y.Z` (např. `v1.0-beta`). |
+| 5 | `/api/plugins` | `POST` | **`400 Bad Request`** | Validace | Chybí povinný objekt `uiSchema` nebo `gameId` není platné UUID. |
+| 6 | `/api/plugins` | `POST` | **`401 Unauthorized`** | Autentizace | Požadavek na vytvoření pluginu je odeslán bez hlavičky `Authorization: Bearer <token>`. |
+| 7 | `/api/plugins` | `POST` | **`403 Forbidden`** | Autorizace | Uživatel má platný token, ale jeho účet byl zabanován administrátorem (`isBanned: true`). |
+| 8 | `/api/plugins` | `POST` | **`404 Not Found`** | Existence | Cílová desková hra (`gameId`) je validní UUID, ale v katalogu her neexistuje. |
+| 9 | `/api/plugins` | `GET` | **`200 OK`** | Doménové pravidlo | Veřejný katalog vrátí výhradně schválené (`APPROVED`) pluginy a skryje pluginy ve stavu `PENDING` a `REJECTED`. |
+| 10 | `/api/plugins` | `GET` | **`200 OK`** | Filtrování | Filtrování veřejného katalogu pluginů podle `gameId` a textového vyhledávání `search`. |
+| 11 | `/api/plugins/my` | `GET` | **`200 OK`** | Happy Path | Vrátí přihlášenému autorovi všechny jeho vlastní pluginy ve všech stavech (`PENDING`, `APPROVED`, `REJECTED` včetně důvodu zamítnutí). |
+| 12 | `/api/plugins/my` | `GET` | **`401 Unauthorized`** | Autentizace | Nepřihlášený uživatel se pokusí načíst seznam vlastních pluginů. |
+| 13 | `/api/plugins/:id` | `GET` | **`200 OK`** | Happy Path | Detail schváleného (`APPROVED`) pluginu je veřejně přístupný i nepřihlášenému návštěvníkovi. |
+| 14 | `/api/plugins/:id` | `GET` | **`403 Forbidden`** | Autorizace | Detail neschváleného (`PENDING` / `REJECTED`) pluginu je odepřen nepřihlášenému návštěvníkovi i cizímu přihlášenému hráči. |
+| 15 | `/api/plugins/:id` | `GET` | **`200 OK`** | Autorizace (RBAC) | Autor pluginu i administrátor (`ADMIN`) si mohou zobrazit detail neschváleného (`PENDING`) pluginu. |
+| 16 | `/api/plugins/:id` | `GET` | **`404 Not Found`** | Existence | Požadovaný plugin s daným UUID v databázi neexistuje. |
+| 17 | `/api/admin/plugins` | `GET` | **`200 OK`** | Admin RBAC | Administrátor získá frontu pluginů ke schválení s možností filtrovat podle `status=PENDING`. |
+| 18 | `/api/admin/plugins` | `GET` | **`403 Forbidden`** | Admin RBAC | Běžný přihlášený hráč (`USER`) se pokusí přistoupit do administrátorské fronty pluginů. |
+| 19 | `/api/admin/plugins/:id` | `PATCH` | **`200 OK`** | Admin Audit | Administrátor v auditu upraví HTML zdrojový kód (`uiSchema.html`) a verzi pluginu. |
+| 20 | `/api/admin/plugins/:id` | `PATCH` | **`404 Not Found`** | Existence | Administrátor se pokusí upravit kód neexistujícího pluginu. |
+| 21 | `/api/admin/plugins/:id/review` | `PATCH` | **`200 OK`** | Admin Schválení | Administrátor schválí plugin (`status: 'APPROVED'`), čímž se plugin zpřístupní pro katalog a herní stoly. |
+| 22 | `/api/admin/plugins/:id/review` | `PATCH` | **`200 OK`** | Admin Zamítnutí | Administrátor zamítne plugin (`status: 'REJECTED'`) s uvedením důvodu (`rejectionReason`). |
+| 23 | `/api/admin/plugins/:id/review` | `PATCH` | **`400 Bad Request`** | Validace | Administrátor se pokusí zamítnout plugin (`REJECTED`) bez vyplnění povinného důvodu `rejectionReason`. |
+| 24 | `/api/admin/plugins/:id/review` | `PATCH` | **`404 Not Found`** | Existence | Pokus o schválení/zamítnutí neexistujícího pluginu. |
+
+---
+
+## 4. Přehled testů a stavových kódů: Herní stoly (`sessions.test.ts`)
+
+Tato testovací sada ověřuje zakládání herních stolů, připojování pluginů ke stolům, správu kapacity hráčů, předávání hostitelství, správu tahů, chat a ukončování her.
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace / Scénář |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/sessions` | `POST` | **`201 Created`** | Happy Path | Založení nového herního stolu. Automaticky se vygeneruje unikátní `inviteCode` (`SES-XXXXX`) a zakladatel je přidán jako účastník s rolí `HOST`. |
+| 2 | `/api/sessions` | `POST` | **`201 Created`** | Happy Path + Plugin | Založení herního stolu se schváleným (`APPROVED`) pluginem. Výchozí stav `defaultState` z pluginu se automaticky zkopíruje do `gameState` stolu. |
+| 3 | `/api/sessions` | `POST` | **`400 Bad Request`** | Validace | Maximální počet hráčů (`maxPlayers`) je menší než minimální počet hráčů (`minPlayers`). |
+| 4 | `/api/sessions` | `POST` | **`400 Bad Request`** | Validace | Název stolu je kratší než 3 znaky nebo `startTime` není platný ISO datetime řetězec. |
+| 5 | `/api/sessions` | `POST` | **`400 Bad Request`** | Doménové pravidlo | Pokus o založení stolu s pluginem, který ještě není schválený (`status: 'PENDING'` nebo `'REJECTED'`). |
+| 6 | `/api/sessions` | `POST` | **`400 Bad Request`** | Doménové pravidlo | Pokus o založení stolu s pluginem, který je určen pro jinou deskovou hru (`plugin.gameId !== session.gameId`). |
+| 7 | `/api/sessions` | `POST` | **`401 Unauthorized`** | Autentizace | Nepřihlášený uživatel se pokusí založit herní stůl. |
+| 8 | `/api/sessions` | `POST` | **`404 Not Found`** | Existence | Zvolená desková hra (`gameId`) v databázi neexistuje. |
+| 9 | `/api/sessions` | `POST` | **`404 Not Found`** | Existence | Zvolený herní plugin (`pluginId`) v databázi neexistuje. |
+| 10 | `/api/sessions` | `GET` | **`200 OK`** | Filtrování | Vrátí seznam veřejných aktivních stolů (`isPublic: true`) a odfiltruje privátní nebo již dokončené (`COMPLETED`) stoly. |
+| 11 | `/api/sessions/:id` | `GET` | **`200 OK`** | Happy Path | Vrátí detail herního stolu jak při vyhledání podle `UUID`, tak při vyhledání podle zvacího kódu `inviteCode` (case-insensitive). |
+| 12 | `/api/sessions/:id` | `GET` | **`404 Not Found`** | Existence | Herní stůl se zadaným UUID nebo zvacím kódem neexistuje. |
+| 13 | `/api/sessions/my` & `/my/hosted` | `GET` | **`200 OK`** | Happy Path | Vrátí seznam stolů, které přihlášený uživatel založil (`hosted`) nebo se k nim připojil jako hráč (`joined`). |
+| 14 | `/api/sessions/:id/join` | `POST` | **`201 Created`** | Happy Path + Kapacita | Hráč se připojí k otevřenému stolu s rolí `PLAYER`. Pokud počet hráčů dosáhne `maxPlayers`, stav stolu se automaticky změní na `FULL`. |
+| 15 | `/api/sessions/:id/join` | `POST` | **`409 Conflict`** | Duplicita | Hráč (nebo hostitel), který již u stolu sedí, se pokusí připojit ke stejnému stolu znovu. |
+| 16 | `/api/sessions/:id/join` | `POST` | **`400 Bad Request`** | Doménové pravidlo | Pokus o připojení ke stolu, který je již plně obsazen (`FULL`) nebo ukončen (`COMPLETED`). |
+| 17 | `/api/sessions/:id/leave` | `POST` | **`200 OK`** | Happy Path + Kapacita | Hráč (`PLAYER`) opustí stůl. Pokud byl stůl ve stavu `FULL`, uvolněním místa se automaticky přepne zpět na `OPEN`. |
+| 18 | `/api/sessions/:id/leave` | `POST` | **`400 Bad Request`** | Doménové pravidlo | Hostitel (`HOST`) nemůže opustit vlastní stůl bez předchozího předání hostitelství nebo zrušení stolu. |
+| 19 | `/api/sessions/:id/leave` | `POST` | **`404 Not Found`** | Existence | Uživatel, který není účastníkem daného stolu, zavolá endpoint pro opuštění stolu. |
+| 20 | `/api/sessions/:id/participants/:userId` | `DELETE` | **`200 OK` / `403` / `400`** | Moderace (Kick) | Hostitel úspěšně vyhodí hráče (`200 OK`), běžný hráč je při pokusu o vyhození odmítnut (`403 Forbidden`) a pokus vyhodit samotného hostitele skončí chybou (`400 Bad Request`). |
+| 21 | `/api/sessions/:id/transfer-host` | `POST` | **`200 OK`** | Transakce | Hostitel předá roli `HOST` jinému připojenému hráči. V databázové transakci se změní `session.hostId`, původní hostitel se stane `PLAYER` a nový `HOST`. |
+| 22 | `/api/sessions/:id/state` | `PATCH` | **`200 OK` / `403 Forbidden`** | Synchronizace stavu | Připojený účastník aktualizuje a sloučí JSON objekt `gameState` (`200 OK`), zatímco neúčastník stolu je odmítnut (`403 Forbidden`). |
+| 23 | `/api/sessions/:id/turn` & `/turn/next` | `GET` / `POST` | **`200 OK`** | Správa tahů | Načtení aktivního hráče na tahu a posouvání tahu mezi hráči. Po vystřídání všech hráčů u stolu se automaticky zvýší číslo kola (`roundNumber`). |
+| 24 | `/api/sessions/:id/messages` | `POST` / `GET` | **`201 Created` / `403` / `200`** | Chat u stolu | Účastník odešle zprávu do chatu stolu (`201 Created`) a načte historii (`200 OK`). Neúčastník nemůže do chatu přispívat (`403 Forbidden`). |
+| 25 | `/api/sessions/:id/finish` | `POST` | **`200 OK` / `403 Forbidden`** | Ukončení hry | Hostitel ukončí hru, stav stolu se přepne na `COMPLETED`, nastaví se `endTime` a uloží se bodové skóre a příznak `isWinner` pro jednotlivé hráče (`200 OK`). Běžný hráč hru ukončit nemůže (`403 Forbidden`). |
+| 26 | `/api/sessions/:id` | `DELETE` | **`200 OK` / `403` / `404`** | Smazání stolu | Běžný hráč nemůže stůl smazat (`403 Forbidden`). Hostitel stůl úspěšně smaže (`200 OK`) a následný dotaz na stůl vrátí `404 Not Found`. |
+| 27 | **End-to-End Scénář** | `POST` / `PATCH` | **`201` -> `400` -> `200` -> `201` -> `200`** | Kompletní E2E průchod | 1. Hráč vytvoří plugin (`201`, `PENDING`)<br>2. Pokus založit stůl s `PENDING` pluginem je zablokován (`400`)<br>3. Admin v auditu upraví kód pluginu (`200`) a schválí jej (`200`, `APPROVED`)<br>4. Hráč založí stůl se schváleným pluginem (`201`)<br>5. Připojí se spoluhráč (`201`), odehrají partii se změnou stavu (`200`) a zapíší konečné výsledky (`200`, `COMPLETED`). |
+

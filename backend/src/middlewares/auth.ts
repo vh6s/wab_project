@@ -79,3 +79,44 @@ export function requireRole(...roles: string[]) {
     next();
   };
 }
+
+/**
+ * Optional authentication middleware.
+ * If a valid Bearer JWT token is provided, attaches the user payload to req.user.
+ * If missing or invalid, proceeds as an unauthenticated guest without throwing 401.
+ */
+export async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    next();
+    return;
+  }
+
+  const token = authHeader.split(' ')[1];
+  if (!token) {
+    next();
+    return;
+  }
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET) as AuthUser;
+    const userRecord = await prisma.user.findUnique({
+      where: { id: payload.id },
+      select: {
+        isBanned: true,
+        role: { select: { name: true } },
+      },
+    });
+
+    if (userRecord && !userRecord.isBanned) {
+      req.user = {
+        ...payload,
+        role: userRecord.role?.name || payload.role,
+      };
+    }
+  } catch {
+    // Ignore invalid tokens on public routes with optional auth
+  }
+
+  next();
+}

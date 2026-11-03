@@ -63,6 +63,16 @@ export async function updateGameState(
   const { id } = req.params;
   const { gameState } = req.body;
 
+  const existingSession = await prisma.gameSession.findUnique({
+    where: { id },
+    select: { gameState: true },
+  });
+
+  if (!existingSession) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
   const participant = await prisma.sessionParticipant.findUnique({
     where: {
       sessionId_userId: {
@@ -74,16 +84,6 @@ export async function updateGameState(
 
   if (!participant) {
     res.status(403).json({ error: 'Only joined participants can interact with game state.' });
-    return;
-  }
-
-  const existingSession = await prisma.gameSession.findUnique({
-    where: { id },
-    select: { gameState: true },
-  });
-
-  if (!existingSession) {
-    res.status(404).json({ error: 'Gaming session not found.' });
     return;
   }
 

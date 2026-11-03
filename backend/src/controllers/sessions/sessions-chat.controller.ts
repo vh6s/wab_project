@@ -14,6 +14,16 @@ export async function getSessionMessages(req: Request, res: Response): Promise<v
     return;
   }
 
+  const session = await prisma.gameSession.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+
+  if (!session) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
   const messages = await prisma.sessionMessage.findMany({
     where: { sessionId: id },
     include: {
@@ -47,6 +57,16 @@ export async function postSessionMessage(
   const senderId = req.user!.id;
   const { id: sessionId } = req.params;
   const { content } = req.body;
+
+  const session = await prisma.gameSession.findUnique({
+    where: { id: sessionId },
+    select: { id: true },
+  });
+
+  if (!session) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
 
   // Check if sender is a participant
   const participant = await prisma.sessionParticipant.findUnique({

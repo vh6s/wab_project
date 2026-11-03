@@ -6,7 +6,7 @@ import {
   getPluginById,
 } from '../controllers/plugins.controller.js';
 import { validate } from '../middlewares/validate.js';
-import { authenticate } from '../middlewares/auth.js';
+import { authenticate, optionalAuthenticate } from '../middlewares/auth.js';
 import { createPluginSchema } from '../schemas/plugins.schema.js';
 
 const router = Router();
@@ -135,7 +135,7 @@ router.get('/my', authenticate, getMyPlugins);
  *       404:
  *         description: Plugin not found
  */
-router.get('/:id', getPluginById);
+router.get('/:id', optionalAuthenticate, getPluginById);
 
 export default router;
 

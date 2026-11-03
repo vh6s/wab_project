@@ -39,11 +39,14 @@ app.use('/api', apiRouter);
 app.use(errorHandler);
 
 // Create HTTP server and initialize Socket.io for real-time chat & game state
-const server = createServer(app);
+export const server = createServer(app);
+export { app };
 setupSocketIO(server);
 
-server.listen(PORT, () => {
-  console.log(`🚀 Server listening on: http://localhost:${PORT}`);
-  console.log(`📖 Swagger documentation: http://localhost:${PORT}/api-docs`);
-  console.log(`⚡ WebSocket (Socket.io) real-time server ready`);
-});
+if (process.env.NODE_ENV !== 'test') {
+  server.listen(PORT, () => {
+    console.log(`🚀 Server listening on: http://localhost:${PORT}`);
+    console.log(`📖 Swagger documentation: http://localhost:${PORT}/api-docs`);
+    console.log(`⚡ WebSocket (Socket.io) real-time server ready`);
+  });
+}
