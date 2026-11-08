@@ -118,4 +118,38 @@ describe('Collection API', () => {
     expect(res.status).toBe(200);
     expect(res.body.status.rating).toBeNull();
   });
+
+    it('GET /api/collection?type= filtruje wishlist a vlastněné hry', async () => {
+    const user = await createTestUser();
+    const owned = await createTestGame();
+    const wished = await createTestGame();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    await request.put(`/api/collection/games/${owned.id}`).set(auth).send({ isOwned: true });
+    await request.put(`/api/collection/games/${wished.id}`).set(auth).send({ inWishlist: true });
+
+    const wishlist = await request.get('/api/collection?type=wishlist').set(auth);
+    expect(wishlist.body.items).toHaveLength(1);
+    expect(wishlist.body.items[0].gameId).toBe(wished.id);
+
+    const all = await request.get('/api/collection').set(auth);
+    expect(all.body.summary.totalOwned).toBe(1);
+    expect(all.body.summary.totalWishlist).toBe(1);
+  });
+
+  it('GET /api/collection?type=favorites vrátí jen oblíbené hry', async () => {
+    const user = await createTestUser();
+    const favorite = await createTestGame();
+    const other = await createTestGame();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    await request.put(`/api/collection/games/${favorite.id}`).set(auth).send({ isFavorite: true });
+    await request.put(`/api/collection/games/${other.id}`).set(auth).send({ isOwned: true });
+
+    const res = await request.get('/api/collection?type=favorites').set(auth);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+    expect(res.body.items[0].gameId).toBe(favorite.id);
+  });
 });
