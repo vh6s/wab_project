@@ -124,3 +124,19 @@ Tato testovací sada ověřuje zakládání herních stolů, připojování plug
 | 26 | `/api/sessions/:id` | `DELETE` | **`200 OK` / `403` / `404`** | Smazání stolu | Běžný hráč nemůže stůl smazat (`403 Forbidden`). Hostitel stůl úspěšně smaže (`200 OK`) a následný dotaz na stůl vrátí `404 Not Found`. |
 | 27 | **End-to-End Scénář** | `POST` / `PATCH` | **`201` -> `400` -> `200` -> `201` -> `200`** | Kompletní E2E průchod | 1. Hráč vytvoří plugin (`201`, `PENDING`)<br>2. Pokus založit stůl s `PENDING` pluginem je zablokován (`400`)<br>3. Admin v auditu upraví kód pluginu (`200`) a schválí jej (`200`, `APPROVED`)<br>4. Hráč založí stůl se schváleným pluginem (`201`)<br>5. Připojí se spoluhráč (`201`), odehrají partii se změnou stavu (`200`) a zapíší konečné výsledky (`200`, `COMPLETED`). |
 
+---
+
+## 5. Přehled testů: Sbírka her (`collection.test.ts`)
+
+Tato sada ověřuje osobní sbírku, oblíbené hry a wishlist hráče.
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/collection` | `GET` | **`401`** | Autentizace | Nepřihlášený uživatel nemůže načíst sbírku. |
+| 2 | `/api/collection` | `GET` | **`200`** | Happy Path | Nový uživatel má prázdnou sbírku. |
+| 3 | `/api/collection/games/:gameId` | `PUT` | **`200`** | Happy Path | Přidání hry na wishlist. |
+| 4 | `/api/collection/games/:gameId` | `PUT` | **`400`** | Validace | Hodnocení mimo rozsah 1 až 10 nebo příliš dlouhé poznámky. |
+| 5 | `/api/collection/games/:gameId` | `PUT` | **`404`** | Existence | Hra v katalogu neexistuje. |
+| 6 | `/api/collection?type=` | `GET` | **`200`** | Filtrování | Filtry `owned`, `favorites` a `wishlist`. |
+| 7 | `/api/collection/games/:gameId` | `DELETE` | **`200`** | Happy Path | Odebrání hry ze sbírky. |
+| 8 | `/api/collection/users/:id` | `GET` | **`200` / `404`** | Veřejná sbírka | Sbírka jiného hráče bez e-mailu a osobních poznámek. |
