@@ -254,4 +254,50 @@ describe('Collection API', () => {
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0].notes).toBeUndefined();
   });
+
+    it('GET /api/collection stránkuje pomocí limit a offset', async () => {
+    const user = await createTestUser();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    for (let i = 0; i < 3; i += 1) {
+      const game = await createTestGame();
+      await request.put(`/api/collection/games/${game.id}`).set(auth).send({ isOwned: true });
+    }
+
+    const firstPage = await request.get('/api/collection?limit=2&offset=0').set(auth);
+    expect(firstPage.status).toBe(200);
+    expect(firstPage.body.items).toHaveLength(2);
+    expect(firstPage.body.pagination).toEqual({ total: 3, limit: 2, offset: 0 });
+
+    const secondPage = await request.get('/api/collection?limit=2&offset=2').set(auth);
+    expect(secondPage.status).toBe(200);
+    expect(secondPage.body.items).toHaveLength(1);
+  });
+
+  it('GET /api/collection vrátí 400 při neplatném limitu', async () => {
+    const user = await createTestUser();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    const zero = await request.get('/api/collection?limit=0').set(auth);
+    const tooBig = await request.get('/api/collection?limit=101').set(auth);
+
+    expect(zero.status).toBe(400);
+    expect(tooBig.status).toBe(400);
+  });
+
+  it('GET /api/collection bez limitu vrátí všechny položky', async () => {
+    const user = await createTestUser();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    for (let i = 0; i < 3; i += 1) {
+      const game = await createTestGame();
+      await request.put(`/api/collection/games/${game.id}`).set(auth).send({ isOwned: true });
+    }
+
+    const res = await request.get('/api/collection').set(auth);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(3);
+    expect(res.body.pagination.limit).toBeNull();
+  });
 });
