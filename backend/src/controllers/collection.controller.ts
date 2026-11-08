@@ -1,7 +1,10 @@
 import type { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
-import type { UpdateCollectionItemInput } from '../schemas/collection.schema.js';
+import {
+  collectionPaginationSchema,
+  type UpdateCollectionItemInput,
+} from '../schemas/collection.schema.js';
 
 /**
  * Retrieves the authenticated user's board game collection, favorites, and wishlist.
@@ -9,6 +12,13 @@ import type { UpdateCollectionItemInput } from '../schemas/collection.schema.js'
 export async function getMyCollection(req: Request, res: Response): Promise<void> {
   const userId = req.user!.id;
   const { type } = req.query;
+
+  const pagination = collectionPaginationSchema.safeParse(req.query);
+  if (!pagination.success) {
+    res.status(400).json({ error: 'Invalid pagination parameters.' });
+    return;
+  }
+  const { limit, offset } = pagination.data;
 
   const whereClause: Prisma.UserGameCollectionWhereInput = { userId };
 
@@ -20,7 +30,7 @@ export async function getMyCollection(req: Request, res: Response): Promise<void
     whereClause.inWishlist = true;
   }
 
-  const [items, totalOwned, totalFavorites, totalWishlist] = await Promise.all([
+  const [items, total, totalOwned, totalFavorites, totalWishlist] = await Promise.all([
     prisma.userGameCollection.findMany({
       where: whereClause,
       include: {
@@ -29,7 +39,10 @@ export async function getMyCollection(req: Request, res: Response): Promise<void
       orderBy: {
         updatedAt: 'desc',
       },
+            skip: offset,
+      ...(limit !== undefined ? { take: limit } : {}),
     }),
+    prisma.userGameCollection.count({ where: whereClause }),
     prisma.userGameCollection.count({ where: { userId, isOwned: true } }),
     prisma.userGameCollection.count({ where: { userId, isFavorite: true } }),
     prisma.userGameCollection.count({ where: { userId, inWishlist: true } }),
@@ -41,6 +54,11 @@ export async function getMyCollection(req: Request, res: Response): Promise<void
       totalOwned,
       totalFavorites,
       totalWishlist,
+    },
+    pagination: {
+      total,
+      limit: limit ?? null,
+      offset,
     },
     items,
   });
