@@ -35,6 +35,8 @@ model User {
   sessionMessages       SessionMessage[]
   authoredPlugins       Plugin[]             @relation("AuthoredPlugins")
   gameCollection        UserGameCollection[]
+  ownedGroups           GameGroup[]          @relation("OwnedGroups")
+  groupMemberships      GroupMember[]
 
   @@map("users")
 }
@@ -218,4 +220,55 @@ model SessionMessage {
   createdAt DateTime    @default(now())
 
   @@map("session_messages")
+}
+
+enum GroupVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum GroupMemberRole {
+  OWNER
+  MEMBER
+}
+
+enum GroupMemberStatus {
+  JOINED
+  PENDING
+  REJECTED
+}
+
+/// Community gaming group with public or passcode-protected private visibility
+model GameGroup {
+  id           String          @id @default(uuid())
+  name         String
+  description  String?
+  visibility   GroupVisibility @default(PUBLIC)
+  passcodeHash String?
+  ownerId      String
+  owner        User            @relation("OwnedGroups", fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  members GroupMember[]
+
+  @@index([visibility])
+  @@index([ownerId])
+  @@map("game_groups")
+}
+
+/// User membership and authorization within a community gaming group
+model GroupMember {
+  id       String            @id @default(uuid())
+  groupId  String
+  group    GameGroup         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role     GroupMemberRole   @default(MEMBER)
+  status   GroupMemberStatus @default(JOINED)
+  joinedAt DateTime          @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
 }
