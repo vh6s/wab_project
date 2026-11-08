@@ -238,4 +238,20 @@ describe('Collection API', () => {
     expect(res.body.player.email).toBeUndefined();
     expect(res.body.player.passwordHash).toBeUndefined();
   });
+
+    it('veřejná sbírka neukazuje osobní poznámky', async () => {
+    const owner = await createTestUser();
+    const game = await createTestGame();
+
+    await request
+      .put(`/api/collection/games/${game.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ isOwned: true, notes: 'Soukromá poznámka' });
+
+    const res = await request.get(`/api/collection/users/${owner.id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+    expect(res.body.items[0].notes).toBeUndefined();
+  });
 });

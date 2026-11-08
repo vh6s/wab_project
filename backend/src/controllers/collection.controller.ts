@@ -193,9 +193,16 @@ export async function getUserPublicCollection(req: Request, res: Response): Prom
   }
 
   const [items, totalOwned, totalFavorites, totalWishlist] = await Promise.all([
-    prisma.userGameCollection.findMany({
+        prisma.userGameCollection.findMany({
       where: { userId: targetUserId },
-      include: {
+      select: {
+        id: true,
+        gameId: true,
+        isOwned: true,
+        isFavorite: true,
+        inWishlist: true,
+        rating: true,
+        updatedAt: true,
         game: true,
       },
       orderBy: {
