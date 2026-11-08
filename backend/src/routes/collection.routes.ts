@@ -30,9 +30,25 @@ const router = Router();
  *           enum: [all, owned, favorites, wishlist]
  *           default: all
  *         description: Filter collection by status
+ *  *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 100
+ *         description: Maximum number of items to return (all items if omitted)
+ *       - in: query
+ *         name: offset
+ *         schema:
+ *           type: integer
+ *           minimum: 0
+ *           default: 0
+ *         description: Number of items to skip
  *     responses:
  *       200:
  *         description: User collection retrieved
+ *  *    400:
+ *         description: Invalid pagination parameters
  *       401:
  *         description: Unauthorized
  */
