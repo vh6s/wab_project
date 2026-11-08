@@ -10,3 +10,10 @@ export const updateCollectionItemSchema = z.object({
 
 export type UpdateCollectionItemInput = z.infer<typeof updateCollectionItemSchema>;
 
+
+export const collectionPaginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export type CollectionPaginationInput = z.infer<typeof collectionPaginationSchema>;
