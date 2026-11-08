@@ -68,4 +68,54 @@ describe('Collection API', () => {
 
     expect(res.status).toBe(404);
   });
+
+    it('GET /api/collection/games/:gameId vrátí výchozí i uložený stav', async () => {
+    const user = await createTestUser();
+    const game = await createTestGame();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    const before = await request.get(`/api/collection/games/${game.id}`).set(auth);
+    expect(before.status).toBe(200);
+    expect(before.body.status.isOwned).toBe(false);
+
+    await request
+      .put(`/api/collection/games/${game.id}`)
+      .set(auth)
+      .send({ isOwned: true, rating: 9 });
+
+    const after = await request.get(`/api/collection/games/${game.id}`).set(auth);
+    expect(after.body.status.isOwned).toBe(true);
+    expect(after.body.status.rating).toBe(9);
+  });
+
+  it('PUT zachová ostatní příznaky při částečné změně', async () => {
+    const user = await createTestUser();
+    const game = await createTestGame();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    await request.put(`/api/collection/games/${game.id}`).set(auth).send({ isOwned: true });
+    const res = await request
+      .put(`/api/collection/games/${game.id}`)
+      .set(auth)
+      .send({ isFavorite: true });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status.isOwned).toBe(true);
+    expect(res.body.status.isFavorite).toBe(true);
+  });
+
+  it('PUT umožní smazat hodnocení hodnotou null', async () => {
+    const user = await createTestUser();
+    const game = await createTestGame();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    await request.put(`/api/collection/games/${game.id}`).set(auth).send({ rating: 7 });
+    const res = await request
+      .put(`/api/collection/games/${game.id}`)
+      .set(auth)
+      .send({ rating: null });
+
+    expect(res.status).toBe(200);
+    expect(res.body.status.rating).toBeNull();
+  });
 });
