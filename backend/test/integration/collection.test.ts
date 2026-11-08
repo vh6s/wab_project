@@ -152,4 +152,62 @@ describe('Collection API', () => {
     expect(res.body.items).toHaveLength(1);
     expect(res.body.items[0].gameId).toBe(favorite.id);
   });
+
+    it('DELETE /api/collection/games/:gameId odebere hru ze sbírky', async () => {
+    const user = await createTestUser();
+    const game = await createTestGame();
+    const auth = { Authorization: `Bearer ${user.token}` };
+
+    await request.put(`/api/collection/games/${game.id}`).set(auth).send({ isOwned: true });
+
+    const res = await request.delete(`/api/collection/games/${game.id}`).set(auth);
+    expect(res.status).toBe(200);
+
+    const list = await request.get('/api/collection').set(auth);
+    expect(list.body.items).toEqual([]);
+  });
+
+  it('DELETE vrátí 200, i když hra ve sbírce nebyla', async () => {
+    const user = await createTestUser();
+    const game = await createTestGame();
+
+    const res = await request
+      .delete(`/api/collection/games/${game.id}`)
+      .set('Authorization', `Bearer ${user.token}`);
+
+    expect(res.status).toBe(200);
+  });
+
+  it('PUT a DELETE vrátí 401 bez přihlášení', async () => {
+    const gameId = crypto.randomUUID();
+
+    const put = await request.put(`/api/collection/games/${gameId}`).send({ isOwned: true });
+    const del = await request.delete(`/api/collection/games/${gameId}`);
+
+    expect(put.status).toBe(401);
+    expect(del.status).toBe(401);
+  });
+
+  it('GET /api/collection/games/:gameId vrátí 401 bez přihlášení', async () => {
+    const res = await request.get(`/api/collection/games/${crypto.randomUUID()}`);
+    expect(res.status).toBe(401);
+  });
+
+  it('sbírka jednoho hráče se neukazuje jinému hráči', async () => {
+    const alice = await createTestUser();
+    const bob = await createTestUser();
+    const game = await createTestGame();
+
+    await request
+      .put(`/api/collection/games/${game.id}`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ isOwned: true });
+
+    const res = await request
+      .get('/api/collection')
+      .set('Authorization', `Bearer ${bob.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.items).toEqual([]);
+  });
 });
