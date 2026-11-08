@@ -210,4 +210,32 @@ describe('Collection API', () => {
     expect(res.status).toBe(200);
     expect(res.body.items).toEqual([]);
   });
+
+    it('GET /api/collection/users/:id vrátí veřejnou sbírku hráče, nebo 404', async () => {
+    const owner = await createTestUser();
+    const game = await createTestGame();
+
+    await request
+      .put(`/api/collection/games/${game.id}`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ isFavorite: true });
+
+    const ok = await request.get(`/api/collection/users/${owner.id}`);
+    expect(ok.status).toBe(200);
+    expect(ok.body.player.username).toBe(owner.username);
+    expect(ok.body.summary.totalFavorites).toBe(1);
+
+    const missing = await request.get(`/api/collection/users/${crypto.randomUUID()}`);
+    expect(missing.status).toBe(404);
+  });
+
+  it('veřejná sbírka neprozradí e-mail hráče', async () => {
+    const owner = await createTestUser();
+
+    const res = await request.get(`/api/collection/users/${owner.id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.player.email).toBeUndefined();
+    expect(res.body.player.passwordHash).toBeUndefined();
+  });
 });
