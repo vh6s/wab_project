@@ -140,3 +140,5 @@ Tato sada ověřuje osobní sbírku, oblíbené hry a wishlist hráče.
 | 6 | `/api/collection?type=` | `GET` | **`200`** | Filtrování | Filtry `owned`, `favorites` a `wishlist`. |
 | 7 | `/api/collection/games/:gameId` | `DELETE` | **`200`** | Happy Path | Odebrání hry ze sbírky. |
 | 8 | `/api/collection/users/:id` | `GET` | **`200` / `404`** | Veřejná sbírka | Sbírka jiného hráče bez e-mailu a osobních poznámek. |
+| 9 | `/api/collection?limit=&offset=` | `GET` | **`200`** | Stránkování | Rozdělení sbírky na stránky, celkový počet je v `pagination.total`. |
+| 10 | `/api/collection?limit=` | `GET` | **`400`** | Validace | Limit mimo rozsah 1 až 100. |
