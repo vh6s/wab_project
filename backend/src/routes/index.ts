@@ -7,6 +7,7 @@ import sessionsRoutes from './sessions.routes.js';
 import pluginsRoutes from './plugins.routes.js';
 import adminRoutes from './admin.routes.js';
 import collectionRoutes from './collection.routes.js';
+import groupsRoutes from './groups.routes.js';
 
 const apiRouter = Router();
 
@@ -19,5 +20,6 @@ apiRouter.use('/sessions', sessionsRoutes);
 apiRouter.use('/plugins', pluginsRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/collection', collectionRoutes);
+apiRouter.use('/groups', groupsRoutes);
 
 export default apiRouter;
