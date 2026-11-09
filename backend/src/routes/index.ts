@@ -8,6 +8,7 @@ import pluginsRoutes from './plugins.routes.js';
 import adminRoutes from './admin.routes.js';
 import collectionRoutes from './collection.routes.js';
 import groupsRoutes from './groups.routes.js';
+import bazaarRoutes from './bazaar.routes.js';
 
 const apiRouter = Router();
 
@@ -21,5 +22,6 @@ apiRouter.use('/plugins', pluginsRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/collection', collectionRoutes);
 apiRouter.use('/groups', groupsRoutes);
+apiRouter.use('/bazaar', bazaarRoutes);
 
 export default apiRouter;
