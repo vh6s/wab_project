@@ -233,3 +233,30 @@ export interface UserCollectionResponse {
   }
   items: UserGameCollectionItem[]
 }
+
+export interface GameGroup {
+  id: string
+  name: string
+  description: string | null
+  visibility: 'PUBLIC' | 'PRIVATE'
+  ownerId: string
+  owner: {
+    id: string
+    username: string
+    avatarUrl: string | null
+  }
+  createdAt: string
+  updatedAt: string
+  _count: {
+    members: number
+  }
+}
+
+export interface GroupsListResponse {
+  groups: GameGroup[]
+  pagination: {
+    total: number
+    limit: number
+    offset: number
+  }
+}
