@@ -8,7 +8,6 @@ import {
   StoreIcon,
   ShoppingBagIcon,
   UsersIcon,
-  PlusCircleIcon,
   MenuIcon,
   PuzzleIcon,
   XIcon,
@@ -69,14 +68,6 @@ export function Navbar() {
 
         {/* Desktop Actions & User */}
         <div className="hidden md:flex items-center gap-2.5 shrink-0">
-          <Link
-            to="/sessions/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors whitespace-nowrap"
-          >
-            <PlusCircleIcon className="h-4 w-4 shrink-0" />
-            <span>Nový stůl</span>
-          </Link>
-
           {isLoading ? (
             <div className="h-9 w-24 animate-pulse rounded-xl bg-slate-800" />
           ) : isAuthenticated && user ? (
@@ -160,15 +151,6 @@ export function Navbar() {
           </div>
 
           <div className="border-t border-slate-800 pt-4 flex flex-col gap-2.5">
-            <Link
-              to="/sessions/new"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center gap-2 rounded-xl bg-amber-500 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400"
-            >
-              <PlusCircleIcon className="h-4 w-4" />
-              <span>Založit herní stůl</span>
-            </Link>
-
             {isAuthenticated && user ? (
               <div className="border-t border-slate-800 pt-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
