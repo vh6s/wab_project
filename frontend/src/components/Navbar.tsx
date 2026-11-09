@@ -31,22 +31,22 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 w-full border-b border-slate-800 bg-slate-950/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 gap-4">
-        {/* Brand & Main Navigation */}
-        <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-6">
-          <Link
-            to="/"
-            className="flex items-center gap-2.5 text-white hover:text-amber-400 transition-colors shrink-0"
-          >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-slate-950 font-bold">
-              <DiceIcon className="h-5 w-5" />
-            </div>
-            <span className="text-lg font-extrabold tracking-tight">Deskoverz</span>
-          </Link>
+        {/* Brand */}
+        <Link
+          to="/"
+          className="flex items-center gap-2.5 text-white hover:text-amber-400 transition-colors shrink-0"
+        >
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-slate-950 font-bold">
+            <DiceIcon className="h-5 w-5" />
+          </div>
+          <span className="text-lg font-extrabold tracking-tight">Deskoverz</span>
+        </Link>
 
-          <nav
-            aria-label="Hlavní navigace"
-            className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto lg:flex"
-          >
+        {/* Main Navigation */}
+        <nav
+          aria-label="Hlavní navigace"
+          className="hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto lg:flex"
+        >
             {navLinks.map((item) => {
               const Icon = item.icon
               return (
@@ -63,8 +63,7 @@ export function Navbar() {
                 </Link>
               )
             })}
-          </nav>
-        </div>
+        </nav>
 
         {/* Desktop Actions & User */}
         <div className="hidden md:flex items-center gap-2.5 shrink-0">
