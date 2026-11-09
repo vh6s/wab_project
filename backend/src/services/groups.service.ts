@@ -8,6 +8,11 @@ import type {
   UpdateGroupInput,
 } from '../schemas/groups.schema.js';
 
+type GroupTransactionClient = Omit<
+  typeof prisma,
+  '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'
+>;
+
 export class GroupServiceError extends Error {
   constructor(
     message: string,
@@ -43,7 +48,7 @@ export const groupSelect = {
 export async function createGroup(userId: string, input: CreateGroupInput) {
   const passcodeHash = input.passcode ? await bcrypt.hash(input.passcode, 12) : null;
 
-  return prisma.$transaction(async (transaction) => {
+  return prisma.$transaction(async (transaction: GroupTransactionClient) => {
     const group = await transaction.gameGroup.create({
       data: {
         name: input.name,
