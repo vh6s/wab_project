@@ -7,10 +7,10 @@ import {
   TrophyIcon,
   StoreIcon,
   ShoppingBagIcon,
-  PuzzleIcon,
   UsersIcon,
   PlusCircleIcon,
   MenuIcon,
+  PuzzleIcon,
   XIcon,
   ShieldIcon,
 } from './icons'
@@ -33,7 +33,7 @@ export function Navbar() {
     <header className="sticky top-0 z-40 w-full border-b border-slate-800 bg-slate-950/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8 gap-4">
         {/* Brand & Main Navigation */}
-        <div className="flex items-center gap-6">
+        <div className="flex min-w-0 flex-1 items-center gap-4 lg:gap-6">
           <Link
             to="/"
             className="flex items-center gap-2.5 text-white hover:text-amber-400 transition-colors shrink-0"
@@ -44,7 +44,10 @@ export function Navbar() {
             <span className="text-lg font-extrabold tracking-tight">Deskoverz</span>
           </Link>
 
-          <nav aria-label="Hlavní navigace" className="hidden lg:flex items-center gap-1">
+          <nav
+            aria-label="Hlavní navigace"
+            className="hidden min-w-0 flex-1 items-center gap-1 overflow-x-auto lg:flex"
+          >
             {navLinks.map((item) => {
               const Icon = item.icon
               return (
@@ -72,14 +75,6 @@ export function Navbar() {
           >
             <PlusCircleIcon className="h-4 w-4 shrink-0" />
             <span>Nový stůl</span>
-          </Link>
-
-          <Link
-            to="/plugins/new"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-800 hover:text-white transition-colors whitespace-nowrap"
-          >
-            <PuzzleIcon className="h-4 w-4 text-amber-400 shrink-0" />
-            <span>Vytvořit herní plugin</span>
           </Link>
 
           {isLoading ? (
@@ -172,15 +167,6 @@ export function Navbar() {
             >
               <PlusCircleIcon className="h-4 w-4" />
               <span>Založit herní stůl</span>
-            </Link>
-
-            <Link
-              to="/plugins/new"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800"
-            >
-              <PuzzleIcon className="h-4 w-4 text-amber-400" />
-              <span>Vytvořit herní plugin</span>
             </Link>
 
             {isAuthenticated && user ? (

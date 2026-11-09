@@ -21,3 +21,12 @@ body {
   outline: 2px solid #fbbf24;
   outline-offset: 2px;
 }
+
+/* Keep dense desktop navigation usable without pushing account actions off-screen. */
+nav[aria-label='Hlavní navigace'] {
+  scrollbar-width: none;
+}
+
+nav[aria-label='Hlavní navigace']::-webkit-scrollbar {
+  display: none;
+}
