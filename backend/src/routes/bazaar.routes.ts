@@ -47,8 +47,6 @@ router.get('/', listListings);
  */
 router.get('/my', authenticate, getMyListings);
 
-router.get('/my', authenticate, getMyListings);
-
 /**
  * @openapi
  * /api/bazaar/alerts:
