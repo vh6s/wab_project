@@ -76,3 +76,9 @@ export async function deleteListing(req: Request<{ id: string }>, res: Response)
 
   res.status(204).send();
 }
+
+
+export async function getWishlistAlerts(req: Request, res: Response): Promise<void> {
+  const items = await bazaarService.listWishlistAlerts(req.user!.id);
+  res.json({ items });
+}

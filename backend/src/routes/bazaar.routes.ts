@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   listListings,
   getMyListings,
+  getWishlistAlerts,
   getListing,
   createListing,
   updateListing,
@@ -45,6 +46,34 @@ router.get('/', listListings);
  *         description: Unauthorized
  */
 router.get('/my', authenticate, getMyListings);
+
+router.get('/my', authenticate, getMyListings);
+
+/**
+ * @openapi
+ * /api/bazaar/alerts:
+ *   get:
+ *     tags:
+ *       - Bazaar
+ *     summary: Get active listings of games on my wishlist
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Matching listings from other sellers
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/alerts', authenticate, getWishlistAlerts);
+
+/**
+ * @openapi
+ * /api/bazaar/{id}:
+ *   get:
+ *     tags:
+ *       - Bazaar
+ *     summary: Get listing detail
+ ...
 
 /**
  * @openapi

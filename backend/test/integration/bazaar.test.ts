@@ -199,4 +199,27 @@ describe('Bazaar API', () => {
     const gone = await request.get(`/api/bazaar/${first.body.listing.id}`);
     expect(gone.status).toBe(404);
   });
+
+    it('GET /api/bazaar/alerts vrátí inzeráty her z wishlistu ostatních prodejců', async () => {
+    const seller = await createTestUser();
+    const buyer = await createTestUser();
+    const wantedGame = await createTestGame();
+    const otherGame = await createTestGame();
+
+    await request
+      .put(`/api/collection/games/${wantedGame.id}`)
+      .set('Authorization', `Bearer ${buyer.token}`)
+      .send({ inWishlist: true });
+
+    await postListing(seller.token, { title: 'Hledaná hra', gameId: wantedGame.id });
+    await postListing(seller.token, { title: 'Jiná hra', gameId: otherGame.id });
+
+    const res = await request.get('/api/bazaar/alerts').set('Authorization', `Bearer ${buyer.token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.items).toHaveLength(1);
+    expect(res.body.items[0].title).toBe('Hledaná hra');
+
+    const own = await request.get('/api/bazaar/alerts').set('Authorization', `Bearer ${seller.token}`);
+    expect(own.body.items).toEqual([]);
+  });
 });

@@ -156,3 +156,23 @@ export async function deleteListing(listingId: string, actor: Actor): Promise<Se
   await prisma.bazaarListing.delete({ where: { id: listingId } });
   return { ok: true, value: null };
 }
+
+
+export async function listWishlistAlerts(userId: string) {
+  const wished = await prisma.userGameCollection.findMany({
+    where: { userId, inWishlist: true },
+    select: { gameId: true },
+  });
+
+  const gameIds = wished.map((entry) => entry.gameId);
+  if (gameIds.length === 0) {
+    return [];
+  }
+
+  return prisma.bazaarListing.findMany({
+    where: { status: 'ACTIVE', gameId: { in: gameIds }, sellerId: { not: userId } },
+    include: listingInclude,
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+}
