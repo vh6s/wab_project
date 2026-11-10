@@ -142,3 +142,22 @@ Tato sada ověřuje osobní sbírku, oblíbené hry a wishlist hráče.
 | 8 | `/api/collection/users/:id` | `GET` | **`200` / `404`** | Veřejná sbírka | Sbírka jiného hráče bez e-mailu a osobních poznámek. |
 | 9 | `/api/collection?limit=&offset=` | `GET` | **`200`** | Stránkování | Rozdělení sbírky na stránky, celkový počet je v `pagination.total`. |
 | 10 | `/api/collection?limit=` | `GET` | **`400`** | Validace | Limit mimo rozsah 1 až 100. |
+
+
+---
+
+## 6. Přehled testů: Bazar (`bazaar.test.ts`)
+
+Tato sada ověřuje inzeráty deskových her, filtrování a upozornění podle wishlistu.
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/bazaar` | `POST` | **`401`** | Autentizace | Nepřihlášený uživatel nemůže vystavit inzerát. |
+| 2 | `/api/bazaar` | `POST` | **`201`** | Happy Path | Vytvoření inzerátu, e-mail prodejce se nevrací. |
+| 3 | `/api/bazaar` | `POST` | **`400` / `404`** | Validace | Krátký název, záporná cena, neexistující hra. |
+| 4 | `/api/bazaar` | `GET` | **`200`** | Filtrování | Filtry podle města, ceny, stavu a textu, stránkování, prodané inzeráty se skrývají. |
+| 5 | `/api/bazaar/:id` | `GET` | **`200` / `404`** | Detail | Detail inzerátu nebo neexistující ID. |
+| 6 | `/api/bazaar/my` | `GET` | **`200` / `401`** | Vlastní inzeráty | Hráč vidí jen své inzeráty. |
+| 7 | `/api/bazaar/:id` | `PATCH` | **`200` / `403` / `404`** | Vlastnictví | Úprava jen vlastního inzerátu. |
+| 8 | `/api/bazaar/:id` | `DELETE` | **`204` / `403`** | Vlastnictví a admin | Smazat může autor nebo administrátor. |
+| 9 | `/api/bazaar/alerts` | `GET` | **`200`** | Upozornění | Inzeráty her z wishlistu od jiných prodejců. |
