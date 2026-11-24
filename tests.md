@@ -180,3 +180,22 @@ Tato sada ověřuje integraci s Keycloak OIDC tokeny, automatické vytváření 
 | 5 | `/api/auth/me` | `GET` | **`401 Unauthorized`** | Bezpečnost | Odmítnutí požadavku bez tokenu, s falešně podepsaným tokenem nebo s expirovaným tokenem. |
 | 6 | `/api/auth/me` | `GET` | **`403 Forbidden`** | Ban kontrola | Uživatel zabanovaný v lokální databázi (`isBanned: true`) je zablokován i s platným Keycloak tokenem. |
 | 7 | `/api/auth/me` | `DELETE` | **`200 OK`** | Smazání účtu | Uživatel založený přes Keycloak (`passwordHash: null`) může smazat svůj účet bez zadání lokálního hesla. |
+
+---
+
+## 8. Přehled testů: Turnaje a ligy (`tournaments.test.ts`)
+
+Tato sada ověřuje zakládání a filtrování turnajů, správu účastníků, losování všech tří formátů (`SINGLE_ELIMINATION`, `ROUND_ROBIN`, `GROUPS_AND_PLAYOFF`), výpočet tabulek, postup do Play-off i propojení zápasů s herním stolem (`GameSession`).
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace / Scénář |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/tournaments` | `POST` & `GET` | **`201 Created` / `200 OK`** | Happy Path & Soukromí | Založení turnaje ve stavu `REGISTRATION` a ověření, že veřejná odpověď neobsahuje `organizer.email`. |
+| 2 | `/api/tournaments` | `POST` | **`400 Bad Request`** | Validace | Odmítnutí turnaje s `maxParticipants < minParticipants` nebo neplatnými parametry skupin (`advancingPerGroup`). |
+| 3 | `/api/tournaments` | `POST` | **`401 Unauthorized` / `404`** | Autentizace & Reference | Odmítnutí nepřihlášeného uživatele nebo neexistující deskové hry. |
+| 4 | `/api/tournaments` | `GET` | **`200 OK`** | Filtrování & Stránkování | Filtrování podle formátu, vyhledávacího dotazu `search`, `limit` a `offset`. |
+| 5 | `/api/tournaments/:id` | `DELETE` | **`200 OK` / `403`** | Vlastnictví & RBAC | Turnaj smí smazat pouze jeho organizátor nebo administrátor. |
+| 6 | `/api/tournaments/:id/register` & `/my` | `POST` / `DELETE` / `GET` | **`201` / `409` / `400` / `200`** | Registrace | Přihlášení hráčů, ochrana proti duplicitní registraci i překročení kapacity, odhlášení a výpis vlastních turnajů. |
+| 7 | `/api/tournaments/:id/start` & `matches/:matchId/result` | `POST` / `PATCH` | **`200 OK` / `400`** | Single Elimination + BYE | Vygenerování pavouka pro 3 hráče s automatickým `BYE` postupem, zákaz remízy v Play-off a určení vítěze finále (`finalRank: 1`). |
+| 8 | `/api/tournaments/:id/start` & `matches/:matchId/result` | `POST` / `PATCH` | **`200 OK`** | Liga (`ROUND_ROBIN`) | Rozpis všech vzájemných duelů, bodování tabulky (`3` za výhru, `1` za remízu, `0` za prohru) a uzavření ligy po posledním zápase. |
+| 9 | `/api/tournaments/:id/start` & `advance-playoff` | `POST` | **`200 OK` / `400`** | Skupiny + Play-off | Rozdělení do 2 skupin, blokování předčasného postupu před dohráním skupin a křížové nasazení do Play-off. |
+| 10 | `/api/tournaments/:id/matches/:matchId/session` & `/api/sessions/:id/finish` | `POST` | **`201` / `200`** | Propojení s herním stolem | Idempotentní otevření 2-hráčového soukromého stolu pro zápas a automatický zápis výsledků do turnaje po ukončení partie. |

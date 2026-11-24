@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { getIO } from '../../realtime/socket.js';
+import { syncTournamentMatchFromSession } from '../../services/tournaments/tournament-session-sync.service.js';
 import type {
   UpdateGameStateInput,
   FinishSessionInput,
@@ -190,6 +191,10 @@ export async function finishSession(
     updatedBy: userId,
     timestamp: new Date().toISOString(),
   });
+
+  if (results && results.length > 0) {
+    await syncTournamentMatchFromSession(id, results);
+  }
 
   res.json({
     message: 'Session completed and match results recorded.',

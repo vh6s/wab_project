@@ -90,6 +90,12 @@ beforeAll(async () => {
  * 8. `role`               (root RBAC lookup entity)
  */
 beforeEach(async () => {
+  await prisma.tournamentMatch.deleteMany({});
+  await prisma.tournamentParticipant.deleteMany({});
+  await prisma.tournament.deleteMany({});
+  await prisma.bazaarListing.deleteMany({});
+  await prisma.groupMember.deleteMany({});
+  await prisma.gameGroup.deleteMany({});
   await prisma.sessionMessage.deleteMany({});
   await prisma.sessionParticipant.deleteMany({});
   await prisma.gameSession.deleteMany({});

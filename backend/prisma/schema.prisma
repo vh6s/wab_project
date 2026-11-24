@@ -36,9 +36,11 @@ model User {
   sessionMessages       SessionMessage[]
   authoredPlugins       Plugin[]             @relation("AuthoredPlugins")
   gameCollection        UserGameCollection[]
-  ownedGroups           GameGroup[]          @relation("OwnedGroups")
-  groupMemberships      GroupMember[]
-  bazaarListings        BazaarListing[]
+  ownedGroups              GameGroup[]             @relation("OwnedGroups")
+  groupMemberships         GroupMember[]
+  bazaarListings           BazaarListing[]
+  organizedTournaments     Tournament[]            @relation("OrganizedTournaments")
+  tournamentParticipations TournamentParticipant[]
 
   @@map("users")
 }
@@ -76,6 +78,7 @@ model Game {
   plugins             Plugin[]
   userCollections     UserGameCollection[]
   bazaarListings      BazaarListing[]
+  tournaments         Tournament[]
 
   @@index([bggRank])
   @@index([averageRating])
@@ -128,7 +131,8 @@ model Plugin {
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
-  sessions GameSession[]
+  sessions    GameSession[]
+  tournaments Tournament[]
 
   @@map("plugins")
 }
@@ -189,8 +193,9 @@ model GameSession {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
-  participants SessionParticipant[]
-  messages     SessionMessage[]
+  participants    SessionParticipant[]
+  messages        SessionMessage[]
+  tournamentMatch TournamentMatch?
 
   @@map("game_sessions")
 }
@@ -308,4 +313,122 @@ model BazaarListing {
   @@index([status, createdAt])
   @@index([gameId])
   @@map("bazaar_listings")
+}
+
+enum TournamentFormat {
+  SINGLE_ELIMINATION
+  ROUND_ROBIN
+  GROUPS_AND_PLAYOFF
+}
+
+enum TournamentStatus {
+  REGISTRATION
+  GROUP_STAGE
+  PLAYOFF
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TournamentMatchStage {
+  GROUP
+  PLAYOFF
+  LEAGUE
+}
+
+enum TournamentMatchStatus {
+  PENDING
+  READY
+  IN_PROGRESS
+  COMPLETED
+  BYE
+}
+
+/// Organized board game tournament or league
+model Tournament {
+  id                String              @id @default(uuid())
+  title             String
+  description       String?
+  gameId            String
+  game              Game                @relation(fields: [gameId], references: [id])
+  pluginId          String?
+  plugin            Plugin?             @relation(fields: [pluginId], references: [id], onDelete: SetNull)
+  organizerId       String
+  organizer         User                @relation("OrganizedTournaments", fields: [organizerId], references: [id], onDelete: Cascade)
+  format            TournamentFormat    @default(SINGLE_ELIMINATION)
+  status            TournamentStatus    @default(REGISTRATION)
+  locationType      SessionLocationType @default(OFFLINE)
+  location          String?
+  startTime         DateTime
+  endTime           DateTime?
+  minParticipants   Int                 @default(4)
+  maxParticipants   Int                 @default(16)
+  groupCount        Int                 @default(2)
+  advancingPerGroup Int                 @default(2)
+  rulesNotes        String?
+  prizeDescription  String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  participants TournamentParticipant[]
+  matches      TournamentMatch[]
+
+  @@index([status, startTime])
+  @@index([gameId])
+  @@index([organizerId])
+  @@map("tournaments")
+}
+
+/// Player registered in a tournament
+model TournamentParticipant {
+  id           String     @id @default(uuid())
+  tournamentId String
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seed         Int?
+  groupName    String?
+  finalRank    Int?
+  registeredAt DateTime   @default(now())
+
+  matchesAsPlayer1 TournamentMatch[] @relation("MatchPlayer1")
+  matchesAsPlayer2 TournamentMatch[] @relation("MatchPlayer2")
+  matchesWon       TournamentMatch[] @relation("MatchWinner")
+
+  @@unique([tournamentId, userId])
+  @@index([tournamentId, groupName])
+  @@map("tournament_participants")
+}
+
+/// Scheduled or completed match inside a tournament bracket, group, or league
+model TournamentMatch {
+  id           String                @id @default(uuid())
+  tournamentId String
+  tournament   Tournament            @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  stage        TournamentMatchStage
+  groupName    String?
+  roundNumber  Int
+  matchOrder   Int
+  player1Id    String?
+  player1      TournamentParticipant? @relation("MatchPlayer1", fields: [player1Id], references: [id], onDelete: SetNull)
+  player2Id    String?
+  player2      TournamentParticipant? @relation("MatchPlayer2", fields: [player2Id], references: [id], onDelete: SetNull)
+  player1Score Int?
+  player2Score Int?
+  winnerId     String?
+  winner       TournamentParticipant? @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  isDraw       Boolean               @default(false)
+  status       TournamentMatchStatus @default(PENDING)
+  nextMatchId  String?
+  nextMatch    TournamentMatch?      @relation("BracketProgression", fields: [nextMatchId], references: [id], onDelete: SetNull)
+  previousMatches TournamentMatch[]  @relation("BracketProgression")
+  nextMatchSlot Int?
+  sessionId    String?               @unique
+  session      GameSession?          @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  completedAt  DateTime?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  @@index([tournamentId, stage, roundNumber])
+  @@map("tournament_matches")
 }
