@@ -17,7 +17,7 @@ export const Route = createFileRoute('/sessions/$sessionId')({
 })
 
 function SessionRoomPage() {
-  const { sessionId } = Route.useParams()
+  const { sessionId: routeSessionParam } = Route.useParams()
   const { user, isAuthenticated } = useAuth()
   const navigate = useNavigate()
 
@@ -39,18 +39,22 @@ function SessionRoomPage() {
 
   const fetchSession = useCallback(async () => {
     try {
-      const res = await api.get<{ session: GameSession }>(`/sessions/${sessionId}`)
+      const res = await api.get<{ session: GameSession }>(`/sessions/${routeSessionParam}`)
       setSession(res.session)
+      setError(null)
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Nepodařilo se načíst detail herního stolu.')
     } finally {
       setLoading(false)
     }
-  }, [sessionId])
+  }, [routeSessionParam])
+
+  const resolvedSessionId = session?.id ?? ''
 
   const fetchMessages = useCallback(async () => {
+    if (!resolvedSessionId) return
     try {
-      const res = await api.get<{ messages: SessionMessage[] }>(`/sessions/${sessionId}/messages`)
+      const res = await api.get<{ messages: SessionMessage[] }>(`/sessions/${resolvedSessionId}/messages`)
       const newMsgs = res.messages || []
       setMessages((prev) =>
         prev.length === newMsgs.length && prev[prev.length - 1]?.id === newMsgs[newMsgs.length - 1]?.id ? prev : newMsgs
@@ -58,22 +62,19 @@ function SessionRoomPage() {
     } catch {
       // ignore
     }
-  }, [sessionId])
+  }, [resolvedSessionId])
 
   useEffect(() => {
-    fetchSession()
-    fetchMessages()
-    const interval = setInterval(fetchMessages, 10000)
-    return () => clearInterval(interval)
-  }, [fetchSession, fetchMessages])
+    void fetchSession()
+  }, [fetchSession])
 
   const isHost = session?.hostId === user?.id
   const isParticipant = session?.participants?.some((p) => p.userId === user?.id)
   const freeSlots = session ? Math.max(0, session.maxPlayers - (session.participants?.length || 0)) : 0
 
-  // Real-time Socket.io bridge for instant chat, live plugin state, and turn sync
-  const { sendChatMessage, broadcastGameState, advanceTurn } = useSessionRealtime({
-    sessionId,
+  // Real-time Socket.io bridge for instant chat, participants, status, plugin state, and turn sync
+  const { isConnected: isRealtimeConnected, sendChatMessage, broadcastGameState, advanceTurn } = useSessionRealtime({
+    sessionId: resolvedSessionId,
     isAuthenticated,
     isParticipant: Boolean(isParticipant),
     onNewMessage: (msg) => {
@@ -97,7 +98,30 @@ function SessionRoomPage() {
           : prev
       )
     },
+    onSessionUpdated: () => {
+      void fetchSession()
+    },
+    onPlayerKicked: ({ userId: kickedUserId }) => {
+      if (kickedUserId === user?.id) {
+        setActionError('Byli jste odebráni z tohoto herního stolu hostitelem.')
+      }
+      void fetchSession()
+    },
+    onSessionCancelled: () => {
+      void navigate({ to: '/sessions' })
+    },
   })
+
+  useEffect(() => {
+    if (!resolvedSessionId) return
+    void fetchMessages()
+    if (isRealtimeConnected) return
+
+    const interval = setInterval(() => {
+      void fetchMessages()
+    }, 10000)
+    return () => clearInterval(interval)
+  }, [resolvedSessionId, isRealtimeConnected, fetchMessages])
 
   useEffect(() => {
     if (session?.participants) {
@@ -123,6 +147,7 @@ function SessionRoomPage() {
 
   const handleTogglePause = () =>
     runAction(async () => {
+      if (!resolvedSessionId) return
       const newPaused = !session?.gameState?.isPaused
       const updatedState = { ...(session?.gameState ?? {}), isPaused: newPaused }
       setSession((prev) => (prev ? { ...prev, gameState: updatedState } : prev))
@@ -157,13 +182,14 @@ function SessionRoomPage() {
   const handleFinishGame = (e: FormEvent) => {
     e.preventDefault()
     runAction(async () => {
+      if (!resolvedSessionId) return
       const results =
         session?.participants?.map((p) => ({
           userId: p.userId,
           score: participantScores[p.userId]?.score ?? 0,
           isWinner: Boolean(participantScores[p.userId]?.isWinner),
         })) || []
-      await api.post(`/sessions/${sessionId}/finish`, { results })
+      await api.post(`/sessions/${resolvedSessionId}/finish`, { results })
       setShowFinishModal(false)
       await fetchSession()
     }, 'Nepodařilo se uložit výsledky.')
@@ -171,19 +197,21 @@ function SessionRoomPage() {
 
   const handleJoinOrLeave = (action: 'join' | 'leave') =>
     runAction(async () => {
-      await api.post(`/sessions/${sessionId}/${action}`)
+      if (!resolvedSessionId) return
+      await api.post(`/sessions/${resolvedSessionId}/${action}`)
       await fetchSession()
       await fetchMessages()
     }, 'Akce se nezdařila.')
 
   const handleStatusChange = (newStatus: 'OPEN' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED') =>
     runAction(async () => {
+      if (!resolvedSessionId) return
       if (newStatus === 'CANCELLED') {
-        await api.delete(`/sessions/${sessionId}`)
-        navigate({ to: '/sessions' })
+        await api.delete(`/sessions/${resolvedSessionId}`)
+        await navigate({ to: '/sessions' })
         return
       }
-      await api.patch(`/sessions/${sessionId}/status`, { status: newStatus })
+      await api.patch(`/sessions/${resolvedSessionId}/status`, { status: newStatus })
       await fetchSession()
     }, 'Nepodařilo se změnit stav stolu.')
 
@@ -225,6 +253,12 @@ function SessionRoomPage() {
   }
 
   const hasPlugin = Boolean(session.plugin?.uiSchema)
+  const pluginStateObj: Record<string, unknown> =
+    session.gameState && typeof session.gameState === 'object'
+      ? ((session.gameState.pluginState && typeof session.gameState.pluginState === 'object'
+          ? session.gameState.pluginState
+          : session.gameState) as Record<string, unknown>)
+      : {}
 
   return (
     <div className="mx-auto max-w-[1440px] px-3 sm:px-5 py-4 space-y-3">
@@ -259,7 +293,7 @@ function SessionRoomPage() {
       {/* Main 2-Column Session Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         {/* Call & Screen Share Panel (stays mounted so switching sidebar <-> center never drops WebRTC) */}
-        {isParticipant && (
+        {isParticipant && resolvedSessionId && (
           <div
             className={
               !showCallPanel || (!showSidebar && videoPlacement === 'sidebar')
@@ -272,7 +306,7 @@ function SessionRoomPage() {
             }
           >
             <SessionVideoCall
-              sessionId={sessionId}
+              sessionId={resolvedSessionId}
               isParticipant={Boolean(isParticipant)}
               placement={videoPlacement}
               onTogglePlacement={() => setVideoPlacement(videoPlacement === 'center' ? 'sidebar' : 'center')}
@@ -298,14 +332,14 @@ function SessionRoomPage() {
             >
               <PluginRenderer
                 schema={session.plugin.uiSchema}
-                state={session.gameState?.pluginState ?? session.gameState ?? {}}
+                state={pluginStateObj}
                 onStateChange={handlePluginStateChange}
                 readOnly={!isParticipant || session.status === 'COMPLETED'}
                 currentUserId={user?.id}
                 participants={session.participants
                   .filter((p) => p.status === 'JOINED')
                   .map((p) => ({ id: p.userId, username: p.user.username, avatarUrl: p.user.avatarUrl, role: p.role }))}
-                sessionId={sessionId}
+                sessionId={resolvedSessionId}
                 isHost={isHost}
                 isParticipant={isParticipant}
                 isPaused={Boolean(session.gameState?.isPaused)}
@@ -327,10 +361,12 @@ function SessionRoomPage() {
             <div className="rounded-2xl border border-slate-800/80 bg-[#0d111a] p-5 space-y-4">
               {isParticipant && session.status !== 'COMPLETED' ? (
                 <SessionTurnTracker
-                  sessionId={sessionId}
+                  sessionId={resolvedSessionId}
+                  currentUserId={user?.id}
                   isHost={isHost}
                   isParticipant={Boolean(isParticipant)}
                   isPaused={Boolean(session.gameState?.isPaused)}
+                  externalTurn={session.gameState?.turn}
                   onTogglePause={handleTogglePause}
                 />
               ) : (

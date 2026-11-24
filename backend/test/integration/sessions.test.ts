@@ -350,6 +350,34 @@ describe('Herní stoly (Gaming Sessions API)', () => {
       expect(byCodeRes.body.session.id).toBe(session.id);
     });
 
+    it('200 OK – POST /api/sessions a GET /api/sessions/:id neprozradí soukromý e-mail hostitele', async () => {
+      // ARRANGE: Create a host with a private email address and a board game.
+      const host = await createTestUser({
+        email: 'tajny.email@deskoverz.cz',
+        username: 'HostBezEmailu',
+      });
+      const game = await createTestGame();
+
+      // ACT 1: Create a new gaming session via POST /api/sessions.
+      const createRes = await request
+        .post('/api/sessions')
+        .set('Authorization', `Bearer ${host.token}`)
+        .send({
+          title: 'Stůl bez úniku e-mailu',
+          gameId: game.id,
+          startTime: futureStartTime,
+        });
+
+      expect(createRes.status).toBe(201);
+      expect(createRes.body.session.host.email).toBeUndefined();
+
+      // ACT 2: Retrieve public session detail via GET /api/sessions/:id.
+      const detailRes = await request.get(`/api/sessions/${createRes.body.session.id}`);
+      expect(detailRes.status).toBe(200);
+      expect(detailRes.body.session.host.username).toBe('HostBezEmailu');
+      expect(detailRes.body.session.host.email).toBeUndefined();
+    });
+
     it('404 Not Found – GET /api/sessions/:id vrátí 404 pro neexistující UUID nebo zvací kód', async () => {
       // ACT & ASSERT: Requesting a non-existent session UUID returns 404 Not Found.
       const res = await request.get(`/api/sessions/${randomUUID()}`);
@@ -583,6 +611,63 @@ describe('Herní stoly (Gaming Sessions API)', () => {
         .delete(`/api/sessions/${session.id}/participants/${player2.id}`)
         .set('Authorization', `Bearer ${host.token}`);
       expect(validKick.status).toBe(200);
+    });
+
+    it('200 OK – odchod nebo vyhození hráče během rozehrané hry (IN_PROGRESS) neshodí stav zpět na OPEN a vyčistí hráče z turnOrder', async () => {
+      // ARRANGE: Create a 3-player session, seat `host`, `player2`, and `player3`, then start the match (`IN_PROGRESS`).
+      const host = await createTestUser({ username: 'AlphaHost' });
+      const player2 = await createTestUser({ username: 'BetaLeaving' });
+      const player3 = await createTestUser({ username: 'GammaStay' });
+      const game = await createTestGame();
+      const session = await createTestSession({
+        hostId: host.id,
+        gameId: game.id,
+        maxPlayers: 3,
+      });
+
+      await request
+        .post(`/api/sessions/${session.id}/join`)
+        .set('Authorization', `Bearer ${player2.token}`);
+      await request
+        .post(`/api/sessions/${session.id}/join`)
+        .set('Authorization', `Bearer ${player3.token}`);
+
+      // Host transitions the full table to `IN_PROGRESS`.
+      const startRes = await request
+        .patch(`/api/sessions/${session.id}/status`)
+        .set('Authorization', `Bearer ${host.token}`)
+        .send({ status: 'IN_PROGRESS' });
+      expect(startRes.status).toBe(200);
+
+      // Initialize turn order (`GET /turn`) and advance turn to `player2` (`POST /turn/next`).
+      await request
+        .get(`/api/sessions/${session.id}/turn`)
+        .set('Authorization', `Bearer ${host.token}`);
+      const nextTurnRes = await request
+        .post(`/api/sessions/${session.id}/turn/next`)
+        .set('Authorization', `Bearer ${host.token}`);
+      expect(nextTurnRes.status).toBe(200);
+      expect(nextTurnRes.body.turn.currentUserId).toBe(player2.id);
+
+      // ACT: `player2` leaves the active `IN_PROGRESS` session mid-game.
+      const leaveRes = await request
+        .post(`/api/sessions/${session.id}/leave`)
+        .set('Authorization', `Bearer ${player2.token}`);
+      expect(leaveRes.status).toBe(200);
+
+      // ASSERT (Status preservation): Table status MUST stay `IN_PROGRESS` (must NOT downgrade to `OPEN`).
+      const dbSession = await prisma.gameSession.findUnique({ where: { id: session.id } });
+      expect(dbSession?.status).toBe('IN_PROGRESS');
+
+      // ASSERT (Turn order cleanup): `player2` is removed from `turnOrder` and turn moves cleanly to a seated player.
+      const turnAfterLeave = await request
+        .get(`/api/sessions/${session.id}/turn`)
+        .set('Authorization', `Bearer ${host.token}`);
+      expect(turnAfterLeave.status).toBe(200);
+      const turnOrderIds = turnAfterLeave.body.turn.turnOrder.map((p: { userId: string }) => p.userId);
+      expect(turnOrderIds).not.toContain(player2.id);
+      expect(turnOrderIds).toEqual([host.id, player3.id]);
+      expect(turnAfterLeave.body.turn.currentUserId).toBe(player3.id);
     });
 
     it('200 OK – POST /api/sessions/:id/transfer-host atomicky předá roli hostitele jinému účastníkovi', async () => {

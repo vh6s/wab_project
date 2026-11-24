@@ -142,37 +142,53 @@ export async function finishSession(
     return;
   }
 
-  if (results && results.length > 0) {
-    for (const resItem of results) {
-      await prisma.sessionParticipant.updateMany({
-        where: {
-          sessionId: id,
-          userId: resItem.userId,
-        },
-        data: {
-          score: resItem.score ?? null,
-          isWinner: resItem.isWinner ?? false,
-        },
-      });
+  const completedSession = await prisma.$transaction(async (tx) => {
+    if (results && results.length > 0) {
+      for (const resItem of results) {
+        await tx.sessionParticipant.updateMany({
+          where: {
+            sessionId: id,
+            userId: resItem.userId,
+          },
+          data: {
+            score: resItem.score ?? null,
+            isWinner: resItem.isWinner ?? false,
+          },
+        });
+      }
     }
-  }
 
-  const completedSession = await prisma.gameSession.update({
-    where: { id },
-    data: {
-      status: 'COMPLETED',
-      endTime: new Date(),
-    },
-    include: {
-      game: true,
-      participants: {
-        include: {
-          user: {
-            select: { id: true, username: true, avatarUrl: true },
+    return tx.gameSession.update({
+      where: { id },
+      data: {
+        status: 'COMPLETED',
+        endTime: new Date(),
+      },
+      include: {
+        game: true,
+        participants: {
+          include: {
+            user: {
+              select: { id: true, username: true, avatarUrl: true },
+            },
           },
         },
       },
-    },
+    });
+  });
+
+  const room = getIO()?.to(`session:${id}`);
+  room?.emit('session:finished', {
+    sessionId: id,
+    session: completedSession,
+    finishedBy: userId,
+    timestamp: new Date().toISOString(),
+  });
+  room?.emit('session:statusChanged', {
+    sessionId: id,
+    status: completedSession.status,
+    updatedBy: userId,
+    timestamp: new Date().toISOString(),
   });
 
   res.json({

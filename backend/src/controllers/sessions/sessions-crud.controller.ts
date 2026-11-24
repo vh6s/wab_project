@@ -130,7 +130,6 @@ export async function createSession(
         select: {
           id: true,
           username: true,
-          email: true,
           avatarUrl: true,
         },
       },
@@ -356,7 +355,6 @@ export async function getSessionById(req: Request, res: Response): Promise<void>
         select: {
           id: true,
           username: true,
-          email: true,
           avatarUrl: true,
         },
       },
@@ -414,6 +412,13 @@ export async function updateSessionStatus(
   const updatedSession = await prisma.gameSession.update({
     where: { id },
     data: { status },
+  });
+
+  getIO()?.to(`session:${id}`).emit('session:statusChanged', {
+    sessionId: id,
+    status: updatedSession.status,
+    updatedBy: userId,
+    timestamp: new Date().toISOString(),
   });
 
   res.json({

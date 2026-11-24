@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react'
+import { useEffect, useRef, useCallback, useState } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { api } from '../lib/api'
 import type { SessionMessage, SessionTurnState } from '../types/api'
@@ -10,6 +10,9 @@ interface UseSessionRealtimeOptions {
   onNewMessage?: (msg: SessionMessage) => void
   onGameStateChange?: (newGameState: Record<string, unknown>) => void
   onTurnChange?: (newTurn: SessionTurnState) => void
+  onSessionUpdated?: () => void
+  onPlayerKicked?: (payload: { userId: string; username?: string }) => void
+  onSessionCancelled?: () => void
 }
 
 export function useSessionRealtime({
@@ -19,23 +22,39 @@ export function useSessionRealtime({
   onNewMessage,
   onGameStateChange,
   onTurnChange,
+  onSessionUpdated,
+  onPlayerKicked,
+  onSessionCancelled,
 }: UseSessionRealtimeOptions) {
   const socketRef = useRef<Socket | null>(null)
+  const [isConnected, setIsConnected] = useState(false)
   const onNewMessageRef = useRef(onNewMessage)
   const onGameStateChangeRef = useRef(onGameStateChange)
   const onTurnChangeRef = useRef(onTurnChange)
+  const onSessionUpdatedRef = useRef(onSessionUpdated)
+  const onPlayerKickedRef = useRef(onPlayerKicked)
+  const onSessionCancelledRef = useRef(onSessionCancelled)
 
   useEffect(() => {
     onNewMessageRef.current = onNewMessage
     onGameStateChangeRef.current = onGameStateChange
     onTurnChangeRef.current = onTurnChange
-  }, [onNewMessage, onGameStateChange, onTurnChange])
+    onSessionUpdatedRef.current = onSessionUpdated
+    onPlayerKickedRef.current = onPlayerKicked
+    onSessionCancelledRef.current = onSessionCancelled
+  }, [onNewMessage, onGameStateChange, onTurnChange, onSessionUpdated, onPlayerKicked, onSessionCancelled])
 
   useEffect(() => {
-    if (!sessionId || !isAuthenticated) return
+    if (!sessionId || !isAuthenticated) {
+      setIsConnected(false)
+      return
+    }
 
     const token = api.getToken()
-    if (!token) return
+    if (!token) {
+      setIsConnected(false)
+      return
+    }
 
     const socketUrl =
       typeof window !== 'undefined' && window.location.hostname !== 'localhost'
@@ -51,7 +70,12 @@ export function useSessionRealtime({
     socketRef.current = socket
 
     socket.on('connect', () => {
+      setIsConnected(true)
       socket.emit('session:join', { sessionId })
+    })
+
+    socket.on('disconnect', () => {
+      setIsConnected(false)
     })
 
     socket.on('chat:newMessage', (msg: SessionMessage) => {
@@ -70,7 +94,27 @@ export function useSessionRealtime({
       }
     })
 
+    const handleSessionRefresh = () => {
+      onSessionUpdatedRef.current?.()
+    }
+
+    socket.on('session:playerJoined', handleSessionRefresh)
+    socket.on('session:playerLeft', handleSessionRefresh)
+    socket.on('session:hostChanged', handleSessionRefresh)
+    socket.on('session:statusChanged', handleSessionRefresh)
+    socket.on('session:finished', handleSessionRefresh)
+
+    socket.on('session:playerKicked', (payload: { userId: string; username?: string }) => {
+      onPlayerKickedRef.current?.(payload)
+      onSessionUpdatedRef.current?.()
+    })
+
+    socket.on('session:cancelled', () => {
+      onSessionCancelledRef.current?.()
+    })
+
     return () => {
+      setIsConnected(false)
       socket.emit('session:leave', { sessionId })
       socket.disconnect()
       socketRef.current = null
@@ -80,7 +124,7 @@ export function useSessionRealtime({
   const sendChatMessage = useCallback(
     async (content: string) => {
       const trimmed = content.trim()
-      if (!trimmed || !isParticipant) return
+      if (!trimmed || !isParticipant || !sessionId) return
 
       const socket = socketRef.current
       if (socket && socket.connected) {
@@ -107,7 +151,7 @@ export function useSessionRealtime({
 
   const broadcastGameState = useCallback(
     async (gameState: Record<string, unknown>) => {
-      if (!isParticipant) return
+      if (!isParticipant || !sessionId) return
 
       const socket = socketRef.current
       if (socket && socket.connected) {
@@ -124,7 +168,7 @@ export function useSessionRealtime({
   )
 
   const advanceTurn = useCallback(async () => {
-    if (!isParticipant) return
+    if (!isParticipant || !sessionId) return
 
     const socket = socketRef.current
     if (socket && socket.connected) {
@@ -140,9 +184,9 @@ export function useSessionRealtime({
 
   return {
     socket: socketRef.current,
+    isConnected,
     sendChatMessage,
     broadcastGameState,
     advanceTurn,
   }
 }
-

@@ -1,7 +1,100 @@
 import type { Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { getIO } from '../../realtime/socket.js';
 import type { TransferHostInput } from '../../schemas/sessions.schema.js';
+import type { SessionTurnParticipant, SessionTurnState } from './sessions-gameplay.controller.js';
+
+/**
+ * Type guard verifying an entry inside `turnOrder` matches `SessionTurnParticipant`.
+ */
+function isTurnParticipant(item: unknown): item is SessionTurnParticipant {
+  if (typeof item !== 'object' || item === null) return false;
+  const candidate = item as Record<string, unknown>;
+  return typeof candidate.userId === 'string' && typeof candidate.username === 'string';
+}
+
+/**
+ * Removes a departing or kicked user from `gameState.turn.turnOrder` and safely advances
+ * `turnIndex` / `currentUserId` when the departing player was currently on turn.
+ * Returns `null` when `gameState` has no turn order containing the removed user.
+ */
+function removeUserFromTurnState(
+  rawGameState: Prisma.JsonValue,
+  removedUserId: string
+): { updatedGameState: Prisma.InputJsonValue; nextTurn?: SessionTurnState } | null {
+  if (typeof rawGameState !== 'object' || rawGameState === null || Array.isArray(rawGameState)) {
+    return null;
+  }
+
+  const rawObj = rawGameState as Record<string, unknown>;
+  const rawTurn = rawObj.turn;
+  if (typeof rawTurn !== 'object' || rawTurn === null || Array.isArray(rawTurn)) {
+    return null;
+  }
+
+  const turnObj = rawTurn as Record<string, unknown>;
+  if (!Array.isArray(turnObj.turnOrder)) {
+    return null;
+  }
+
+  const oldOrder = turnObj.turnOrder.filter(isTurnParticipant);
+  const removedIdx = oldOrder.findIndex((p) => p.userId === removedUserId);
+  if (removedIdx === -1) {
+    return null;
+  }
+
+  const newOrder = oldOrder.filter((p) => p.userId !== removedUserId);
+  if (newOrder.length === 0) {
+    const rest = { ...rawObj };
+    delete rest.turn;
+    return {
+      updatedGameState: rest as unknown as Prisma.InputJsonValue,
+    };
+  }
+
+  const oldIdx = typeof turnObj.turnIndex === 'number' ? turnObj.turnIndex : 0;
+  let nextIdx = oldIdx;
+  if (removedIdx < oldIdx) {
+    nextIdx = Math.max(0, oldIdx - 1);
+  } else if (oldIdx >= newOrder.length) {
+    nextIdx = 0;
+  }
+
+  const nextActivePlayer = newOrder[nextIdx]!;
+  const wasActivePlayer = turnObj.currentUserId === removedUserId;
+
+  const nextTurn: SessionTurnState = {
+    currentUserId: wasActivePlayer
+      ? nextActivePlayer.userId
+      : typeof turnObj.currentUserId === 'string'
+      ? turnObj.currentUserId
+      : nextActivePlayer.userId,
+    currentUsername: wasActivePlayer
+      ? nextActivePlayer.username
+      : typeof turnObj.currentUsername === 'string'
+      ? turnObj.currentUsername
+      : nextActivePlayer.username,
+    roundNumber: typeof turnObj.roundNumber === 'number' ? turnObj.roundNumber : 1,
+    turnIndex: nextIdx,
+    turnOrder: newOrder,
+    turnStartedAt:
+      wasActivePlayer || typeof turnObj.turnStartedAt !== 'string'
+        ? new Date().toISOString()
+        : turnObj.turnStartedAt,
+    ...(typeof turnObj.turnTimeoutSeconds === 'number'
+      ? { turnTimeoutSeconds: turnObj.turnTimeoutSeconds }
+      : {}),
+  };
+
+  return {
+    updatedGameState: {
+      ...rawObj,
+      turn: nextTurn,
+    } as unknown as Prisma.InputJsonValue,
+    nextTurn,
+  };
+}
 
 /**
  * Allows an authenticated user to join a session as a PLAYER.
@@ -43,31 +136,35 @@ export async function joinSession(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  const participant = await prisma.sessionParticipant.create({
-    data: {
-      sessionId: session.id,
-      userId,
-      role: 'PLAYER',
-      status: 'JOINED',
-    },
-    include: {
-      user: {
-        select: {
-          id: true,
-          username: true,
-          avatarUrl: true,
+  const participant = await prisma.$transaction(async (tx) => {
+    const createdParticipant = await tx.sessionParticipant.create({
+      data: {
+        sessionId: session.id,
+        userId,
+        role: 'PLAYER',
+        status: 'JOINED',
+      },
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+            avatarUrl: true,
+          },
         },
       },
-    },
-  });
-
-  // Automatically mark session as FULL if maximum reached
-  if (session.participants.length + 1 >= session.maxPlayers) {
-    await prisma.gameSession.update({
-      where: { id: session.id },
-      data: { status: 'FULL' },
     });
-  }
+
+    // Automatically mark an OPEN session as FULL if maximum capacity was reached
+    if (session.status === 'OPEN' && session.participants.length + 1 >= session.maxPlayers) {
+      await tx.gameSession.update({
+        where: { id: session.id },
+        data: { status: 'FULL' },
+      });
+    }
+
+    return createdParticipant;
+  });
 
   // Broadcast real-time participant event to socket room
   getIO()?.to(`session:${session.id}`).emit('session:playerJoined', {
@@ -93,6 +190,16 @@ export async function leaveSession(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  const session = await prisma.gameSession.findUnique({
+    where: { id },
+    select: { id: true, status: true, gameState: true },
+  });
+
+  if (!session) {
+    res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
   const participant = await prisma.sessionParticipant.findUnique({
     where: {
       sessionId_userId: {
@@ -114,25 +221,53 @@ export async function leaveSession(req: Request, res: Response): Promise<void> {
     return;
   }
 
-  await prisma.sessionParticipant.delete({
-    where: {
-      sessionId_userId: {
-        sessionId: id,
-        userId,
+  const shouldReopen = session.status === 'FULL';
+  const turnPatch = removeUserFromTurnState(session.gameState, userId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.sessionParticipant.delete({
+      where: {
+        sessionId_userId: {
+          sessionId: id,
+          userId,
+        },
       },
-    },
+    });
+
+    // Only transition FULL -> OPEN; preserve active IN_PROGRESS or COMPLETED states
+    if (shouldReopen || turnPatch) {
+      await tx.gameSession.update({
+        where: { id },
+        data: {
+          ...(shouldReopen ? { status: 'OPEN' } : {}),
+          ...(turnPatch ? { gameState: turnPatch.updatedGameState } : {}),
+        },
+      });
+    }
   });
 
-  // Re-open session if it was previously marked FULL
-  await prisma.gameSession.update({
-    where: { id },
-    data: { status: 'OPEN' },
-  });
-
-  getIO()?.to(`session:${id}`).emit('session:playerLeft', {
+  const room = getIO()?.to(`session:${id}`);
+  room?.emit('session:playerLeft', {
     userId,
     timestamp: new Date().toISOString(),
   });
+
+  if (turnPatch) {
+    if (turnPatch.nextTurn) {
+      room?.emit('game:turnChanged', {
+        sessionId: id,
+        turn: turnPatch.nextTurn,
+        advancedBy: userId,
+        reason: 'PLAYER_LEFT',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    room?.emit('game:stateChanged', {
+      gameState: turnPatch.updatedGameState,
+      updatedBy: userId,
+      timestamp: new Date().toISOString(),
+    });
+  }
 
   res.json({ message: 'You have left the session.' });
 }
@@ -157,6 +292,7 @@ export async function kickParticipant(req: Request, res: Response): Promise<void
 
   const session = await prisma.gameSession.findUnique({
     where: { id: sessionId },
+    select: { id: true, hostId: true, status: true, gameState: true },
   });
 
   if (!session) {
@@ -198,30 +334,55 @@ export async function kickParticipant(req: Request, res: Response): Promise<void
     return;
   }
 
-  await prisma.sessionParticipant.delete({
-    where: {
-      sessionId_userId: {
-        sessionId,
-        userId: targetUserId,
+  const shouldReopen = session.status === 'FULL';
+  const turnPatch = removeUserFromTurnState(session.gameState, targetUserId);
+
+  await prisma.$transaction(async (tx) => {
+    await tx.sessionParticipant.delete({
+      where: {
+        sessionId_userId: {
+          sessionId,
+          userId: targetUserId,
+        },
       },
-    },
+    });
+
+    if (shouldReopen || turnPatch) {
+      await tx.gameSession.update({
+        where: { id: sessionId },
+        data: {
+          ...(shouldReopen ? { status: 'OPEN' } : {}),
+          ...(turnPatch ? { gameState: turnPatch.updatedGameState } : {}),
+        },
+      });
+    }
   });
 
-  // If the session was previously marked FULL, re-open it since a spot was freed
-  if (session.status === 'FULL') {
-    await prisma.gameSession.update({
-      where: { id: sessionId },
-      data: { status: 'OPEN' },
-    });
-  }
-
   // Broadcast real-time kick event to the session room
-  getIO()?.to(`session:${sessionId}`).emit('session:playerKicked', {
+  const room = getIO()?.to(`session:${sessionId}`);
+  room?.emit('session:playerKicked', {
     userId: targetUserId,
     username: participant.user.username,
     kickedBy: currentUserId,
     timestamp: new Date().toISOString(),
   });
+
+  if (turnPatch) {
+    if (turnPatch.nextTurn) {
+      room?.emit('game:turnChanged', {
+        sessionId,
+        turn: turnPatch.nextTurn,
+        advancedBy: currentUserId,
+        reason: 'PLAYER_KICKED',
+        timestamp: new Date().toISOString(),
+      });
+    }
+    room?.emit('game:stateChanged', {
+      gameState: turnPatch.updatedGameState,
+      updatedBy: currentUserId,
+      timestamp: new Date().toISOString(),
+    });
+  }
 
   res.json({
     message: `Player ${participant.user.username} has been removed from the session.`,
@@ -318,5 +479,3 @@ export async function transferHost(
     newHostUsername: targetParticipant.user.username,
   });
 }
-
-

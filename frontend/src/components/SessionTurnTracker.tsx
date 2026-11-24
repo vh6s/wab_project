@@ -1,20 +1,24 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { api, ApiError } from '../lib/api'
-import type { SessionTurnResponse } from '../types/api'
+import type { SessionTurnResponse, SessionTurnState } from '../types/api'
 
 interface SessionTurnTrackerProps {
   sessionId: string
+  currentUserId?: string
   isHost: boolean
   isParticipant: boolean
   isPaused?: boolean
+  externalTurn?: SessionTurnState
   onTogglePause?: () => void
 }
 
 export function SessionTurnTracker({
   sessionId,
+  currentUserId,
   isHost,
   isParticipant: _isParticipant,
   isPaused: propIsPaused,
+  externalTurn,
   onTogglePause,
 }: SessionTurnTrackerProps) {
   const [turnData, setTurnData] = useState<SessionTurnResponse | null>(null)
@@ -45,13 +49,21 @@ export function SessionTurnTracker({
 
   useEffect(() => {
     fetchTurn()
-
-    const interval = setInterval(() => {
-      fetchTurn()
-    }, 3000)
-
-    return () => clearInterval(interval)
   }, [fetchTurn])
+
+  // Sync live updates delivered over Socket.IO without periodic HTTP polling
+  useEffect(() => {
+    if (!externalTurn) return
+    setTurnData((prev) => {
+      if (!prev) return prev
+      return {
+        ...prev,
+        turn: externalTurn,
+        isMyTurn: currentUserId ? externalTurn.currentUserId === currentUserId : prev.isMyTurn,
+        currentRound: externalTurn.roundNumber,
+      }
+    })
+  }, [externalTurn, currentUserId])
 
   // Turn timer ticker (freezes when isPaused is true)
   useEffect(() => {
@@ -341,17 +353,15 @@ export function SessionTurnTracker({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {turn.turnOrder.map((player, idx) => {
             const isActive = player.userId === turn.currentUserId
-            return (
-              <div
-                key={player.userId}
-                onClick={() => isHost && !isActive && !isPaused && handleSelectPlayerTurn(player.userId)}
-                className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
-                  isActive
-                    ? 'border-amber-400 bg-amber-500/20 text-white shadow-md shadow-amber-500/10 ring-1 ring-amber-400/40'
-                    : 'border-slate-800 bg-slate-800/40 text-slate-400 hover:border-slate-700'
-                } ${isHost && !isActive && !isPaused ? 'cursor-pointer hover:bg-slate-800' : ''}`}
-                title={isHost && !isActive ? 'Kliknutím předáte tah tomuto hráči' : undefined}
-              >
+            const canSelect = isHost && !isActive && !isPaused
+            const baseClass = `flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
+              isActive
+                ? 'border-amber-400 bg-amber-500/20 text-white shadow-md shadow-amber-500/10 ring-1 ring-amber-400/40'
+                : 'border-slate-800 bg-slate-800/40 text-slate-400 hover:border-slate-700'
+            }`
+
+            const innerContent = (
+              <>
                 <span className={`text-[10px] font-bold ${isActive ? 'text-amber-400' : 'text-slate-500'}`}>
                   {idx + 1}.
                 </span>
@@ -361,6 +371,23 @@ export function SessionTurnTracker({
                 {isActive && (
                   <span className={`flex h-2 w-2 rounded-full ${isPaused ? 'bg-slate-400' : 'bg-amber-400'}`} />
                 )}
+              </>
+            )
+
+            return canSelect ? (
+              <button
+                key={player.userId}
+                type="button"
+                onClick={() => handleSelectPlayerTurn(player.userId)}
+                disabled={advancing}
+                className={`${baseClass} cursor-pointer hover:bg-slate-800 disabled:opacity-50`}
+                title="Kliknutím předáte tah tomuto hráči"
+              >
+                {innerContent}
+              </button>
+            ) : (
+              <div key={player.userId} className={baseClass}>
+                {innerContent}
               </div>
             )
           })}

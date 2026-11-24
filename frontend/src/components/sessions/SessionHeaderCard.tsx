@@ -62,29 +62,49 @@ export function SessionHeaderCard({
   const statusLabel =
     session.status === 'OPEN'
       ? 'Otevřený'
+      : session.status === 'FULL'
+      ? 'Plně obsazeno'
       : session.status === 'IN_PROGRESS'
       ? session.gameState?.isPaused
         ? 'Pozastaveno'
         : 'Probíhá'
+      : session.status === 'CANCELLED'
+      ? 'Zrušeno'
       : 'Dokončeno'
 
   const statusColor =
     session.status === 'OPEN'
       ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+      : session.status === 'FULL'
+      ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
       : session.status === 'IN_PROGRESS'
       ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+      : session.status === 'CANCELLED'
+      ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
       : 'bg-slate-800 text-slate-300 border-slate-700'
 
   const rawState = (session.gameState?.pluginState ?? session.gameState ?? {}) as Record<string, unknown>
-  const farkleState = (rawState.kcd_farkle ?? rawState) as Record<string, unknown>
-  const roundNumber = Number(farkleState.round ?? session.gameState?.roundNumber ?? 1)
-  const activePlayerId = String(farkleState.activePlayerId ?? session.gameState?.currentTurnUserId ?? session.hostId ?? '')
+  const nestedPluginState = (rawState.kcd_farkle ?? rawState) as Record<string, unknown>
+  const roundNumber = Number(
+    session.gameState?.turn?.roundNumber ??
+      nestedPluginState.round ??
+      session.gameState?.roundNumber ??
+      1
+  )
+  const activePlayerId = String(
+    session.gameState?.turn?.currentUserId ??
+      nestedPluginState.activePlayerId ??
+      session.gameState?.currentTurnUserId ??
+      session.hostId ??
+      ''
+  )
   const activeParticipant = session.participants?.find((p) => p.userId === activePlayerId)
   const activePlayerLabel =
     activePlayerId === currentUserId
       ? 'Vy'
       : activeParticipant?.user?.username || session.host?.username || 'Hráč'
-  const targetScore = Number(farkleState.targetScore ?? 4000)
+  const rawTarget = rawState.targetScore ?? nestedPluginState.targetScore
+  const targetScore = typeof rawTarget === 'number' && rawTarget > 0 ? rawTarget : null
 
   return (
     <header className="rounded-2xl border border-slate-800/80 bg-[#0d111a] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -122,10 +142,12 @@ export function SessionHeaderCard({
           <span>Na tahu</span>
           <strong className="font-bold text-white">{activePlayerLabel}</strong>
         </div>
-        <div className="pl-3 flex items-center gap-1.5 text-slate-400">
-          <span>Cíl</span>
-          <strong className="font-bold text-slate-200">{targetScore.toLocaleString('cs-CZ')}</strong>
-        </div>
+        {targetScore !== null && (
+          <div className="pl-3 flex items-center gap-1.5 text-slate-400">
+            <span>Cíl</span>
+            <strong className="font-bold text-slate-200">{targetScore.toLocaleString('cs-CZ')}</strong>
+          </div>
+        )}
       </div>
 
       {/* Right: Call toggle + Primary CTA + Sidebar toggle + Menu */}
@@ -152,7 +174,7 @@ export function SessionHeaderCard({
           <Link to="/login" className="rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400">
             Přihlásit se
           </Link>
-        ) : isHost && session.status === 'OPEN' ? (
+        ) : isHost && (session.status === 'OPEN' || session.status === 'FULL') ? (
           <button
             type="button"
             disabled={actionLoading}

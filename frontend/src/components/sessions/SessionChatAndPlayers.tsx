@@ -46,12 +46,17 @@ export function SessionChatAndPlayers({
   }, [messages.length])
 
   const rawState = (session.gameState?.pluginState ?? session.gameState ?? {}) as Record<string, unknown>
-  const farkleState = (rawState.kcd_farkle ?? rawState) as Record<string, unknown>
-  const pluginScores = (farkleState.scores ?? rawState.scores ?? {}) as Record<string, number>
+  const nestedPluginState = (rawState.kcd_farkle ?? rawState) as Record<string, unknown>
+  const pluginScores = (nestedPluginState.scores ?? rawState.scores ?? {}) as Record<string, number>
   const activePlayerId = String(
-    farkleState.activePlayerId ?? session.gameState?.currentTurnUserId ?? session.hostId ?? ''
+    session.gameState?.turn?.currentUserId ??
+      nestedPluginState.activePlayerId ??
+      session.gameState?.currentTurnUserId ??
+      session.hostId ??
+      ''
   )
-  const targetScore = Number(farkleState.targetScore ?? 4000)
+  const rawTarget = nestedPluginState.targetScore ?? rawState.targetScore
+  const targetScore = typeof rawTarget === 'number' && rawTarget > 0 ? rawTarget : null
 
   const handleCopyInvite = () => {
     if (typeof window !== 'undefined' && navigator.clipboard) {
@@ -83,7 +88,10 @@ export function SessionChatAndPlayers({
           {session.participants?.map((p, idx) => {
             const isActive = p.userId === activePlayerId
             const score = pluginScores[p.userId] ?? p.score ?? 0
-            const progressPct = Math.min(100, Math.max(0, Math.round((Number(score) / targetScore) * 100)))
+            const progressPct =
+              targetScore !== null
+                ? Math.min(100, Math.max(0, Math.round((Number(score) / targetScore) * 100)))
+                : null
             const avatarColor = isActive ? AVATAR_COLORS[0] : AVATAR_COLORS[idx % AVATAR_COLORS.length]
 
             return (
@@ -113,12 +121,14 @@ export function SessionChatAndPlayers({
                           </span>
                         )}
                       </div>
-                      <div className="mt-1.5 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-amber-500 transition-all"
-                          style={{ width: `${Math.max(progressPct, Number(score) > 0 ? 8 : 0)}%` }}
-                        />
-                      </div>
+                      {progressPct !== null && (
+                        <div className="mt-1.5 h-1 w-full rounded-full bg-slate-800 overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-amber-500 transition-all"
+                            style={{ width: `${Math.max(progressPct, Number(score) > 0 ? 8 : 0)}%` }}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
 

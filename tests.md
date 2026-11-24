@@ -124,6 +124,8 @@ Tato testovací sada ověřuje zakládání herních stolů, připojování plug
 | 25 | `/api/sessions/:id/finish` | `POST` | **`200 OK` / `403 Forbidden`** | Ukončení hry | Hostitel ukončí hru, stav stolu se přepne na `COMPLETED`, nastaví se `endTime` a uloží se bodové skóre a příznak `isWinner` pro jednotlivé hráče (`200 OK`). Běžný hráč hru ukončit nemůže (`403 Forbidden`). |
 | 26 | `/api/sessions/:id` | `DELETE` | **`200 OK` / `403` / `404`** | Smazání stolu | Běžný hráč nemůže stůl smazat (`403 Forbidden`). Hostitel stůl úspěšně smaže (`200 OK`) a následný dotaz na stůl vrátí `404 Not Found`. |
 | 27 | **End-to-End Scénář** | `POST` / `PATCH` | **`201` -> `400` -> `200` -> `201` -> `200`** | Kompletní E2E průchod | 1. Hráč vytvoří plugin (`201`, `PENDING`)<br>2. Pokus založit stůl s `PENDING` pluginem je zablokován (`400`)<br>3. Admin v auditu upraví kód pluginu (`200`) a schválí jej (`200`, `APPROVED`)<br>4. Hráč založí stůl se schváleným pluginem (`201`)<br>5. Připojí se spoluhráč (`201`), odehrají partii se změnou stavu (`200`) a zapíší konečné výsledky (`200`, `COMPLETED`). |
+| 28 | `/api/sessions` & `/:id` | `POST` / `GET` | **`201` / `200 OK`** | Soukromí (DTO) | Založení i detail herního stolu neprozradí soukromý `host.email` ostatním uživatelům (`host.email` je `undefined`). |
+| 29 | `/api/sessions/:id/leave` | `POST` | **`200 OK`** | Stav & Tahy | Odchod hráče z rozehrané partie (`IN_PROGRESS`) zachová stav `IN_PROGRESS` (neshodí jej zpět na `OPEN`) a bezpečně odstraní odcházejícího hráče z `turn.turnOrder`. |
 
 ---
 
