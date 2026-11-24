@@ -32,7 +32,7 @@ All code must strictly follow industry-standard software engineering principles:
 ### 2.1 No Technical or Developer Details in the User Interface
 - **NEVER** expose internal developer, architectural, or technical jargon in user-facing text, page headings, subheadings, labels, tooltips, or error messages. This strictly prohibits:
   - API endpoint paths or HTTP methods (e.g., `GET /api/games`, `POST /api/...`, `404`, `500 Internal Server Error`).
-  - Names of backend tools, databases, ORMs, or frameworks (e.g., `Prisma`, `Express`, `PostgreSQL`, `REST API`, `Docker`, `Seed`, `JWT`, `TanStack`).
+  - Names of backend tools, databases, ORMs, auth providers, or frameworks (e.g., `Prisma`, `Express`, `PostgreSQL`, `REST API`, `Docker`, `Seed`, `JWT`, `Keycloak`, `OIDC`, `OAuth`, `SSO`, `JWKS`, `TanStack`).
   - Terminal or shell commands (e.g., `npm run db:seed:...`, `npm run dev`).
   - Raw stack traces, database constraint error codes (e.g., `P2002`), or raw JSON dumps.
 - All text in the UI must remain natural, clean, friendly, and intended strictly for the end user (board game players and club/venue operators).
@@ -54,8 +54,9 @@ All code must strictly follow industry-standard software engineering principles:
 
 ### 3.1 Directory & Module Boundaries
 Keep frontend logic cleanly separated into strict domain responsibilities:
-- `src/lib/api.ts`: All HTTP/API requests, Axios/Fetch instances, and request/response interceptors. **Never call `fetch()` or `axios` directly inside a React component.**
-- `src/context/AuthContext.tsx`: Authentication state, user session lifecycle, and auth-related helper methods.
+- `src/lib/api.ts`: All HTTP/API requests, Fetch wrapper, automatic pre-request Keycloak token refresh (`setTokenRefresher`), and error handling. **Never call `fetch()` or `axios` directly inside a React component.**
+- `src/lib/keycloak.ts`: Singleton `keycloak-js` OIDC client configuration (`boardgames` realm, `deskoverz-frontend` public client, PKCE `S256`).
+- `src/context/AuthContext.tsx`: Keycloak SSO session lifecycle (`check-sso`), automatic token refresh, `GET /api/auth/me` profile sync, and `login()` / `register()` / `logout()` helpers.
 - `src/types/`: Shared TypeScript interfaces, types, and DTO definitions.
 - `src/components/ui/`: Reusable, stateless, generic UI primitives (Buttons, Inputs, Modals, Cards, Badges).
 - `src/components/`: Domain-specific feature components (e.g., game cards, session booking forms).
@@ -123,10 +124,14 @@ Never mix HTTP handling, business logic, and database queries in a single functi
 ## 6. Security Standards
 
 - **Input Validation & Sanitization:** Trust nothing from the client. Validate all incoming `req.body`, `req.query`, and `req.params` on the backend using schema validation (e.g., `Zod`) before executing logic.
-- **Authentication & Authorization (RBAC):**
-  - Verify JWT / session validity on all protected endpoints.
-  - Always enforce ownership and role checks on the backend (e.g., verifying that a user editing a club event is actually the owner/operator of that club or the creator of the session). **Hiding a button in the React UI is not security.**
-- **Environment Variables:** Never hardcode secrets, API keys, JWT secrets, or database URLs in source files. Access them exclusively via validated environment configurations.
+- **Keycloak OIDC Authentication & Authorization (RBAC):**
+  - **Exclusively Keycloak Auth (No Local Passwords):** Never re-introduce local email/password login or registration forms on the frontend or password-based `/api/auth/login` and `/api/auth/register` endpoints on the backend. All sign-in, sign-up, and sign-out flows must delegate to Keycloak via `useAuth()` (`login()`, `register()`, `logout()`).
+  - **Unified Backend Verification & JIT Sync:** Protect all private REST endpoints using `authenticate`, `optionalAuthenticate`, and `requireRole(...)` from `backend/src/middlewares/auth.ts`, and authenticate WebSocket connections via `authenticateAndSyncUser()` from `backend/src/services/keycloak-auth.service.ts`. Never write custom `jwt.verify()` logic in controllers or routes.
+  - **JWKS & Client Validation:** Production/development tokens are verified against Keycloak's remote JWKS endpoint (`jose`) with strict `issuer` and `azp` (`KEYCLOAK_CLIENT_ID`) validation. In Vitest (`NODE_ENV="test"`), `verifyAccessToken()` deterministically validates test tokens so integration tests stay fast and isolated without needing a live Keycloak server.
+  - **Nullable `passwordHash` & `keycloakId` Compatibility:** Users provisioned Just-In-Time (JIT) from Keycloak have `keycloakId = sub` and `passwordHash = null`. Never assume `user.passwordHash` is non-null or require local password verification for user actions (such as account deletion or profile changes).
+  - **Roles, Realm Sync & Bans:** Roles (`USER`, `BUSINESS_OWNER`, `BUSINESS_EMPLOYEE`, `ADMIN`) are mapped from Keycloak `realm_access.roles` into PostgreSQL. When introducing new roles or development demo accounts, keep `keycloak/realm-export.json` and `backend/prisma/seeds/` in sync. Always enforce ownership, role checks (`requireRole`), and local ban status (`isBanned`) on the backend. **Hiding a button in the React UI is not security.**
+  - **Token Freshness Across REST & Socket.IO:** Frontend HTTP calls must go through `src/lib/api.ts` (which refreshes expiring Keycloak tokens via `setTokenRefresher`), and any new Socket.IO client must pass a dynamic auth callback `auth: (cb) => cb({ token: api.getToken() })` so reconnects always send the latest refreshed access token.
+- **Environment Variables:** Never hardcode secrets, API keys, JWT secrets, Keycloak URLs/realms, or database URLs in source files. Access them exclusively via validated environment configurations.
 - **Sandboxed Mini Apps Isolation:** Untrusted community Mini Apps run in a strictly isolated `iframe` (`sandbox="allow-scripts allow-forms"`, strictly no `allow-same-origin`, CSP `connect-src 'none'`) communicating only via the sanitized `window.Deskoverz` postMessage bridge. Never bypass or loosen these sandbox boundaries.
 
 ---
@@ -189,5 +194,6 @@ When executing any user prompt, the AI Agent must follow this exact workflow:
    - [ ] Are loading, empty, and error states handled gracefully with friendly user copy?
    - [ ] Is there any duplicated code that violates DRY?
    - [ ] Are there any `any` types or unhandled Promise rejections?
+   - [ ] Are all new protected endpoints, WebSocket handlers, and frontend auth actions compatible with Keycloak OIDC (using `authenticate` / `authenticateAndSyncUser`, handling nullable `passwordHash`, dynamic Socket.IO token callback, no local password forms, and no Keycloak/OIDC/JWT jargon in the UI)?
    - [ ] Are third-party Mini Apps rendered exclusively within the secure, isolated `MiniAppSandbox`?
    - [ ] Does `npm run build` pass with zero errors?

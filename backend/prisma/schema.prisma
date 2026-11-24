@@ -18,9 +18,10 @@ model Role {
 /// Registered user account
 model User {
   id           String   @id @default(uuid())
+  keycloakId   String?  @unique
   email        String   @unique
   username     String   @unique
-  passwordHash String
+  passwordHash String?
   roleId       String
   role         Role     @relation(fields: [roleId], references: [id])
   avatarUrl    String?

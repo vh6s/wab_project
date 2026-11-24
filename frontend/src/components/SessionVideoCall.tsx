@@ -215,10 +215,9 @@ export function SessionVideoCall({
         localVideoRef.current.srcObject = stream
       }
 
-      // Connect to Socket.io signaling
-      const token = api.getToken()
+      // Connect to Socket.io signaling with dynamic token provider for reconnects
       const socket = io('http://localhost:4000', {
-        auth: { token },
+        auth: (cb) => cb({ token: api.getToken() }),
         transports: ['websocket', 'polling'],
       })
       socketRef.current = socket

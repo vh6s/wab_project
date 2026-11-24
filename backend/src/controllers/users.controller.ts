@@ -130,9 +130,13 @@ export async function deleteMyAccount(req: Request, res: Response): Promise<void
     return;
   }
 
-  // Optional password confirmation if supplied in body
+  // Optional password confirmation only when a local passwordHash exists
   const { password } = req.body || {};
   if (password && typeof password === 'string') {
+    if (!user.passwordHash) {
+      res.status(400).json({ error: 'Password verification is not available for externally authenticated accounts.' });
+      return;
+    }
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
       res.status(401).json({ error: 'Incorrect password. Account deletion aborted.' });

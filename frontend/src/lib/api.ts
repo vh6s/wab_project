@@ -13,9 +13,14 @@ export class ApiError extends Error {
 class ApiClient {
   private baseUrl: string
   private tokenKey = 'deskoverz_token'
+  private tokenRefresher: (() => Promise<string | null>) | null = null
 
   constructor(baseUrl = '/api') {
     this.baseUrl = baseUrl
+  }
+
+  setTokenRefresher(refresher: (() => Promise<string | null>) | null): void {
+    this.tokenRefresher = refresher
   }
 
   getToken(): string | null {
@@ -44,7 +49,7 @@ class ApiClient {
       ...(options.headers as Record<string, string>),
     }
 
-    const token = this.getToken()
+    const token = this.tokenRefresher ? await this.tokenRefresher() : this.getToken()
     if (token) {
       headers['Authorization'] = `Bearer ${token}`
     }

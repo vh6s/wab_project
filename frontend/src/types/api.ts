@@ -9,12 +9,6 @@ export interface User {
   updatedAt: string
 }
 
-export interface AuthResponse {
-  message: string
-  user: User
-  token: string
-}
-
 export interface Game {
   id: string
   bggId?: number | null

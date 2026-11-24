@@ -55,15 +55,17 @@ npm -v    # Should print "11.x.x"
 
 ## 🚀 Initial Setup (Step-by-Step)
 
-### 1. Start the PostgreSQL Database
-Spin up the PostgreSQL database container defined in `compose.yaml`:
+### 1. Start PostgreSQL & Keycloak
+Spin up the PostgreSQL database and preconfigured Keycloak OIDC server defined in `compose.yaml`:
 ```bash
 docker compose up -d
 ```
-> Verify the container is running:
+> Verify the containers are running:
 > ```bash
 > docker ps
 > ```
+
+Keycloak automatically imports the **`boardgames`** realm from `keycloak/realm-export.json` on startup, including the `deskoverz-frontend` OIDC client and pre-configured demo accounts (password: `Password123`).
 
 ### 2. Configure Environment Variables (Backend)
 Create the `.env` configuration file in the `backend/` folder from the template:
@@ -76,6 +78,9 @@ Ensure the values in `backend/.env` match your Docker configuration in `compose.
 DATABASE_URL="postgresql://postgres:password@localhost:5432/boardgames?schema=public"
 JWT_SECRET="your-generated-256-bit-key-here"
 PORT=4000
+KEYCLOAK_URL="http://localhost:8080"
+KEYCLOAK_REALM="boardgames"
+KEYCLOAK_CLIENT_ID="deskoverz-frontend"
 ```
 
 ### 3. Install Dependencies
@@ -172,6 +177,7 @@ If you prefer separate terminal windows:
 | **Swagger Docs** | [http://localhost:4000/api-docs](http://localhost:4000/api-docs) | Interactive Swagger UI API documentation |
 | **Health Check** | [http://localhost:4000/api/health](http://localhost:4000/api/health) | API health check status |
 | **PostgreSQL** | `localhost:5432` | Database (`user: postgres`, `password: password`) |
+| **Keycloak (OIDC)** | [http://localhost:8080](http://localhost:8080) | Identity Provider (Realm: `boardgames`, Admin: `admin` / `admin`) |
 | **Prisma Studio** | [http://localhost:5555](http://localhost:5555) | Web UI database visualizer |
 
 ---

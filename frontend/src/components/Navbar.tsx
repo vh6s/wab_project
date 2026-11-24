@@ -15,7 +15,7 @@ import {
 } from './icons'
 
 export function Navbar() {
-  const { user, isAuthenticated, logout, isLoading } = useAuth()
+  const { user, isAuthenticated, login, register, logout, isLoading } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const navLinks = [
@@ -93,18 +93,20 @@ export function Navbar() {
             </div>
           ) : (
             <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
-              <Link
-                to="/login"
+              <button
+                type="button"
+                onClick={() => void login()}
                 className="rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors"
               >
                 Přihlášení
-              </Link>
-              <Link
-                to="/register"
+              </button>
+              <button
+                type="button"
+                onClick={() => void register()}
                 className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
               >
                 Registrace
-              </Link>
+              </button>
             </div>
           )}
         </div>
@@ -177,20 +179,26 @@ export function Navbar() {
               </div>
             ) : (
               <div className="grid grid-cols-2 gap-2.5 pt-2">
-                <Link
-                  to="/login"
-                  onClick={() => setMobileMenuOpen(false)}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    void login()
+                  }}
                   className="flex items-center justify-center rounded-xl border border-slate-700 bg-slate-900 py-2.5 text-sm font-semibold text-slate-200"
                 >
                   Přihlásit se
-                </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setMobileMenuOpen(false)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false)
+                    void register()
+                  }}
                   className="flex items-center justify-center rounded-xl bg-slate-800 py-2.5 text-sm font-semibold text-white"
                 >
                   Registrace
-                </Link>
+                </button>
               </div>
             )}
           </div>

@@ -1,11 +1,9 @@
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import type { Server as HTTPServer } from 'http';
-import jwt from 'jsonwebtoken';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
+import { authenticateAndSyncUser } from '../services/keycloak-auth.service.js';
 import type { AuthUser } from '../types/express.d.ts';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
 
 let io: SocketIOServer | null = null;
 
@@ -63,19 +61,30 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
     },
   });
 
-  // Middleware: Authenticate socket connections using JWT token
-  io.use((socket, next) => {
+  // Middleware: Authenticate socket connections using Bearer token (Keycloak OIDC / test JWT)
+  io.use(async (socket, next) => {
     const token =
       socket.handshake.auth?.token ||
       socket.handshake.headers?.authorization?.replace('Bearer ', '');
 
-    if (!token) {
+    if (!token || typeof token !== 'string') {
       return next(new Error('Authentication error: Missing JWT token.'));
     }
 
     try {
-      const decoded = jwt.verify(token, JWT_SECRET) as AuthUser;
-      socket.data.user = decoded;
+      const resolvedUser = await authenticateAndSyncUser(token);
+      if (!resolvedUser) {
+        return next(new Error('Authentication error: User account no longer exists.'));
+      }
+      if (resolvedUser.isBanned) {
+        return next(new Error('Authentication error: Account suspended.'));
+      }
+
+      socket.data.user = {
+        id: resolvedUser.id,
+        email: resolvedUser.email,
+        role: resolvedUser.role,
+      };
       next();
     } catch (_err) {
       return next(new Error('Authentication error: Invalid or expired token.'));

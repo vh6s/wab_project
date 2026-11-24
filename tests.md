@@ -21,6 +21,7 @@ Testovací infrastruktura je navržena podle vzoru ze zadání předmětu a stan
 | [`backend/test/helpers.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/helpers.ts) | Pomocné tovární funkce (`createTestUser`, `createTestGame`, `createTestPlugin`, `createTestSession`) pro rychlou přípravu testovacích dat a generování platných JWT tokenů (`Authorization: Bearer <token>`) pro role `USER` i `ADMIN`. |
 | [`backend/test/integration/plugins.test.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/integration/plugins.test.ts) | Integrační testy pro vytváření herních pluginů, veřejný katalog, kontrolu přístupu a administrátorský audit/schvalování. |
 | [`backend/test/integration/sessions.test.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/integration/sessions.test.ts) | Integrační testy pro zakládání herních stolů, připojování/odpojování hráčů, správu kapacity, předávání hostitelství, správu tahů, chat, ukončení hry a kompletní E2E scénář. |
+| [`backend/test/integration/auth-keycloak.test.ts`](file:///home/endurovojta173/Github/wab_zs2026-2027_xpes/backend/test/integration/auth-keycloak.test.ts) | Integrační testy pro Keycloak OIDC autentizaci, automatické vytváření uživatelů v PostgreSQL (JIT provisioning), párování seedovaných účtů podle e-mailu a mapování rolí. |
 
 ---
 
@@ -161,3 +162,19 @@ Tato sada ověřuje inzeráty deskových her, filtrování a upozornění podle 
 | 7 | `/api/bazaar/:id` | `PATCH` | **`200` / `403` / `404`** | Vlastnictví | Úprava jen vlastního inzerátu. |
 | 8 | `/api/bazaar/:id` | `DELETE` | **`204` / `403`** | Vlastnictví a admin | Smazat může autor nebo administrátor. |
 | 9 | `/api/bazaar/alerts` | `GET` | **`200`** | Upozornění | Inzeráty her z wishlistu od jiných prodejců. |
+
+---
+
+## 7. Přehled testů: Keycloak OIDC autentizace a JIT synchronizace (`auth-keycloak.test.ts`)
+
+Tato sada ověřuje integraci s Keycloak OIDC tokeny, automatické vytváření a párování uživatelů v PostgreSQL a mapování rolí z claimu `realm_access.roles`.
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace / Scénář |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/auth/me` | `GET` | **`200 OK`** | JIT Provisioning | První přihlášení nového Keycloak uživatele automaticky založí záznam v PostgreSQL (`keycloakId = sub`, `passwordHash = null`) a vrátí profil. |
+| 2 | `/api/auth/me` | `GET` | **`200 OK`** | Párování účtu | Existující uživatel ze seedu se stejným e-mailem (case-insensitive) se automaticky propojí s `keycloakId` bez vzniku duplicity. |
+| 3 | `/api/auth/me` | `GET` | **`200 OK`** | Kolize jména | Pokud má nový Keycloak uživatel shodné `preferred_username` jako jiný existující uživatel, automaticky se vygeneruje unikátní varianta jména. |
+| 4 | `/api/auth/me` & `/api/admin/plugins` | `GET` | **`200 OK`** | Mapování rolí (RBAC) | Role `BUSINESS_OWNER` a `ADMIN` z Keycloak claimu `realm_access.roles` se propíšou do databáze a odemknou administrátorské endpointy. |
+| 5 | `/api/auth/me` | `GET` | **`401 Unauthorized`** | Bezpečnost | Odmítnutí požadavku bez tokenu, s falešně podepsaným tokenem nebo s expirovaným tokenem. |
+| 6 | `/api/auth/me` | `GET` | **`403 Forbidden`** | Ban kontrola | Uživatel zabanovaný v lokální databázi (`isBanned: true`) je zablokován i s platným Keycloak tokenem. |
+| 7 | `/api/auth/me` | `DELETE` | **`200 OK`** | Smazání účtu | Uživatel založený přes Keycloak (`passwordHash: null`) může smazat svůj účet bez zadání lokálního hesla. |

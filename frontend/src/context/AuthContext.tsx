@@ -7,77 +7,210 @@ import {
   type ReactNode,
 } from 'react'
 import { api, ApiError } from '../lib/api'
-import type { User, AuthResponse } from '../types/api'
+import { initKeycloak, keycloak } from '../lib/keycloak'
+import type { User } from '../types/api'
 
 interface AuthContextType {
   user: User | null
   token: string | null
   isAuthenticated: boolean
   isLoading: boolean
-  login: (email: string, password: string) => Promise<void>
-  register: (email: string, username: string, password: string, role?: string) => Promise<void>
+  authError: string | null
+  login: (redirectUri?: string) => Promise<void>
+  register: (redirectUri?: string) => Promise<void>
   logout: () => void
   refreshUser: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 
+function getDefaultRedirectUri(customUri?: string): string {
+  if (customUri) return customUri
+  const path = window.location.pathname
+  if (path === '/login' || path === '/register') {
+    return `${window.location.origin}/`
+  }
+  return window.location.href
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
-  const [token, setToken] = useState<string | null>(() => api.getToken())
+  const [token, setToken] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState<boolean>(true)
+  const [authError, setAuthError] = useState<string | null>(null)
 
-  const refreshUser = useCallback(async () => {
-    const currentToken = api.getToken()
-    if (!currentToken) {
+  const syncUserProfile = useCallback(async () => {
+    const activeToken = keycloak.token || api.getToken()
+    if (!activeToken) {
+      api.setToken(null)
+      setToken(null)
       setUser(null)
-      setIsLoading(false)
       return
     }
+
+    api.setToken(activeToken)
+    setToken(activeToken)
 
     try {
       const data = await api.get<{ user: User }>('/auth/me')
       setUser(data.user)
+      setAuthError(null)
     } catch (err) {
-      // If token expired or invalid, clear it
+      if (err instanceof ApiError && err.status === 403) {
+        setAuthError('Váš účet byl pozastaven administrátorem.')
+      } else {
+        setAuthError('Nepodařilo se načíst uživatelský profil.')
+      }
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         api.setToken(null)
         setToken(null)
         setUser(null)
       }
-    } finally {
-      setIsLoading(false)
     }
   }, [])
 
+  const refreshUser = useCallback(async () => {
+    if (keycloak.authenticated) {
+      try {
+        await keycloak.updateToken(60)
+      } catch {
+        // Ignore refresh error here; /auth/me handles unauthorized state
+      }
+    }
+    await syncUserProfile()
+  }, [syncUserProfile])
+
   useEffect(() => {
-    refreshUser()
-  }, [refreshUser])
+    let isMounted = true
 
-  const login = async (email: string, password: string) => {
-    const data = await api.post<AuthResponse>('/auth/login', { email, password })
-    api.setToken(data.token)
-    setToken(data.token)
-    setUser(data.user)
-  }
-
-  const register = async (email: string, username: string, password: string, role = 'USER') => {
-    const data = await api.post<AuthResponse>('/auth/register', {
-      email,
-      username,
-      password,
-      role,
+    api.setTokenRefresher(async () => {
+      if (!keycloak.authenticated) {
+        return api.getToken()
+      }
+      try {
+        await keycloak.updateToken(30)
+        if (keycloak.token) {
+          api.setToken(keycloak.token)
+          if (isMounted) {
+            setToken(keycloak.token)
+          }
+          return keycloak.token
+        }
+      } catch {
+        if (isMounted) {
+          api.setToken(null)
+          setToken(null)
+          setUser(null)
+        }
+        return null
+      }
+      return keycloak.token ?? null
     })
-    api.setToken(data.token)
-    setToken(data.token)
-    setUser(data.user)
-  }
 
-  const logout = () => {
+    keycloak.onTokenExpired = () => {
+      keycloak
+        .updateToken(60)
+        .then((refreshed) => {
+          if (refreshed && keycloak.token && isMounted) {
+            api.setToken(keycloak.token)
+            setToken(keycloak.token)
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            api.setToken(null)
+            setToken(null)
+            setUser(null)
+          }
+        })
+    }
+
+    keycloak.onAuthRefreshSuccess = () => {
+      if (keycloak.token && isMounted) {
+        api.setToken(keycloak.token)
+        setToken(keycloak.token)
+      }
+    }
+
+    keycloak.onAuthLogout = () => {
+      if (isMounted) {
+        api.setToken(null)
+        setToken(null)
+        setUser(null)
+      }
+    }
+
+    initKeycloak()
+      .then(async (authenticated) => {
+        if (!isMounted) return
+
+        if (authenticated && keycloak.token) {
+          await syncUserProfile()
+        } else {
+          api.setToken(null)
+          setToken(null)
+          setUser(null)
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          api.setToken(null)
+          setToken(null)
+          setUser(null)
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setIsLoading(false)
+        }
+      })
+
+    const refreshInterval = window.setInterval(() => {
+      if (keycloak.authenticated) {
+        keycloak
+          .updateToken(60)
+          .then((refreshed) => {
+            if (refreshed && keycloak.token && isMounted) {
+              api.setToken(keycloak.token)
+              setToken(keycloak.token)
+            }
+          })
+          .catch(() => {
+            // Token refresh will prompt re-login on next protected request
+          })
+      }
+    }, 30000)
+
+    return () => {
+      isMounted = false
+      api.setTokenRefresher(null)
+      window.clearInterval(refreshInterval)
+    }
+  }, [syncUserProfile])
+
+  const login = useCallback(async (redirectUri?: string) => {
+    setAuthError(null)
+    await keycloak.login({
+      redirectUri: getDefaultRedirectUri(redirectUri),
+    })
+  }, [])
+
+  const register = useCallback(async (redirectUri?: string) => {
+    setAuthError(null)
+    await keycloak.register({
+      redirectUri: getDefaultRedirectUri(redirectUri),
+    })
+  }, [])
+
+  const logout = useCallback(() => {
     api.setToken(null)
     setToken(null)
     setUser(null)
-  }
+    setAuthError(null)
+    void keycloak.logout({
+      redirectUri: `${window.location.origin}/`,
+    })
+  }, [])
 
   return (
     <AuthContext.Provider
@@ -86,6 +219,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         isAuthenticated: !!user,
         isLoading,
+        authError,
         login,
         register,
         logout,
@@ -104,4 +238,3 @@ export function useAuth(): AuthContextType {
   }
   return context
 }
-

@@ -43,7 +43,7 @@ export function useSessionRealtime({
         : 'http://localhost:4000'
 
     const socket = io(socketUrl, {
-      auth: { token },
+      auth: (cb) => cb({ token: api.getToken() }),
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 5,
     })

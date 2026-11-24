@@ -1,13 +1,10 @@
 import type { Request, Response, NextFunction } from 'express';
-import jwt from 'jsonwebtoken';
-import { prisma } from '../db.js';
-import type { AuthUser } from '../types/express.d.ts';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
+import { authenticateAndSyncUser } from '../services/keycloak-auth.service.js';
 
 /**
- * Middleware that verifies the Bearer JWT token from the Authorization header.
- * Attaches the decoded user payload to req.user and verifies active account status.
+ * Middleware that verifies the Bearer token (Keycloak OIDC JWT in production/dev,
+ * or test token in test mode), synchronizes the user record in PostgreSQL,
+ * attaches `req.user`, and enforces account suspension checks.
  */
 export async function authenticate(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authHeader = req.headers.authorization;
@@ -24,35 +21,25 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   }
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as AuthUser;
-    req.user = payload;
+    const resolvedUser = await authenticateAndSyncUser(token);
 
-    // Check if the user exists, their live role, and whether banned
-    const userRecord = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: {
-        isBanned: true,
-        banReason: true,
-        role: { select: { name: true } },
-      },
-    });
-
-    if (!userRecord) {
+    if (!resolvedUser) {
       res.status(401).json({ error: 'User account no longer exists.' });
       return;
     }
 
-    if (userRecord.isBanned) {
+    if (resolvedUser.isBanned) {
       res.status(403).json({
         error: 'Your account has been suspended by an administrator.',
-        reason: userRecord.banReason || 'Violation of community guidelines.',
+        reason: resolvedUser.banReason || 'Violation of community guidelines.',
       });
       return;
     }
 
     req.user = {
-      ...payload,
-      role: userRecord.role?.name || payload.role,
+      id: resolvedUser.id,
+      email: resolvedUser.email,
+      role: resolvedUser.role,
     };
 
     next();
@@ -82,7 +69,7 @@ export function requireRole(...roles: string[]) {
 
 /**
  * Optional authentication middleware.
- * If a valid Bearer JWT token is provided, attaches the user payload to req.user.
+ * If a valid Bearer token is provided, synchronizes and attaches `req.user`.
  * If missing or invalid, proceeds as an unauthenticated guest without throwing 401.
  */
 export async function optionalAuthenticate(req: Request, _res: Response, next: NextFunction): Promise<void> {
@@ -99,19 +86,13 @@ export async function optionalAuthenticate(req: Request, _res: Response, next: N
   }
 
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as AuthUser;
-    const userRecord = await prisma.user.findUnique({
-      where: { id: payload.id },
-      select: {
-        isBanned: true,
-        role: { select: { name: true } },
-      },
-    });
+    const resolvedUser = await authenticateAndSyncUser(token);
 
-    if (userRecord && !userRecord.isBanned) {
+    if (resolvedUser && !resolvedUser.isBanned) {
       req.user = {
-        ...payload,
-        role: userRecord.role?.name || payload.role,
+        id: resolvedUser.id,
+        email: resolvedUser.email,
+        role: resolvedUser.role,
       };
     }
   } catch {
