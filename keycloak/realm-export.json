@@ -2,6 +2,12 @@
   "realm": "boardgames",
   "enabled": true,
   "displayName": "Deskoverz",
+  "loginTheme": "deskoverz",
+  "internationalizationEnabled": true,
+  "supportedLocales": [
+    "cs"
+  ],
+  "defaultLocale": "cs",
   "registrationAllowed": true,
   "registrationEmailAsUsername": false,
   "rememberMe": true,
@@ -15,6 +21,19 @@
     "default-roles-boardgames",
     "USER"
   ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\":[{\"name\":\"username\",\"displayName\":\"${username}\",\"validations\":{\"length\":{\"min\":3,\"max\":255},\"username-prohibited-characters\":{},\"up-username-not-idn-homograph\":{}},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false},{\"name\":\"email\",\"displayName\":\"${email}\",\"validations\":{\"email\":{},\"length\":{\"max\":255}},\"required\":{\"roles\":[\"user\"]},\"permissions\":{\"view\":[\"admin\",\"user\"],\"edit\":[\"admin\",\"user\"]},\"multivalued\":false}],\"groups\":[{\"name\":\"user-metadata\",\"displayHeader\":\"User metadata\",\"displayDescription\":\"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  },
   "roles": {
     "realm": [
       {
@@ -82,8 +101,6 @@
       "username": "admin",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Admin",
-      "lastName": "Deskoverz",
       "email": "admin@boardgames.cz",
       "credentials": [
         {
@@ -102,8 +119,6 @@
       "username": "honza_deskovkar",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Honza",
-      "lastName": "Deskovkář",
       "email": "honza@kostky.cz",
       "credentials": [
         {
@@ -121,8 +136,6 @@
       "username": "klara_dice",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Klára",
-      "lastName": "Dice",
       "email": "klara@deskohry.cz",
       "credentials": [
         {
@@ -140,8 +153,6 @@
       "username": "bohemia_boards_and_brews",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Bohemia",
-      "lastName": "Boards",
       "email": "info@bohemia-boards.cz",
       "credentials": [
         {
@@ -160,8 +171,6 @@
       "username": "geekarna_praha",
       "enabled": true,
       "emailVerified": true,
-      "firstName": "Geekárna",
-      "lastName": "Praha",
       "email": "kontakt@geekarna.cz",
       "credentials": [
         {
