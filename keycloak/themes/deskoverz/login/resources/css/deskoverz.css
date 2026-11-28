@@ -55,6 +55,7 @@ body,
   width: 100%;
   max-width: 32rem;
   margin: 0 auto;
+  position: relative;
   display: grid;
   grid-template-columns: 1fr !important;
   grid-template-areas:
@@ -406,9 +407,9 @@ hr {
 }
 
 .dk-back-link {
-  position: fixed;
-  top: 1.25rem;
-  left: 1.25rem;
+  position: absolute;
+  top: 0.6rem;
+  left: calc(50% - 50vw + 1.25rem);
   z-index: 2;
   display: inline-flex;
   align-items: center;
@@ -426,9 +427,10 @@ hr {
 .dk-auth-switcher {
   grid-area: switcher;
   display: flex;
-  gap: 0.5rem;
+  gap: 0.25rem;
   width: 100%;
-  padding: 0.35rem;
+  margin-inline: auto;
+  padding: 0.25rem;
   border: 1px solid var(--dk-border);
   border-radius: 0.9rem;
   background: rgba(15, 23, 42, 0.75);
@@ -436,13 +438,15 @@ hr {
 
 .dk-auth-switcher__link {
   flex: 1;
-  padding: 0.7rem 0.9rem;
+  padding: 0.5rem 0.3rem;
   border: 1px solid transparent;
   border-radius: 0.65rem;
   color: #cbd5e1 !important;
-  font-size: 0.9375rem;
+  font-size: 0.8125rem;
   font-weight: 700;
+  line-height: 1.1;
   text-align: center;
+  white-space: nowrap;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
@@ -472,10 +476,11 @@ body:has(#kc-register-form) .dk-auth-switcher__register:hover {
 @media (max-width: 520px) {
   .pf-v5-c-login {
     padding-top: 4.5rem !important;
+    align-items: flex-start;
   }
 
   .dk-back-link {
-    top: 5rem;
+    top: 0;
     left: calc(50% - 7.5rem);
     width: 1.75rem;
     height: 2.5rem;
@@ -489,21 +494,6 @@ body:has(#kc-register-form) .dk-auth-switcher__register:hover {
 
   .dk-back-link__text {
     display: none;
-  }
-
-  .dk-auth-switcher {
-    width: 100%;
-    max-width: 16rem;
-    margin-inline: auto;
-    gap: 0.25rem;
-    padding: 0.25rem;
-  }
-
-  .dk-auth-switcher__link {
-    padding: 0.5rem 0.3rem;
-    font-size: 0.8125rem;
-    line-height: 1.1;
-    white-space: nowrap;
   }
 
   .pf-v5-c-login__main-header,
