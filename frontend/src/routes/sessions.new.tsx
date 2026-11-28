@@ -16,7 +16,7 @@ export const Route = createFileRoute('/sessions/new')({
 })
 
 function CreateSessionPage() {
-  const { isAuthenticated, isLoading: authLoading } = useAuth()
+  const { isAuthenticated, isLoading: authLoading, register } = useAuth()
   const navigate = useNavigate()
   const { gameId: initialGameId, pluginId: initialPluginId } = Route.useSearch()
 
@@ -40,6 +40,7 @@ function CreateSessionPage() {
   const [experienceLevel, setExperienceLevel] = useState<'ALL' | 'BEGINNER' | 'EXPERIENCED' | 'COMPETITIVE'>('ALL')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [registrationError, setRegistrationError] = useState<string | null>(null)
 
   // Load initial game if passed in URL
   useEffect(() => {
@@ -150,10 +151,24 @@ function CreateSessionPage() {
           <Link to="/login" className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400">
             Přihlásit se
           </Link>
-          <Link to="/register" className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+          <button
+            type="button"
+            onClick={() => {
+              setRegistrationError(null)
+              void register().catch(() => {
+                setRegistrationError('Nepodařilo se otevřít registrační stránku. Zkuste to prosím znovu.')
+              })
+            }}
+            className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+          >
             Registrace
-          </Link>
+          </button>
         </div>
+        {registrationError && (
+          <p role="alert" className="text-sm font-semibold text-rose-200">
+            {registrationError}
+          </p>
+        )}
       </div>
     )
   }
