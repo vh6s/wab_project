@@ -71,15 +71,6 @@ router.get('/alerts', authenticate, getWishlistAlerts);
  *     tags:
  *       - Bazaar
  *     summary: Get listing detail
- ...
-
-/**
- * @openapi
- * /api/bazaar/{id}:
- *   get:
- *     tags:
- *       - Bazaar
- *     summary: Get listing detail
  *     parameters:
  *       - in: path
  *         name: id
