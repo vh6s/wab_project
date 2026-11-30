@@ -19,7 +19,14 @@ export function validate(schemas: RequestValidationSchemas) {
       }
       if (schemas.query) {
         const parsedQuery = await schemas.query.parseAsync(req.query);
-        req.query = parsedQuery as typeof req.query;
+        // Express 5 exposes `req.query` as a getter-only property, so a plain assignment
+        // throws a TypeError (and the request ends with 500). Shadow it with an own property.
+        Object.defineProperty(req, 'query', {
+          value: parsedQuery,
+          writable: true,
+          enumerable: true,
+          configurable: true,
+        });
       }
       if (schemas.params) {
         const parsedParams = await schemas.params.parseAsync(req.params);
