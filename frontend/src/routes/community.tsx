@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { SearchIcon, UsersIcon } from '../components/icons'
+import { LockIcon, PlusCircleIcon, SearchIcon, UsersIcon } from '../components/icons'
+import { useAuth } from '../context/AuthContext'
 import { api, ApiError } from '../lib/api'
 import type { GameGroup, GroupsListResponse } from '../types/api'
 
@@ -9,6 +10,7 @@ export const Route = createFileRoute('/community')({ component: CommunityPage })
 const PAGE_SIZE = 12
 
 function CommunityPage() {
+  const { isAuthenticated } = useAuth()
   const [groups, setGroups] = useState<GameGroup[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -53,32 +55,52 @@ function CommunityPage() {
       <div className="border-b border-slate-800 pb-6 space-y-1">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Herní skupiny a kluby</h1>
         <p className="text-sm text-slate-300 mt-1">
-          Najděte hráče se stejnými zájmy a připojte se k veřejné herní skupině.
+          Najděte hráče se stejnými zájmy a objevujte herní skupiny.
         </p>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-2 text-sm text-slate-300">
           <UsersIcon className="h-4 w-4 text-amber-400" />
-          <span>{total.toLocaleString('cs-CZ')} veřejných skupin</span>
+          <span>Počet skupin: {total.toLocaleString('cs-CZ')}</span>
         </div>
 
-        <div className="relative w-full sm:w-80">
-          <label htmlFor="groups-search" className="sr-only">
-            Hledat herní skupinu
-          </label>
-          <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            id="groups-search"
-            type="search"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value)
-              setPage(1)
-            }}
-            placeholder="Hledat skupinu..."
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none"
-          />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-80">
+            <label htmlFor="groups-search" className="sr-only">
+              Hledat herní skupinu
+            </label>
+            <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              id="groups-search"
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value)
+                setPage(1)
+              }}
+              placeholder="Hledat skupinu..."
+              className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none"
+            />
+          </div>
+
+          {isAuthenticated && (
+            <div className="flex flex-col items-start gap-1">
+              <button
+                type="button"
+                disabled
+                aria-describedby="group-creation-status"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-400 disabled:cursor-not-allowed"
+              >
+                <PlusCircleIcon aria-hidden="true" className="h-4 w-4" />
+                Vytvořit skupinu
+                <span className="rounded-full bg-slate-700 px-2 py-0.5 text-xs">Brzy</span>
+              </button>
+              <span id="group-creation-status" className="sr-only">
+                Tvorba skupin bude dostupná brzy.
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -109,8 +131,8 @@ function CommunityPage() {
           <h2 className="text-lg font-bold text-white">Žádná skupina nebyla nalezena</h2>
           <p className="text-sm text-slate-300 max-w-md mx-auto">
             {search
-              ? 'Zadanému vyhledávání neodpovídá žádná veřejná skupina.'
-              : 'Veřejné herní skupiny zde zatím nejsou.'}
+              ? 'Zadanému vyhledávání neodpovídá žádná skupina.'
+              : 'Herní skupiny zde zatím nejsou.'}
           </p>
         </div>
       )}
@@ -125,8 +147,17 @@ function CommunityPage() {
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-3">
-                    <span className="rounded-lg bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-400">
-                      Veřejná skupina
+                    <span
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-bold ${
+                        group.visibility === 'PRIVATE'
+                          ? 'bg-slate-700/70 text-slate-200'
+                          : 'bg-amber-500/15 text-amber-400'
+                      }`}
+                    >
+                      {group.visibility === 'PRIVATE' && (
+                        <LockIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                      )}
+                      {group.visibility === 'PRIVATE' ? 'Soukromá skupina' : 'Veřejná skupina'}
                     </span>
                     <span className="text-xs text-slate-400">
                       {group._count.members} {group._count.members === 1 ? 'člen' : 'členů'}
