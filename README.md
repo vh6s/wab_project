@@ -21,17 +21,24 @@ Podrobný instalační návod naleznete v [`SETUP.md`](SETUP.md) a kompletní do
 # 1. Spustit PostgreSQL (:5432) a předkonfigurovaný Keycloak (:8080)
 docker compose up -d
 
-# 2. Nainstalovat závislosti (kořen, backend, frontend)
+# 2. Vytvořit konfiguraci backendu z šablony
+cp backend/.env.template backend/.env
+
+# V backend/.env nastavte DATABASE_URL podle compose.yaml:
+# DATABASE_URL="postgresql://postgres:password@localhost:5432/boardgames?schema=public"
+# Nahraďte také zástupnou hodnotu JWT_SECRET vlastním náhodným 256bitovým klíčem.
+
+# 3. Nainstalovat závislosti (kořen, backend, frontend)
 npm run install:all
 
-# 3. Propíchnout Prisma schéma a nahrát počáteční data
+# 4. Propíchnout Prisma schéma a nahrát počáteční data
 npm run db:push
 npm run db:seed
 
-# 4. Spustit backend (:4000) a frontend (:3000) současně
+# 5. Spustit backend (:4000) a frontend (:3000) současně
 npm run dev
 
-# 5. Spustit všechny integrační testy
+# 6. Spustit všechny integrační testy
 npm test
 ```
 

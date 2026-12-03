@@ -40,7 +40,7 @@ export const groupSelect = {
   },
   _count: {
     select: {
-      members: true,
+      members: { where: { status: 'JOINED' } },
     },
   },
 } as const;
@@ -73,10 +73,9 @@ export async function createGroup(userId: string, input: CreateGroupInput) {
   });
 }
 
-export async function listPublicGroups(input: GroupPaginationInput) {
+export async function listGroups(input: GroupPaginationInput) {
   const { search, limit, offset } = input;
   const where = {
-    visibility: 'PUBLIC' as const,
     ...(search
       ? {
           OR: [

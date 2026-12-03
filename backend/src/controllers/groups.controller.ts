@@ -28,7 +28,7 @@ export async function createGroup(
 
 export async function getGroups(req: Request, res: Response): Promise<void> {
   const pagination = groupPaginationSchema.parse(req.query);
-  const result = await groupsService.listPublicGroups(pagination);
+  const result = await groupsService.listGroups(pagination);
   res.json(result);
 }
 

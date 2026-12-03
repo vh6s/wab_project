@@ -19,3 +19,5 @@ backend/dist/
 frontend/dist/
 frontend/dist-ssr/
 .vite/
+
+missing-parts-zadani.md
