@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { LockIcon, PlusCircleIcon, SearchIcon, UsersIcon } from '../components/icons'
 import { GroupCreateModal } from '../components/groups/GroupCreateModal'
+import { GroupDetailModal } from '../components/groups/GroupDetailModal'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError } from '../lib/api'
 import type { GameGroup, GroupsListResponse } from '../types/api'
@@ -18,6 +19,7 @@ function CommunityPage() {
   const [search, setSearch] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [selectedGroup, setSelectedGroup] = useState<GameGroup | null>(null)
   const [createSuccess, setCreateSuccess] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -194,6 +196,14 @@ function CommunityPage() {
                 <div className="mt-6 border-t border-slate-800 pt-4 text-xs text-slate-400">
                   Založil/a <span className="font-semibold text-slate-200">{group.owner.username}</span>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedGroup(group)}
+                  aria-label={`Zobrazit detail skupiny ${group.name}`}
+                  className="mt-4 rounded-lg border border-slate-700 px-3 py-2 text-sm font-semibold text-slate-200 transition hover:border-amber-500/60 hover:bg-slate-800 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500"
+                >
+                  Zobrazit detail
+                </button>
               </article>
             ))}
           </div>
@@ -228,6 +238,14 @@ function CommunityPage() {
         <GroupCreateModal
           onClose={() => setIsCreateModalOpen(false)}
           onCreated={handleGroupCreated}
+        />
+      )}
+
+      {selectedGroup && (
+        <GroupDetailModal
+          group={selectedGroup}
+          onClose={() => setSelectedGroup(null)}
+          onJoined={() => setRefreshKey((current) => current + 1)}
         />
       )}
     </div>

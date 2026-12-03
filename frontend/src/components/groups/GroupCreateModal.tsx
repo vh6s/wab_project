@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../../lib/api'
 
 interface GroupCreateModalProps {
@@ -14,9 +14,24 @@ export function GroupCreateModal({ onClose, onCreated }: GroupCreateModalProps) 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onClose()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isSubmitting, onClose])
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError(null)
+    if (name.trim().length < 3) {
+      setError('Název skupiny musí mít alespoň 3 znaky.')
+      return
+    }
     setIsSubmitting(true)
 
     try {
@@ -75,6 +90,7 @@ export function GroupCreateModal({ onClose, onCreated }: GroupCreateModalProps) 
               id="group-name"
               type="text"
               required
+              autoFocus
               minLength={3}
               maxLength={80}
               value={name}
