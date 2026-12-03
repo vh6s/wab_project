@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { LockIcon, PlusCircleIcon, SearchIcon, UsersIcon } from '../components/icons'
+import { GroupCreateModal } from '../components/groups/GroupCreateModal'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError } from '../lib/api'
 import type { GameGroup, GroupsListResponse } from '../types/api'
@@ -15,6 +16,9 @@ function CommunityPage() {
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [createSuccess, setCreateSuccess] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -41,12 +45,20 @@ function CommunityPage() {
     } finally {
       setLoading(false)
     }
-  }, [page, search])
+  }, [page, refreshKey, search])
 
   useEffect(() => {
     const timer = setTimeout(fetchGroups, 200)
     return () => clearTimeout(timer)
   }, [fetchGroups])
+
+  const handleGroupCreated = () => {
+    setIsCreateModalOpen(false)
+    setCreateSuccess(true)
+    setSearch('')
+    setPage(1)
+    setRefreshKey((current) => current + 1)
+  }
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
@@ -85,24 +97,31 @@ function CommunityPage() {
           </div>
 
           {isAuthenticated && (
-            <div className="flex flex-col items-start gap-1">
+            <div>
               <button
                 type="button"
-                disabled
-                aria-describedby="group-creation-status"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-sm font-semibold text-slate-400 disabled:cursor-not-allowed"
+                onClick={() => {
+                  setCreateSuccess(false)
+                  setIsCreateModalOpen(true)
+                }}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
               >
                 <PlusCircleIcon aria-hidden="true" className="h-4 w-4" />
                 Vytvořit skupinu
-                <span className="rounded-full bg-slate-700 px-2 py-0.5 text-xs">Brzy</span>
               </button>
-              <span id="group-creation-status" className="sr-only">
-                Tvorba skupin bude dostupná brzy.
-              </span>
             </div>
           )}
         </div>
       </div>
+
+      {createSuccess && (
+        <p
+          role="status"
+          className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm font-medium text-emerald-200"
+        >
+          Skupina byla úspěšně vytvořena.
+        </p>
+      )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-500/10 p-5 text-rose-200 space-y-3">
@@ -203,6 +222,13 @@ function CommunityPage() {
             </div>
           )}
         </>
+      )}
+
+      {isCreateModalOpen && (
+        <GroupCreateModal
+          onClose={() => setIsCreateModalOpen(false)}
+          onCreated={handleGroupCreated}
+        />
       )}
     </div>
   )
