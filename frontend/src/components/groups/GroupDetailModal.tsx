@@ -286,7 +286,7 @@ export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalP
             </section>
           </div>
 
-          <div className="min-h-[400px] lg:min-h-[560px]">
+          <div className="min-h-[400px] lg:min-h-[480px]">
             {isAuthenticated && isMember ? (
               <ChatPanel
                 title="Skupinový chat"
@@ -302,7 +302,7 @@ export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalP
                 error={groupChat.error}
                 emptyMessage="Zatím zde nejsou žádné zprávy. Začněte konverzaci!"
                 disabledMessage="Načítání chatu..."
-                className="h-[400px] lg:h-[560px]"
+                className="h-[400px] lg:h-[480px]"
               />
             ) : (
               <section className="flex h-full min-h-[400px] flex-col items-center justify-center rounded-2xl border border-slate-800 bg-[#0d111a] p-6 text-center">
