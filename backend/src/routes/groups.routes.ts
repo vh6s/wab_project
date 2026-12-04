@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import {
   createGroup,
+  createGroupMessage,
   deleteGroup,
   getGroup,
+  getGroupMessages,
   getGroupMembers,
   getGroups,
   getMyGroups,
@@ -16,6 +18,7 @@ import { authenticate, optionalAuthenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import {
   createGroupSchema,
+  createGroupMessageSchema,
   groupIdParamsSchema,
   groupMemberParamsSchema,
   groupPaginationSchema,
@@ -30,6 +33,18 @@ router.post('/', authenticate, validate({ body: createGroupSchema }), createGrou
 router.get('/', validate({ query: groupPaginationSchema }), getGroups);
 router.get('/my', authenticate, getMyGroups);
 router.get('/:id', optionalAuthenticate, validate({ params: groupIdParamsSchema }), getGroup);
+router.get(
+  '/:id/messages',
+  authenticate,
+  validate({ params: groupIdParamsSchema }),
+  getGroupMessages
+);
+router.post(
+  '/:id/messages',
+  authenticate,
+  validate({ params: groupIdParamsSchema, body: createGroupMessageSchema }),
+  createGroupMessage
+);
 router.patch(
   '/:id',
   authenticate,

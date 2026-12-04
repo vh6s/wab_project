@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type {
   CreateGroupInput,
+  CreateGroupMessageInput,
   JoinGroupInput,
   TransferGroupOwnershipInput,
   UpdateGroupInput,
@@ -8,6 +9,7 @@ import type {
 import { groupPaginationSchema } from '../schemas/groups.schema.js';
 import * as groupsService from '../services/groups.service.js';
 import { GroupServiceError } from '../services/groups.service.js';
+import { getIO, revokeGroupChatAccess } from '../realtime/socket.js';
 
 function handleGroupServiceError(error: unknown, res: Response): boolean {
   if (!(error instanceof GroupServiceError)) {
@@ -41,6 +43,39 @@ export async function getGroup(req: Request<{ id: string }>, res: Response): Pro
   try {
     const group = await groupsService.getGroup(req.params.id);
     res.json({ group });
+  } catch (error: unknown) {
+    if (!handleGroupServiceError(error, res)) {
+      throw error;
+    }
+  }
+}
+
+export async function getGroupMessages(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const messages = await groupsService.listGroupMessages(req.user!.id, req.params.id);
+    res.json({ messages });
+  } catch (error: unknown) {
+    if (!handleGroupServiceError(error, res)) {
+      throw error;
+    }
+  }
+}
+
+export async function createGroupMessage(
+  req: Request<{ id: string }, {}, CreateGroupMessageInput>,
+  res: Response
+): Promise<void> {
+  try {
+    const chatMessage = await groupsService.createGroupMessage(
+      req.user!.id,
+      req.params.id,
+      req.body.content
+    );
+    getIO()?.to(`group:${req.params.id}`).emit('group:chat:newMessage', chatMessage);
+    res.status(201).json({ message: 'Message posted successfully.', chatMessage });
   } catch (error: unknown) {
     if (!handleGroupServiceError(error, res)) {
       throw error;
@@ -90,6 +125,7 @@ export async function joinGroup(
 export async function leaveGroup(req: Request<{ id: string }>, res: Response): Promise<void> {
   try {
     await groupsService.leaveGroup(req.user!.id, req.params.id);
+    revokeGroupChatAccess(req.params.id, req.user!.id);
     res.json({ message: 'Left group successfully.' });
   } catch (error: unknown) {
     if (!handleGroupServiceError(error, res)) {
@@ -129,6 +165,7 @@ export async function removeMember(
 ): Promise<void> {
   try {
     await groupsService.removeMember(req.user!.id, req.params.id, req.params.userId);
+    revokeGroupChatAccess(req.params.id, req.params.userId);
     res.json({ message: 'Member removed successfully.' });
   } catch (error: unknown) {
     if (!handleGroupServiceError(error, res)) {

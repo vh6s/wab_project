@@ -94,9 +94,18 @@ export const transferGroupOwnershipSchema = z.object({
   userId: z.string().uuid('Invalid user ID.'),
 });
 
+export const createGroupMessageSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Message content cannot be empty.')
+    .max(2000, 'Message cannot exceed 2000 characters.'),
+});
+
 export type CreateGroupInput = z.infer<typeof createGroupSchema>;
 export type UpdateGroupInput = z.infer<typeof updateGroupSchema>;
 export type JoinGroupInput = z.infer<typeof joinGroupSchema>;
+export type CreateGroupMessageInput = z.infer<typeof createGroupMessageSchema>;
 export type GroupPaginationInput = z.infer<typeof groupPaginationSchema>;
 export type GroupIdParams = z.infer<typeof groupIdParamsSchema>;
 export type GroupMemberParams = z.infer<typeof groupMemberParamsSchema>;

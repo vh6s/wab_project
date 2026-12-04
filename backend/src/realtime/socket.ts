@@ -128,6 +128,43 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
       });
     });
 
+    socket.on(
+      'group:join',
+      async (
+        payload: { groupId?: unknown },
+        callback?: (response: { status: string; error?: string }) => void
+      ) => {
+        const groupId = payload?.groupId;
+        if (typeof groupId !== 'string' || groupId.length === 0) {
+          callback?.({ status: 'error', error: 'Group ID is required.' });
+          return;
+        }
+
+        try {
+          const membership = await prisma.groupMember.findUnique({
+            where: { groupId_userId: { groupId, userId: user.id } },
+            select: { status: true },
+          });
+
+          if (!membership || membership.status !== 'JOINED') {
+            callback?.({ status: 'error', error: 'Only group members can access the group chat.' });
+            return;
+          }
+
+          await socket.join(`group:${groupId}`);
+          callback?.({ status: 'ok' });
+        } catch (error: unknown) {
+          console.error('[Socket.io] Group chat join error:', error);
+          callback?.({ status: 'error', error: 'Unable to join the group chat.' });
+        }
+      }
+    );
+
+    socket.on('group:leave', (payload: { groupId?: unknown }) => {
+      if (typeof payload?.groupId !== 'string' || payload.groupId.length === 0) return;
+      socket.leave(`group:${payload.groupId}`);
+    });
+
     // 3. Real-time chat message in session
     socket.on(
       'chat:send',
@@ -619,6 +656,19 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
  */
 export function getIO(): SocketIOServer | null {
   return io;
+}
+
+export function revokeGroupChatAccess(groupId: string, userId: string): void {
+  if (!io) return;
+
+  const roomName = `group:${groupId}`;
+  for (const rawSocket of io.sockets.sockets.values()) {
+    const socket = rawSocket as AuthenticatedSocket;
+    if (socket.data.user.id === userId && socket.rooms.has(roomName)) {
+      socket.leave(roomName);
+      socket.emit('group:chat:accessRevoked', { groupId });
+    }
+  }
 }
 
 

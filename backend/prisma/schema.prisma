@@ -34,6 +34,7 @@ model User {
   hostedSessions        GameSession[]        @relation("HostedSessions")
   sessionParticipations SessionParticipant[]
   sessionMessages       SessionMessage[]
+  groupMessages         GroupMessage[]
   authoredPlugins       Plugin[]             @relation("AuthoredPlugins")
   gameCollection        UserGameCollection[]
   ownedGroups              GameGroup[]             @relation("OwnedGroups")
@@ -259,6 +260,7 @@ model GameGroup {
   updatedAt    DateTime        @updatedAt
 
   members GroupMember[]
+  messages GroupMessage[]
 
   @@index([visibility])
   @@index([ownerId])
@@ -279,6 +281,20 @@ model GroupMember {
   @@unique([groupId, userId])
   @@index([userId])
   @@map("group_members")
+}
+
+/// Message sent by a member in a community group chat
+model GroupMessage {
+  id        String    @id @default(uuid())
+  groupId   String
+  group     GameGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime  @default(now())
+
+  @@index([groupId, createdAt])
+  @@map("group_messages")
 }
 
 

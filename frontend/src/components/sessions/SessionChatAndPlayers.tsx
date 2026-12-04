@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
+import { ChatPanel } from '../ChatPanel'
 import type { GameSession, SessionMessage } from '../../types/api'
 
 interface SessionChatAndPlayersProps {
@@ -35,15 +36,6 @@ export function SessionChatAndPlayers({
   onToggleChatPanel,
 }: SessionChatAndPlayersProps) {
   const [copiedInvite, setCopiedInvite] = useState(false)
-  const chatContainerRef = useRef<HTMLDivElement>(null)
-  const prevMessagesCount = useRef(0)
-
-  useEffect(() => {
-    if (chatContainerRef.current && messages.length > prevMessagesCount.current) {
-      chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight
-    }
-    prevMessagesCount.current = messages.length
-  }, [messages.length])
 
   const rawState = (session.gameState?.pluginState ?? session.gameState ?? {}) as Record<string, unknown>
   const nestedPluginState = (rawState.kcd_farkle ?? rawState) as Record<string, unknown>
@@ -168,92 +160,20 @@ export function SessionChatAndPlayers({
 
       {/* Table Chat Card */}
       {showChatPanel ? (
-        <section
-          aria-labelledby="session-chat-heading"
-          className="flex flex-col rounded-2xl border border-slate-800/80 bg-[#0d111a] overflow-hidden h-[360px]"
-        >
-          <div className="px-4 py-3 border-b border-slate-800/80 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2">
-              <h2 id="session-chat-heading" className="text-sm font-bold text-white">
-                Chat u stolu
-              </h2>
-              <span className="text-xs text-slate-400">{messages.length} zpráv</span>
-            </div>
-            <button
-              type="button"
-              onClick={onToggleChatPanel}
-              className="rounded-lg border border-slate-800 bg-slate-900 px-2 py-1 text-[11px] font-semibold text-slate-400 hover:border-slate-700 hover:text-white transition-colors"
-              title="Skrýt chat"
-            >
-              Skrýt
-            </button>
-          </div>
-
-          <div ref={chatContainerRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
-            {messages.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center mt-10">
-                Zatím zde nejsou žádné zprávy. Napište ostatním hráčům!
-              </p>
-            ) : (
-              messages.map((msg) => {
-                const isMine = msg.sender?.id === currentUserId
-                const timeStr = new Date(msg.createdAt).toLocaleTimeString('cs-CZ', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })
-                return (
-                  <div key={msg.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
-                    <div className="flex items-center gap-1.5 mb-1 text-[11px] text-slate-400">
-                      <span className="font-semibold text-slate-400">
-                        {isMine ? 'Vy' : msg.sender?.username}
-                      </span>
-                      <span>{timeStr}</span>
-                    </div>
-                    <div
-                      className={`rounded-2xl px-3.5 py-2 text-xs sm:text-sm max-w-[85%] ${
-                        isMine
-                          ? 'bg-amber-500 text-slate-950 font-bold rounded-br-sm'
-                          : 'bg-[#171d2b] border border-slate-800/80 text-slate-100 rounded-bl-sm'
-                      }`}
-                    >
-                      {msg.content}
-                    </div>
-                  </div>
-                )
-              })
-            )}
-          </div>
-
-          {isParticipant ? (
-            <form onSubmit={onSendMessage} className="border-t border-slate-800/80 p-2.5 flex gap-2 shrink-0 bg-[#0a0e16]">
-              <label htmlFor="chat-message-input" className="sr-only">
-                Napsat zprávu do chatu
-              </label>
-              <input
-                id="chat-message-input"
-                type="text"
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                placeholder="Napište zprávu..."
-                className="flex-1 rounded-xl border border-slate-800 bg-[#121723] px-3.5 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-              />
-              <button
-                type="submit"
-                aria-label="Odeslat zprávu"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950 hover:bg-amber-400 transition-colors"
-              >
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M22 2L11 13" />
-                  <path d="M22 2L15 22L11 13L2 9L22 2Z" />
-                </svg>
-              </button>
-            </form>
-          ) : (
-            <div className="border-t border-slate-800/80 p-2.5 text-center text-xs text-slate-400 bg-[#0a0e16] shrink-0">
-              Pro psaní zpráv se připojte ke stolu.
-            </div>
-          )}
-        </section>
+        <ChatPanel
+          title="Chat u stolu"
+          messages={messages}
+          currentUserId={currentUserId}
+          messageDraft={newMessage}
+          onDraftChange={setNewMessage}
+          onSubmit={onSendMessage}
+          inputId="session-chat-message-input"
+          isWritable={Boolean(isParticipant)}
+          emptyMessage="Zatím zde nejsou žádné zprávy. Napište ostatním hráčům!"
+          disabledMessage="Pro psaní zpráv se připojte ke stolu."
+          onClose={onToggleChatPanel}
+          className="h-[360px]"
+        />
       ) : (
         <button
           type="button"

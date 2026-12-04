@@ -99,10 +99,8 @@ export interface GameAnalytics {
   }>
 }
 
-export interface SessionMessage {
+export interface ChatMessage {
   id: string
-  sessionId: string
-  senderId: string
   sender: {
     id: string
     username: string
@@ -110,6 +108,16 @@ export interface SessionMessage {
   }
   content: string
   createdAt: string
+}
+
+export interface SessionMessage extends ChatMessage {
+  sessionId: string
+  senderId: string
+}
+
+export interface GroupMessage extends ChatMessage {
+  groupId: string
+  senderId: string
 }
 
 export interface SessionTurnParticipant {
@@ -244,6 +252,14 @@ export interface GameGroup {
   _count: {
     members: number
   }
+}
+
+export interface MyGroupsResponse {
+  groups: Array<{
+    role: 'OWNER' | 'MEMBER'
+    joinedAt: string
+    group: GameGroup
+  }>
 }
 
 export interface GroupsListResponse {

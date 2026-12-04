@@ -6,7 +6,7 @@ import { prisma } from '../src/db.js';
 /**
  * Verifies that the test runner is connected exclusively to the isolated
  * `boardgames_test` PostgreSQL database, provisions the database if it does not
- * exist yet, and pushes the current Prisma schema if its tables are missing.
+ * exist yet, and pushes the current Prisma schema before every test run.
  */
 async function ensureTestDatabaseReady(): Promise<void> {
   const dbUrl = process.env.DATABASE_URL || '';
@@ -40,27 +40,11 @@ async function ensureTestDatabaseReady(): Promise<void> {
     await adminClient.end();
   }
 
-  // STEP 2: Connect directly to 'boardgames_test' and inspect the PostgreSQL system
-  // catalog (`to_regclass`) to determine whether the Prisma schema tables (such as
-  // `public.roles`) have already been created.
-  const testClient = new pg.Client({ connectionString: dbUrl });
-  await testClient.connect();
-  let tablesExist = false;
-  try {
-    const check = await testClient.query("SELECT to_regclass('public.roles') AS reg");
-    tablesExist = Boolean(check.rows[0]?.reg);
-  } finally {
-    await testClient.end();
-  }
-
-  // STEP 3: If the tables do not exist yet, execute `npx prisma db push` against
-  // `boardgames_test` so the test database schema matches `prisma/schema.prisma`.
-  if (!tablesExist) {
-    execSync('npx prisma db push --schema=prisma/schema.prisma', {
-      env: { ...process.env, DATABASE_URL: dbUrl },
-      stdio: 'pipe',
-    });
-  }
+  // Keep the isolated database in sync when the Prisma schema evolves.
+  execSync('npx prisma db push --schema=prisma/schema.prisma', {
+    env: { ...process.env, DATABASE_URL: dbUrl },
+    stdio: 'pipe',
+  });
 }
 
 /**
@@ -79,21 +63,14 @@ beforeAll(async () => {
  * Runs before every individual `it(...)` test case to guarantee 100% test isolation
  * and repeatability.
  *
- * Deletion order matters because of PostgreSQL foreign-key constraints:
- * 1. `sessionMessage`     (depends on `gameSession` and `user`)
- * 2. `sessionParticipant` (depends on `gameSession` and `user`)
- * 3. `gameSession`        (depends on `game`, `plugin`, and `user`)
- * 4. `plugin`             (depends on `game` and `user`)
- * 5. `userGameCollection` (depends on `game` and `user`)
- * 6. `game`               (independent catalog entity)
- * 7. `user`               (depends on `role`)
- * 8. `role`               (root RBAC lookup entity)
+ * Delete dependent group and session data before users and parent entities.
  */
 beforeEach(async () => {
   await prisma.tournamentMatch.deleteMany({});
   await prisma.tournamentParticipant.deleteMany({});
   await prisma.tournament.deleteMany({});
   await prisma.bazaarListing.deleteMany({});
+  await prisma.groupMessage.deleteMany({});
   await prisma.groupMember.deleteMany({});
   await prisma.gameGroup.deleteMany({});
   await prisma.sessionMessage.deleteMany({});

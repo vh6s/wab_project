@@ -45,6 +45,41 @@ export const groupSelect = {
   },
 } as const;
 
+const groupMessageSelect = {
+  id: true,
+  groupId: true,
+  senderId: true,
+  content: true,
+  createdAt: true,
+  sender: {
+    select: {
+      id: true,
+      username: true,
+      avatarUrl: true,
+    },
+  },
+} as const;
+
+async function requireActiveGroupMember(userId: string, groupId: string): Promise<void> {
+  const group = await prisma.gameGroup.findUnique({
+    where: { id: groupId },
+    select: { id: true },
+  });
+
+  if (!group) {
+    throw new GroupServiceError('Group not found.', 404);
+  }
+
+  const membership = await prisma.groupMember.findUnique({
+    where: { groupId_userId: { groupId, userId } },
+    select: { status: true },
+  });
+
+  if (!membership || membership.status !== 'JOINED') {
+    throw new GroupServiceError('Only group members can access the group chat.', 403);
+  }
+}
+
 export async function createGroup(userId: string, input: CreateGroupInput) {
   const passcodeHash = input.passcode ? await bcrypt.hash(input.passcode, 12) : null;
 
@@ -109,6 +144,32 @@ export async function listMyGroups(userId: string) {
       group: { select: groupSelect },
     },
     orderBy: { joinedAt: 'desc' },
+  });
+}
+
+export async function listGroupMessages(userId: string, groupId: string) {
+  await requireActiveGroupMember(userId, groupId);
+
+  const messages = await prisma.groupMessage.findMany({
+    where: { groupId },
+    select: groupMessageSelect,
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    take: 100,
+  });
+
+  return messages.reverse();
+}
+
+export async function createGroupMessage(
+  userId: string,
+  groupId: string,
+  content: string
+) {
+  await requireActiveGroupMember(userId, groupId);
+
+  return prisma.groupMessage.create({
+    data: { groupId, senderId: userId, content },
+    select: groupMessageSelect,
   });
 }
 

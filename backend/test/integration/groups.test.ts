@@ -138,4 +138,94 @@ describe('Game groups API', () => {
     expect(shortPasscode.status).toBe(400);
     expect(invalidPagination.status).toBe(400);
   });
+
+  it('requires authentication and active membership to read group chat history', async () => {
+    const owner = await createTestUser();
+    const member = await createTestUser();
+    const visitor = await createTestUser();
+    const created = await createGroup(owner.token, { name: 'Chat group' });
+    const groupId = created.body.group.id;
+    await request
+      .post(`/api/groups/${groupId}/join`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({});
+
+    const anonymous = await request.get(`/api/groups/${groupId}/messages`);
+    const nonMember = await request
+      .get(`/api/groups/${groupId}/messages`)
+      .set('Authorization', `Bearer ${visitor.token}`);
+    const activeMember = await request
+      .get(`/api/groups/${groupId}/messages`)
+      .set('Authorization', `Bearer ${member.token}`);
+
+    expect(anonymous.status).toBe(401);
+    expect(nonMember.status).toBe(403);
+    expect(activeMember.status).toBe(200);
+    expect(activeMember.body.messages).toEqual([]);
+  });
+
+  it('persists group chat messages and returns sender details to members', async () => {
+    const owner = await createTestUser();
+    const member = await createTestUser();
+    const created = await createGroup(owner.token, { name: 'Chat group' });
+    const groupId = created.body.group.id;
+    await request
+      .post(`/api/groups/${groupId}/join`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({});
+
+    const sent = await request
+      .post(`/api/groups/${groupId}/messages`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({ content: 'Hello group!' });
+
+    expect(sent.status).toBe(201);
+    expect(sent.body.chatMessage).toMatchObject({
+      groupId,
+      senderId: member.id,
+      content: 'Hello group!',
+      sender: { id: member.id, username: member.username },
+    });
+    expect(sent.body.chatMessage.sender.email).toBeUndefined();
+
+    const history = await request
+      .get(`/api/groups/${groupId}/messages`)
+      .set('Authorization', `Bearer ${owner.token}`);
+    expect(history.status).toBe(200);
+    expect(history.body.messages).toHaveLength(1);
+    expect(history.body.messages[0].id).toBe(sent.body.chatMessage.id);
+  });
+
+  it('rejects messages from non-members and invalid message content', async () => {
+    const owner = await createTestUser();
+    const visitor = await createTestUser();
+    const created = await createGroup(owner.token, { name: 'Chat group' });
+    const groupId = created.body.group.id;
+    await prisma.groupMember.create({
+      data: {
+        groupId,
+        userId: visitor.id,
+        role: 'MEMBER',
+        status: 'PENDING',
+      },
+    });
+
+    const forbidden = await request
+      .post(`/api/groups/${groupId}/messages`)
+      .set('Authorization', `Bearer ${visitor.token}`)
+      .send({ content: 'Not a member' });
+    const empty = await request
+      .post(`/api/groups/${groupId}/messages`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ content: '   ' });
+    const tooLong = await request
+      .post(`/api/groups/${groupId}/messages`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({ content: 'x'.repeat(2001) });
+
+    expect(forbidden.status).toBe(403);
+    expect(empty.status).toBe(400);
+    expect(tooLong.status).toBe(400);
+  });
+
 });
