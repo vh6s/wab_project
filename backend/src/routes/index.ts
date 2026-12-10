@@ -10,6 +10,7 @@ import collectionRoutes from './collection.routes.js';
 import groupsRoutes from './groups.routes.js';
 import bazaarRoutes from './bazaar.routes.js';
 import tournamentsRoutes from './tournaments.routes.js';
+import venuesRoutes from './venues.routes.js';
 
 const apiRouter = Router();
 
@@ -25,5 +26,6 @@ apiRouter.use('/collection', collectionRoutes);
 apiRouter.use('/groups', groupsRoutes);
 apiRouter.use('/bazaar', bazaarRoutes);
 apiRouter.use('/tournaments', tournamentsRoutes);
+apiRouter.use('/venues', venuesRoutes);
 
 export default apiRouter;

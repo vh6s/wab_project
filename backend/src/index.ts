@@ -32,7 +32,7 @@ app.get('/favicon.ico', (_req, res) => {
 // Swagger documentation endpoint at /api-docs and raw JSON spec at /api-docs.json
 setupSwagger(app);
 
-// Main API router (/api/health, /api/auth, /api/games, /api/users, /api/sessions, /api/plugins, /api/admin)
+// Main API router (/api/health, /api/auth, /api/games, /api/users, /api/sessions, /api/plugins, /api/admin, /api/venues)
 app.use('/api', apiRouter);
 
 // Central error handling middleware (must be registered after all routes)

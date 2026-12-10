@@ -42,6 +42,8 @@ model User {
   bazaarListings           BazaarListing[]
   organizedTournaments     Tournament[]            @relation("OrganizedTournaments")
   tournamentParticipations TournamentParticipant[]
+  ownedVenueProfiles      VenueProfile[]          @relation("VenueProfileOwner")
+  venueProfileMemberships VenueProfileEmployee[]
 
   @@map("users")
 }
@@ -80,6 +82,7 @@ model Game {
   userCollections     UserGameCollection[]
   bazaarListings      BazaarListing[]
   tournaments         Tournament[]
+  venueProfiles       VenueProfileGame[]
 
   @@index([bggRank])
   @@index([averageRating])
@@ -107,6 +110,74 @@ model UserGameCollection {
 
   @@unique([userId, gameId])
   @@map("user_game_collections")
+}
+
+enum VenueProfileStatus {
+  SETUP_REQUIRED
+  PUBLISHED
+}
+
+/// Public profile for a board game venue managed by its assigned owner.
+model VenueProfile {
+  id           String             @id @default(uuid())
+  name         String
+  ownerId      String
+  owner        User               @relation("VenueProfileOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  description  String?
+  address      String?
+  city         String?
+  contactEmail String?
+  phone        String?
+  website      String?
+  status       VenueProfileStatus @default(SETUP_REQUIRED)
+  publishedAt  DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  games VenueProfileGame[]
+  employees VenueProfileEmployee[]
+
+  @@index([status, city])
+  @@index([ownerId])
+  @@map("venue_profiles")
+}
+
+/// Games offered by a venue, including whether guests can play or rent them.
+model VenueProfileGame {
+  id              String       @id @default(uuid())
+  venueProfileId  String
+  venueProfile    VenueProfile @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  gameId          String
+  game            Game         @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  availableToPlay Boolean      @default(false)
+  availableToRent Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([venueProfileId, gameId])
+  @@index([gameId])
+  @@map("venue_profile_games")
+}
+
+enum VenueEmployeeStatus {
+  INVITED
+  ACTIVE
+}
+
+/// User invited by a venue owner or an active member of the venue team.
+model VenueProfileEmployee {
+  id             String             @id @default(uuid())
+  venueProfileId String
+  venueProfile   VenueProfile       @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status         VenueEmployeeStatus @default(INVITED)
+  invitedAt      DateTime           @default(now())
+  acceptedAt     DateTime?
+
+  @@unique([venueProfileId, userId])
+  @@index([userId, status])
+  @@map("venue_profile_employees")
 }
 
 enum PluginStatus {

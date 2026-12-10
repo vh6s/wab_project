@@ -66,6 +66,17 @@ function AdminLayout() {
                   Pluginy
                 </Link>
 
+                <Link
+                  to="/admin/venues"
+                  className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+                    pathname === '/admin/venues'
+                      ? 'bg-amber-500 text-slate-950 font-bold'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                  }`}
+                >
+                  Herny
+                </Link>
+
                 <span
                   className="px-2.5 py-1 rounded text-xs text-slate-600 cursor-not-allowed select-none"
                   title="Připravujeme"

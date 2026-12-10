@@ -11,6 +11,8 @@ import { validate } from '../middlewares/validate.js';
 import { authenticate, requireRole } from '../middlewares/auth.js';
 import { reviewPluginSchema, adminUpdatePluginSchema } from '../schemas/plugins.schema.js';
 import { adminBanUserSchema, adminUpdateUserRoleSchema } from '../schemas/admin.schema.js';
+import { createVenueProfile } from '../controllers/venues.controller.js';
+import { createVenueProfileSchema } from '../schemas/venues.schema.js';
 
 const router = Router();
 
@@ -194,6 +196,37 @@ router.patch('/users/:id/role', validate({ body: adminUpdateUserRoleSchema }), a
  *         description: User not found
  */
 router.delete('/users/:id', adminDeleteUser);
+
+/**
+ * @openapi
+ * /api/admin/venues:
+ *   post:
+ *     tags:
+ *       - Venues
+ *     summary: Create an unpublished venue profile and assign its owner
+ *     description: Creates a venue in setup-required status. Only administrators can assign an owner.
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, ownerId]
+ *             properties:
+ *               name:
+ *                 type: string
+ *               ownerId:
+ *                 type: string
+ *                 format: uuid
+ *     responses:
+ *       201:
+ *         description: Venue profile created for owner setup
+ *       403:
+ *         description: Administrator role required
+ */
+router.post('/venues', validate({ body: createVenueProfileSchema }), createVenueProfile);
 
 /* ==========================================================================
    PLUGIN APPROVAL QUEUE

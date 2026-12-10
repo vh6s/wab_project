@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useId } from 'react'
 import { SearchIcon } from '../icons'
 import { api } from '../../lib/api'
 import type { Game, GamesListResponse } from '../../types/api'
@@ -30,6 +30,7 @@ export function GameSearchSelect({
   const [searching, setSearching] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
+  const inputId = useId()
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -94,7 +95,10 @@ export function GameSearchSelect({
   return (
     <div ref={containerRef} className="relative space-y-1.5">
       {label && (
-        <label className="block text-sm font-semibold text-slate-200">
+        <label
+          htmlFor={selectedGame ? undefined : inputId}
+          className="block text-sm font-semibold text-slate-200"
+        >
           {label} {required && <span className="text-rose-400">*</span>}
         </label>
       )}
@@ -144,6 +148,7 @@ export function GameSearchSelect({
           <div className="relative">
             <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
+              id={inputId}
               type="search"
               disabled={disabled}
               value={searchQuery}

@@ -21,6 +21,7 @@ import { Route as SessionsRouteImport } from './routes/sessions'
 import { Route as TournamentsRouteImport } from './routes/tournaments'
 import { Route as VenuesRouteImport } from './routes/venues'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
 import { Route as GamesIndexRouteImport } from './routes/games.index'
 import { Route as GamesGameIdRouteImport } from './routes/games.$gameId'
 import { Route as GamesNewRouteImport } from './routes/games.new'
@@ -33,6 +34,9 @@ import { Route as SessionsNewRouteImport } from './routes/sessions.new'
 import { Route as TournamentsIndexRouteImport } from './routes/tournaments.index'
 import { Route as TournamentsTournamentIdRouteImport } from './routes/tournaments.$tournamentId'
 import { Route as TournamentsNewRouteImport } from './routes/tournaments.new'
+import { Route as VenuesVenueProfileIdRouteImport } from './routes/venues.$venueProfileId'
+import { Route as VenuesManageRouteImport } from './routes/venues.manage'
+import { Route as VenuesManageVenueProfileIdRouteImport } from './routes/venues.manage.$venueProfileId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -92,6 +96,11 @@ const VenuesRoute = VenuesRouteImport.update({
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminVenuesRoute = AdminVenuesRouteImport.update({
+  id: '/venues',
+  path: '/venues',
   getParentRoute: () => AdminRoute,
 } as any)
 const GamesIndexRoute = GamesIndexRouteImport.update({
@@ -154,6 +163,22 @@ const TournamentsNewRoute = TournamentsNewRouteImport.update({
   path: '/new',
   getParentRoute: () => TournamentsRoute,
 } as any)
+const VenuesVenueProfileIdRoute = VenuesVenueProfileIdRouteImport.update({
+  id: '/$venueProfileId',
+  path: '/$venueProfileId',
+  getParentRoute: () => VenuesRoute,
+} as any)
+const VenuesManageRoute = VenuesManageRouteImport.update({
+  id: '/manage',
+  path: '/manage',
+  getParentRoute: () => VenuesRoute,
+} as any)
+const VenuesManageVenueProfileIdRoute =
+  VenuesManageVenueProfileIdRouteImport.update({
+    id: '/$venueProfileId',
+    path: '/$venueProfileId',
+    getParentRoute: () => VenuesManageRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -166,7 +191,8 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/sessions': typeof SessionsRouteWithChildren
   '/tournaments': typeof TournamentsRouteWithChildren
-  '/venues': typeof VenuesRoute
+  '/venues': typeof VenuesRouteWithChildren
+  '/admin/venues': typeof AdminVenuesRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/games/new': typeof GamesNewRoute
   '/plugins/$pluginId': typeof PluginsPluginIdRoute
@@ -175,11 +201,14 @@ export interface FileRoutesByFullPath {
   '/sessions/new': typeof SessionsNewRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
+  '/venues/$venueProfileId': typeof VenuesVenueProfileIdRoute
+  '/venues/manage': typeof VenuesManageRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/games/': typeof GamesIndexRoute
   '/plugins/': typeof PluginsIndexRoute
   '/sessions/': typeof SessionsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
+  '/venues/manage/$venueProfileId': typeof VenuesManageVenueProfileIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -187,7 +216,8 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
   '/register': typeof RegisterRoute
-  '/venues': typeof VenuesRoute
+  '/venues': typeof VenuesRouteWithChildren
+  '/admin/venues': typeof AdminVenuesRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/games/new': typeof GamesNewRoute
   '/plugins/$pluginId': typeof PluginsPluginIdRoute
@@ -196,11 +226,14 @@ export interface FileRoutesByTo {
   '/sessions/new': typeof SessionsNewRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
+  '/venues/$venueProfileId': typeof VenuesVenueProfileIdRoute
+  '/venues/manage': typeof VenuesManageRouteWithChildren
   '/admin': typeof AdminIndexRoute
   '/games': typeof GamesIndexRoute
   '/plugins': typeof PluginsIndexRoute
   '/sessions': typeof SessionsIndexRoute
   '/tournaments': typeof TournamentsIndexRoute
+  '/venues/manage/$venueProfileId': typeof VenuesManageVenueProfileIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -214,7 +247,8 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/sessions': typeof SessionsRouteWithChildren
   '/tournaments': typeof TournamentsRouteWithChildren
-  '/venues': typeof VenuesRoute
+  '/venues': typeof VenuesRouteWithChildren
+  '/admin/venues': typeof AdminVenuesRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/games/new': typeof GamesNewRoute
   '/plugins/$pluginId': typeof PluginsPluginIdRoute
@@ -223,11 +257,14 @@ export interface FileRoutesById {
   '/sessions/new': typeof SessionsNewRoute
   '/tournaments/$tournamentId': typeof TournamentsTournamentIdRoute
   '/tournaments/new': typeof TournamentsNewRoute
+  '/venues/$venueProfileId': typeof VenuesVenueProfileIdRoute
+  '/venues/manage': typeof VenuesManageRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/games/': typeof GamesIndexRoute
   '/plugins/': typeof PluginsIndexRoute
   '/sessions/': typeof SessionsIndexRoute
   '/tournaments/': typeof TournamentsIndexRoute
+  '/venues/manage/$venueProfileId': typeof VenuesManageVenueProfileIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -243,6 +280,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/tournaments'
     | '/venues'
+    | '/admin/venues'
     | '/games/$gameId'
     | '/games/new'
     | '/plugins/$pluginId'
@@ -251,11 +289,14 @@ export interface FileRouteTypes {
     | '/sessions/new'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/venues/$venueProfileId'
+    | '/venues/manage'
     | '/admin/'
     | '/games/'
     | '/plugins/'
     | '/sessions/'
     | '/tournaments/'
+    | '/venues/manage/$venueProfileId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -264,6 +305,7 @@ export interface FileRouteTypes {
     | '/market'
     | '/register'
     | '/venues'
+    | '/admin/venues'
     | '/games/$gameId'
     | '/games/new'
     | '/plugins/$pluginId'
@@ -272,11 +314,14 @@ export interface FileRouteTypes {
     | '/sessions/new'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/venues/$venueProfileId'
+    | '/venues/manage'
     | '/admin'
     | '/games'
     | '/plugins'
     | '/sessions'
     | '/tournaments'
+    | '/venues/manage/$venueProfileId'
   id:
     | '__root__'
     | '/'
@@ -290,6 +335,7 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/tournaments'
     | '/venues'
+    | '/admin/venues'
     | '/games/$gameId'
     | '/games/new'
     | '/plugins/$pluginId'
@@ -298,11 +344,14 @@ export interface FileRouteTypes {
     | '/sessions/new'
     | '/tournaments/$tournamentId'
     | '/tournaments/new'
+    | '/venues/$venueProfileId'
+    | '/venues/manage'
     | '/admin/'
     | '/games/'
     | '/plugins/'
     | '/sessions/'
     | '/tournaments/'
+    | '/venues/manage/$venueProfileId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -316,7 +365,7 @@ export interface RootRouteChildren {
   RegisterRoute: typeof RegisterRoute
   SessionsRoute: typeof SessionsRouteWithChildren
   TournamentsRoute: typeof TournamentsRouteWithChildren
-  VenuesRoute: typeof VenuesRoute
+  VenuesRoute: typeof VenuesRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -405,6 +454,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/venues': {
+      id: '/admin/venues'
+      path: '/venues'
+      fullPath: '/admin/venues'
+      preLoaderRoute: typeof AdminVenuesRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/games/': {
       id: '/games/'
       path: '/'
@@ -489,14 +545,37 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TournamentsNewRouteImport
       parentRoute: typeof TournamentsRoute
     }
+    '/venues/$venueProfileId': {
+      id: '/venues/$venueProfileId'
+      path: '/$venueProfileId'
+      fullPath: '/venues/$venueProfileId'
+      preLoaderRoute: typeof VenuesVenueProfileIdRouteImport
+      parentRoute: typeof VenuesRoute
+    }
+    '/venues/manage': {
+      id: '/venues/manage'
+      path: '/manage'
+      fullPath: '/venues/manage'
+      preLoaderRoute: typeof VenuesManageRouteImport
+      parentRoute: typeof VenuesRoute
+    }
+    '/venues/manage/$venueProfileId': {
+      id: '/venues/manage/$venueProfileId'
+      path: '/$venueProfileId'
+      fullPath: '/venues/manage/$venueProfileId'
+      preLoaderRoute: typeof VenuesManageVenueProfileIdRouteImport
+      parentRoute: typeof VenuesManageRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
+  AdminVenuesRoute: typeof AdminVenuesRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminVenuesRoute: AdminVenuesRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 
@@ -563,6 +642,31 @@ const TournamentsRouteWithChildren = TournamentsRoute._addFileChildren(
   TournamentsRouteChildren,
 )
 
+interface VenuesManageRouteChildren {
+  VenuesManageVenueProfileIdRoute: typeof VenuesManageVenueProfileIdRoute
+}
+
+const VenuesManageRouteChildren: VenuesManageRouteChildren = {
+  VenuesManageVenueProfileIdRoute: VenuesManageVenueProfileIdRoute,
+}
+
+const VenuesManageRouteWithChildren = VenuesManageRoute._addFileChildren(
+  VenuesManageRouteChildren,
+)
+
+interface VenuesRouteChildren {
+  VenuesVenueProfileIdRoute: typeof VenuesVenueProfileIdRoute
+  VenuesManageRoute: typeof VenuesManageRouteWithChildren
+}
+
+const VenuesRouteChildren: VenuesRouteChildren = {
+  VenuesVenueProfileIdRoute: VenuesVenueProfileIdRoute,
+  VenuesManageRoute: VenuesManageRouteWithChildren,
+}
+
+const VenuesRouteWithChildren =
+  VenuesRoute._addFileChildren(VenuesRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
@@ -574,7 +678,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegisterRoute: RegisterRoute,
   SessionsRoute: SessionsRouteWithChildren,
   TournamentsRoute: TournamentsRouteWithChildren,
-  VenuesRoute: VenuesRoute,
+  VenuesRoute: VenuesRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
