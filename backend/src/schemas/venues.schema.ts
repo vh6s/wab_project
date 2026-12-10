@@ -11,6 +11,15 @@ export const createVenueProfileSchema = z.object({
   ownerId: z.string().uuid(),
 });
 
+export const createVenueGameLoanSchema = z.object({
+  gameId: z.string().uuid(),
+});
+
+export const venueGameLoanParamsSchema = z.object({
+  id: z.string().uuid(),
+  loanId: z.string().uuid(),
+});
+
 export const venueProfileIdParamsSchema = z.object({
   id: z.string().uuid(),
 });
@@ -123,6 +132,7 @@ const venueGameSchema = z
     gameId: z.string().uuid(),
     availableToPlay: z.boolean(),
     availableToRent: z.boolean(),
+    copyCount: z.number().int().min(1).max(1000).default(1),
   })
   .refine((game) => game.availableToPlay || game.availableToRent, {
     message: 'A game must be available to play or rent.',
@@ -173,3 +183,4 @@ export type UpdateVenueTableInput = z.infer<typeof updateVenueTableSchema>;
 export type VenueAvailabilityQuery = z.infer<typeof venueAvailabilityQuerySchema>;
 export type VenueReservationsListQuery = z.infer<typeof venueReservationsListQuerySchema>;
 export type CreateVenueReservationInput = z.infer<typeof createVenueReservationSchema>;
+export type CreateVenueGameLoanInput = z.infer<typeof createVenueGameLoanSchema>;

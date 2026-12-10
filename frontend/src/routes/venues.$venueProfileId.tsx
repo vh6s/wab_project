@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ApiError, api } from '../lib/api'
 import { VenueBookingForm } from '../components/venues/VenueBookingForm'
+import { VenueGameBorrowButton } from '../components/venues/VenueGameBorrowButton'
 import type { VenueProfile } from '../types/venue'
 
 export const Route = createFileRoute('/venues/$venueProfileId')({
@@ -13,6 +14,21 @@ function VenueDetailsPage() {
   const [venue, setVenue] = useState<VenueProfile | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const handleGameBorrowed = (gameId: string) => {
+    setVenue((current) =>
+      current
+        ? {
+            ...current,
+            games: current.games.map((venueGame) =>
+              venueGame.gameId === gameId
+                ? { ...venueGame, availableCopies: Math.max(0, (venueGame.availableCopies ?? 0) - 1) }
+                : venueGame
+            ),
+          }
+        : current
+    )
+  }
 
   useEffect(() => {
     let isCancelled = false
@@ -92,6 +108,15 @@ function VenueDetailsPage() {
                   {item.availableToPlay && <li>Možnost hraní na místě</li>}
                   {item.availableToRent && <li>Možnost zapůjčení</li>}
                 </ul>
+                {item.availableToRent && (
+                  <VenueGameBorrowButton
+                    venueProfileId={venue.id}
+                    gameId={item.gameId}
+                    availableCopies={item.availableCopies ?? 0}
+                    timeZone={venue.timeZone}
+                    onBorrowed={() => handleGameBorrowed(item.gameId)}
+                  />
+                )}
               </div>
             </article>
           ))}

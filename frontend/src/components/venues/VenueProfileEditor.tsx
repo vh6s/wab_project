@@ -4,6 +4,8 @@ import { VenueProfileDetailsFields, type VenueProfileFormValues } from './VenueP
 import { VenueProfileGamesEditor, type VenueGameDraft } from './VenueProfileGamesEditor'
 import { VenueTeamManager } from './VenueTeamManager'
 import { VenueBookingSettingsEditor } from './VenueBookingSettingsEditor'
+import { VenueGameLoansList } from './VenueGameLoansList'
+import { VenueStatisticsPanel } from './VenueStatisticsPanel'
 import { ApiError, api } from '../../lib/api'
 import type { VenueProfile } from '../../types/venue'
 
@@ -58,6 +60,7 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
             game: item.game,
             availableToPlay: item.availableToPlay,
             availableToRent: item.availableToRent,
+            copyCount: item.copyCount,
           }))
         )
       })
@@ -95,10 +98,11 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
           contactEmail: form.contactEmail.trim() || null,
           phone: form.phone.trim() || null,
           website: form.website.trim() || null,
-          games: games.map(({ gameId, availableToPlay, availableToRent }) => ({
+          games: games.map(({ gameId, availableToPlay, availableToRent, copyCount }) => ({
             gameId,
             availableToPlay,
             availableToRent,
+            copyCount,
           })),
         }
       )
@@ -192,6 +196,10 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
         </p>
       )}
 
+      {venueProfile.status === 'PUBLISHED' && (
+        <VenueStatisticsPanel venueProfileId={venueProfileId} />
+      )}
+
       <form onSubmit={(event) => void handleSave(event)} className="space-y-6">
         <VenueProfileDetailsFields values={form} onChange={updateFormField} />
         <VenueProfileGamesEditor games={games} onChange={setGames} />
@@ -210,6 +218,9 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
 
       <VenueTeamManager venueProfileId={venueProfileId} />
       <VenueBookingSettingsEditor venueProfileId={venueProfileId} />
+      {venueProfile.status === 'PUBLISHED' && (
+        <VenueGameLoansList venueProfileId={venueProfileId} />
+      )}
     </main>
   )
 }

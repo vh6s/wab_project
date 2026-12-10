@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import type {
   CreateVenueReservationInput,
+  CreateVenueGameLoanInput,
   CreateVenueTableInput,
   CreateVenueProfileInput,
   InviteVenueEmployeeInput,
@@ -13,10 +14,12 @@ import {
   venueReservationsListQuerySchema,
 } from '../schemas/venues.schema.js';
 import * as venueEmployeesService from '../services/venue-employees.service.js';
+import * as venueGameLoansService from '../services/venue-game-loans.service.js';
 import * as venueAvailabilityService from '../services/venue-availability.service.js';
 import * as venueBookingSettingsService from '../services/venue-booking-settings.service.js';
 import * as venueReservationManagementService from '../services/venue-reservation-management.service.js';
 import * as venueReservationsService from '../services/venue-reservations.service.js';
+import * as venueStatisticsService from '../services/venue-statistics.service.js';
 import * as venuesService from '../services/venues.service.js';
 import { VenueProfileServiceError } from '../services/venues.service.js';
 
@@ -254,6 +257,76 @@ export async function getMyVenueReservations(req: Request, res: Response): Promi
     pagination
   );
   res.json(result);
+}
+
+export async function borrowVenueGame(
+  req: Request<{ id: string }, {}, CreateVenueGameLoanInput>,
+  res: Response
+): Promise<void> {
+  try {
+    const loan = await venueGameLoansService.borrowVenueGame(
+      req.user!.id,
+      req.params.id,
+      req.body
+    );
+    res.status(201).json({ loan });
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function getMyVenueGameLoans(req: Request, res: Response): Promise<void> {
+  const pagination = venueReservationsListQuerySchema.parse(req.query);
+  const result = await venueGameLoansService.listMyVenueGameLoans(req.user!.id, pagination);
+  res.json(result);
+}
+
+export async function getVenueGameLoans(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const pagination = venueReservationsListQuerySchema.parse(req.query);
+    const result = await venueGameLoansService.listVenueGameLoans(
+      req.user!.id,
+      req.params.id,
+      pagination
+    );
+    res.json(result);
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function returnVenueGameLoan(
+  req: Request<{ id: string; loanId: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const loan = await venueGameLoansService.markVenueGameLoanReturned(
+      req.user!.id,
+      req.params.id,
+      req.params.loanId
+    );
+    res.json({ loan });
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function getVenueStatistics(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const statistics = await venueStatisticsService.getVenueStatistics(
+      req.user!.id,
+      req.params.id
+    );
+    res.json(statistics);
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
 }
 
 export async function getVenueReservations(

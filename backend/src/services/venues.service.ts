@@ -36,6 +36,7 @@ export const venueProfileSelect = {
       gameId: true,
       availableToPlay: true,
       availableToRent: true,
+      copyCount: true,
       game: {
         select: {
           id: true,
@@ -138,10 +139,30 @@ export async function listOwnedVenueProfiles(ownerId: string) {
 }
 
 export async function getPublishedVenueProfile(id: string) {
-  return prisma.venueProfile.findFirst({
+  const venueProfile = await prisma.venueProfile.findFirst({
     where: { id, status: 'PUBLISHED' },
     select: venueProfileSelect,
   });
+  if (!venueProfile) return null;
+
+  const activeLoans = await prisma.venueGameLoan.groupBy({
+    by: ['gameId'],
+    where: { venueProfileId: id, status: 'BORROWED' },
+    _count: { _all: true },
+  });
+  const borrowedCountByGameId = new Map(
+    activeLoans.map(({ gameId, _count }) => [gameId, _count._all])
+  );
+
+  return {
+    ...venueProfile,
+    games: venueProfile.games.map((venueGame) => ({
+      ...venueGame,
+      availableCopies: venueGame.availableToRent
+        ? Math.max(0, venueGame.copyCount - (borrowedCountByGameId.get(venueGame.gameId) ?? 0))
+        : 0,
+    })),
+  };
 }
 
 export async function getOwnedVenueProfile(ownerId: string, id: string) {
@@ -214,14 +235,49 @@ export async function updateOwnedVenueProfile(
         game: { connect: { id: game.gameId } },
         availableToPlay: game.availableToPlay,
         availableToRent: game.availableToRent,
+        copyCount: game.copyCount,
       })),
     };
   }
 
-  return prisma.venueProfile.update({
-    where: { id },
-    data,
-    select: venueProfileOwnerSelect,
+  return prisma.$transaction(async (transaction) => {
+    await transaction.$queryRaw<Array<{ id: string }>>`
+      SELECT "id" FROM "venue_profiles" WHERE "id" = ${id} FOR UPDATE
+    `;
+
+    if (games !== undefined) {
+      const activeLoans = await transaction.venueGameLoan.groupBy({
+        by: ['gameId'],
+        where: { venueProfileId: id, status: 'BORROWED' },
+        _count: { _all: true },
+      });
+      const activeLoanCountByGameId = new Map(
+        activeLoans.map(({ gameId, _count }) => [gameId, _count._all])
+      );
+      const nextGameIds = new Set(games.map(({ gameId }) => gameId));
+
+      for (const [gameId, activeLoanCount] of activeLoanCountByGameId) {
+        if (!nextGameIds.has(gameId)) {
+          throw new VenueProfileServiceError(
+            'A game with active loans cannot be removed from the venue.',
+            409
+          );
+        }
+        const nextGame = games.find((game) => game.gameId === gameId);
+        if (nextGame && nextGame.copyCount < activeLoanCount) {
+          throw new VenueProfileServiceError(
+            'The number of copies cannot be lower than the number currently borrowed.',
+            409
+          );
+        }
+      }
+    }
+
+    return transaction.venueProfile.update({
+      where: { id },
+      data,
+      select: venueProfileOwnerSelect,
+    });
   });
 }
 

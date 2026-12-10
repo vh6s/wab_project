@@ -7,6 +7,7 @@ export interface VenueGameDraft {
   game: VenueProfileGame['game']
   availableToPlay: boolean
   availableToRent: boolean
+  copyCount: number
 }
 
 interface VenueProfileGamesEditorProps {
@@ -24,6 +25,7 @@ export function VenueProfileGamesEditor({ games, onChange }: VenueProfileGamesEd
         game,
         availableToPlay: true,
         availableToRent: false,
+        copyCount: 1,
       },
     ])
   }
@@ -80,6 +82,22 @@ export function VenueProfileGamesEditor({ games, onChange }: VenueProfileGamesEd
                   />
                   Lze zapůjčit
                 </label>
+                {item.availableToRent && (
+                  <label className="flex items-center gap-2">
+                    Počet kopií
+                    <input
+                      type="number"
+                      min={1}
+                      max={1000}
+                      required
+                      value={item.copyCount}
+                      onChange={(event) =>
+                        updateGame(item.gameId, { copyCount: Number(event.target.value) })
+                      }
+                      className="w-20 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-white"
+                    />
+                  </label>
+                )}
                 <button
                   type="button"
                   onClick={() => onChange(games.filter((game) => game.gameId !== item.gameId))}

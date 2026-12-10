@@ -3,10 +3,12 @@ import {
   acceptVenueInvitation,
   cancelMyVenueReservation,
   cancelVenueReservation,
+  borrowVenueGame,
   createVenueReservation,
   createVenueTable,
   deleteVenueEmployee,
   getMyVenueReservations,
+  getMyVenueGameLoans,
   getMyVenueInvitations,
   getMyVenueMemberships,
   getMyVenueProfiles,
@@ -16,8 +18,11 @@ import {
   getVenueProfile,
   getVenueProfiles,
   getVenueReservations,
+  getVenueGameLoans,
+  getVenueStatistics,
   inviteVenueEmployee,
   publishVenueProfile,
+  returnVenueGameLoan,
   setVenueTableActive,
   updateVenueBookingSettings,
   updateVenueProfile,
@@ -26,6 +31,7 @@ import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import {
   inviteVenueEmployeeSchema,
+  createVenueGameLoanSchema,
   createVenueReservationSchema,
   createVenueTableSchema,
   updateVenueProfileSchema,
@@ -34,6 +40,7 @@ import {
   venueEmployeeParamsSchema,
   venueAvailabilityQuerySchema,
   venueInvitationParamsSchema,
+  venueGameLoanParamsSchema,
   venueProfileIdParamsSchema,
   venueProfileListQuerySchema,
   venueReservationIdParamsSchema,
@@ -164,6 +171,21 @@ router.get('/employees/mine', authenticate, getMyVenueMemberships);
  *         description: Paginated reservation history
  */
 router.get('/reservations/mine', authenticate, getMyVenueReservations);
+
+/**
+ * @openapi
+ * /api/venues/game-loans/mine:
+ *   get:
+ *     tags:
+ *       - Venues
+ *     summary: List the signed-in user's game loans
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Paginated game loan history
+ */
+router.get('/game-loans/mine', authenticate, getMyVenueGameLoans);
 
 /**
  * @openapi
@@ -503,6 +525,139 @@ router.get(
   '/:id/availability',
   validate({ params: venueProfileIdParamsSchema, query: venueAvailabilityQuerySchema }),
   getVenueAvailability
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/game-loans:
+ *   post:
+ *     tags:
+ *       - Venues
+ *     summary: Immediately borrow an available game copy for seven days
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [gameId]
+ *             properties:
+ *               gameId:
+ *                 type: string
+ *                 format: uuid
+ *     responses:
+ *       201:
+ *         description: Game borrowed
+ *       409:
+ *         description: No copies are available
+ */
+router.post(
+  '/:id/game-loans',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema, body: createVenueGameLoanSchema }),
+  borrowVenueGame
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/game-loans:
+ *   get:
+ *     tags:
+ *       - Venues
+ *     summary: List active game loans for a venue owner
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Paginated outstanding game loans
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ */
+router.get(
+  '/:id/game-loans',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema }),
+  getVenueGameLoans
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/game-loans/{loanId}/return:
+ *   patch:
+ *     tags:
+ *       - Venues
+ *     summary: Mark a borrowed game as returned
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: path
+ *         name: loanId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Game marked as returned
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ */
+router.patch(
+  '/:id/game-loans/:loanId/return',
+  authenticate,
+  validate({ params: venueGameLoanParamsSchema }),
+  returnVenueGameLoan
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/statistics:
+ *   get:
+ *     tags:
+ *       - Venues
+ *     summary: View game-loan and reservation statistics for an owned venue
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Game demand and reservation patterns for the last 90 days
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ */
+router.get(
+  '/:id/statistics',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema }),
+  getVenueStatistics
 );
 
 /**

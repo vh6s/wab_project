@@ -8,6 +8,8 @@ export interface VenueProfileGame {
   gameId: string
   availableToPlay: boolean
   availableToRent: boolean
+  copyCount: number
+  availableCopies?: number
   game: Pick<
     Game,
     'id' | 'title' | 'imageUrl' | 'category' | 'minPlayers' | 'maxPlayers' | 'playTimeMinutes'
@@ -123,5 +125,59 @@ export interface VenueReservation {
   user: {
     id: string
     username: string
+  }
+}
+
+export type VenueGameLoanStatus = 'BORROWED' | 'RETURNED'
+
+export interface VenueGameLoan {
+  id: string
+  status: VenueGameLoanStatus
+  borrowedAt: string
+  dueAt: string
+  returnedAt: string | null
+  isOverdue: boolean
+  game: Pick<Game, 'id' | 'title' | 'imageUrl'>
+  venueProfile: {
+    id: string
+    name: string
+    city: string | null
+    timeZone: string
+  }
+  user: {
+    id: string
+    username: string
+  }
+}
+
+export interface VenueStatisticsGame {
+  gameId: string
+  title: string
+  copyCount: number
+  totalLoans: number
+  peakConcurrentLoans: number
+  shouldAddCopies: boolean
+}
+
+export interface VenueStatisticsReservationDay {
+  weekday: number
+  count: number
+}
+
+export interface VenueStatisticsReservationHour {
+  hour: number
+  count: number
+}
+
+export interface VenueStatistics {
+  period: {
+    startAt: string
+    endAt: string
+  }
+  games: VenueStatisticsGame[]
+  reservations: {
+    total: number
+    weekdays: VenueStatisticsReservationDay[]
+    startHours: VenueStatisticsReservationHour[]
   }
 }

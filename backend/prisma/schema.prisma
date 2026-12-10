@@ -45,6 +45,7 @@ model User {
   ownedVenueProfiles       VenueProfile[]          @relation("VenueProfileOwner")
   venueProfileMemberships  VenueProfileEmployee[]
   venueReservations        VenueReservation[]
+  venueGameLoans           VenueGameLoan[]
 
   @@map("users")
 }
@@ -84,6 +85,7 @@ model Game {
   bazaarListings  BazaarListing[]
   tournaments     Tournament[]
   venueProfiles   VenueProfileGame[]
+  venueGameLoans  VenueGameLoan[]
 
   @@index([bggRank])
   @@index([averageRating])
@@ -137,6 +139,7 @@ model VenueProfile {
   updatedAt    DateTime           @updatedAt
 
   games        VenueProfileGame[]
+  gameLoans    VenueGameLoan[]
   employees    VenueProfileEmployee[]
   tables       VenueTable[]
   openingHours VenueOpeningHours[]
@@ -155,12 +158,40 @@ model VenueProfileGame {
   game            Game         @relation(fields: [gameId], references: [id], onDelete: Restrict)
   availableToPlay Boolean      @default(false)
   availableToRent Boolean      @default(false)
+  copyCount       Int          @default(1)
   createdAt       DateTime     @default(now())
   updatedAt       DateTime     @updatedAt
 
   @@unique([venueProfileId, gameId])
   @@index([gameId])
   @@map("venue_profile_games")
+}
+
+enum VenueGameLoanStatus {
+  BORROWED
+  RETURNED
+}
+
+/// A take-home copy borrowed from a venue.
+model VenueGameLoan {
+  id             String              @id @default(uuid())
+  venueProfileId String
+  venueProfile   VenueProfile        @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  gameId         String
+  game           Game                @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  userId         String
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status         VenueGameLoanStatus @default(BORROWED)
+  borrowedAt     DateTime            @default(now())
+  dueAt          DateTime
+  returnedAt     DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([venueProfileId, gameId, status])
+  @@index([userId, status, borrowedAt])
+  @@index([dueAt, status])
+  @@map("venue_game_loans")
 }
 
 enum VenueEmployeeStatus {
