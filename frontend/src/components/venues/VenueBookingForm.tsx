@@ -200,9 +200,18 @@ export function VenueBookingForm({ venueProfileId, timeZone }: VenueBookingFormP
         <p className="text-sm text-slate-400">Pro zvolený termín nejsou volné stoly.</p>
       )}
       {slots.length > 0 && (
-        <ul className="space-y-3">
-          {slots.map((slot) => (
-            <li key={slot.startAt} className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {slots.map((slot) => {
+            const hasAvailableTables = slot.tables.some((table) => table.isAvailable)
+            return (
+            <li
+              key={slot.startAt}
+              className={`h-full rounded-xl border p-4 ${
+                hasAvailableTables
+                  ? 'border-slate-800 bg-slate-950/60'
+                  : 'border-slate-700 bg-slate-800/50 opacity-60'
+              }`}
+            >
               <p className="font-semibold text-white">
                 {formatTime(slot.startAt, timeZone)}–{formatTime(slot.endAt, timeZone)}
               </p>
@@ -211,10 +220,20 @@ export function VenueBookingForm({ venueProfileId, timeZone }: VenueBookingFormP
                   <li key={table.id}>
                     <button
                       type="button"
-                      disabled={bookingTableId !== null || !isAuthenticated}
+                      disabled={bookingTableId !== null || !isAuthenticated || !table.isAvailable}
                       onClick={() => void handleBook(slot, table.id)}
-                      title={!isAuthenticated ? 'Přihlaste se pro vytvoření rezervace.' : undefined}
-                      className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-200 hover:border-amber-500 hover:text-amber-300 disabled:opacity-50"
+                      title={
+                        !table.isAvailable
+                          ? 'Tento stůl je v tomto čase obsazený.'
+                          : !isAuthenticated
+                            ? 'Přihlaste se pro vytvoření rezervace.'
+                            : undefined
+                      }
+                      className={`cursor-pointer rounded-lg border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+                        table.isAvailable
+                          ? 'border-slate-700 text-slate-200 hover:border-amber-500 hover:text-amber-300'
+                          : 'border-slate-700 bg-slate-800 text-slate-500'
+                      }`}
                     >
                       {bookingTableId === table.id
                         ? 'Potvrzuji…'
@@ -223,7 +242,7 @@ export function VenueBookingForm({ venueProfileId, timeZone }: VenueBookingFormP
                   </li>
                 ))}
               </ul>
-              {!isAuthenticated && (
+              {!isAuthenticated && hasAvailableTables && (
                 <button
                   type="button"
                   onClick={() => void login()}
@@ -233,7 +252,8 @@ export function VenueBookingForm({ venueProfileId, timeZone }: VenueBookingFormP
                 </button>
               )}
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
     </section>

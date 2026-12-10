@@ -94,10 +94,14 @@ export interface VenueBookingSettings {
   tables: VenueTable[]
 }
 
+export type VenueAvailabilityTable = Pick<VenueTable, 'id' | 'name' | 'capacity'> & {
+  isAvailable: boolean
+}
+
 export interface VenueAvailabilitySlot {
   startAt: string
   endAt: string
-  tables: VenueTable[]
+  tables: VenueAvailabilityTable[]
 }
 
 export type VenueReservationStatus = 'CONFIRMED' | 'CANCELLED'

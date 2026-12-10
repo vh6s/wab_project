@@ -79,7 +79,11 @@ describe('Venue table reservations API', () => {
     expect(availability.status).toBe(200);
     expect(availability.body.slots.length).toBeGreaterThan(0);
     expect(availability.body.slots[0].tables).toEqual([
-      expect.objectContaining({ id: largeTable.body.table.id, capacity: 6 }),
+      expect.objectContaining({
+        id: largeTable.body.table.id,
+        capacity: 6,
+        isAvailable: true,
+      }),
     ]);
 
     const slot = availability.body.slots[0];
@@ -100,6 +104,23 @@ describe('Venue table reservations API', () => {
       table: { id: largeTable.body.table.id, name: 'Large Table' },
       user: { id: guest.id },
     });
+
+    const availabilityAfterBooking = await request.get(
+      `/api/venues/${venueProfileId}/availability?date=${date}&durationMinutes=90&partySize=5`
+    );
+    expect(availabilityAfterBooking.body.slots).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          startAt: slot.startAt,
+          tables: [
+            expect.objectContaining({
+              id: largeTable.body.table.id,
+              isAvailable: false,
+            }),
+          ],
+        }),
+      ])
+    );
 
     const ownerReservations = await request
       .get(`/api/venues/${venueProfileId}/reservations`)
@@ -150,7 +171,9 @@ describe('Venue table reservations API', () => {
       `/api/venues/${venueProfileId}/availability?date=${date}&durationMinutes=90&partySize=5`
     );
     expect(availabilityAfterCancellation.body.slots[0].tables).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: largeTable.body.table.id })])
+      expect.arrayContaining([
+        expect.objectContaining({ id: largeTable.body.table.id, isAvailable: true }),
+      ])
     );
   });
 

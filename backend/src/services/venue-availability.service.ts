@@ -61,7 +61,7 @@ export async function getVenueAvailability(
   const slots: Array<{
     startAt: string;
     endAt: string;
-    tables: typeof tables;
+    tables: Array<(typeof tables)[number] & { isAvailable: boolean }>;
   }> = [];
   for (
     let startMinute = openMinutes;
@@ -72,22 +72,20 @@ export async function getVenueAvailability(
     const endAt = new Date(startAt.getTime() + input.durationMinutes * 60_000);
     if (startAt <= now || startAt < openingAt || endAt > closingAt) continue;
 
-    const availableTables = tables.filter(
-      (table) =>
-        !reservations.some(
+    const tablesWithAvailability = tables.map((table) => ({
+      ...table,
+      isAvailable: !reservations.some(
           (reservation) =>
             reservation.venueTableId === table.id &&
             reservation.startAt < endAt &&
             reservation.endAt > startAt
-        )
-    );
-    if (availableTables.length > 0) {
-      slots.push({
-        startAt: startAt.toISOString(),
-        endAt: endAt.toISOString(),
-        tables: availableTables,
-      });
-    }
+        ),
+    }));
+    slots.push({
+      startAt: startAt.toISOString(),
+      endAt: endAt.toISOString(),
+      tables: tablesWithAvailability,
+    });
   }
 
   return { timeZone: venue.timeZone, slots };

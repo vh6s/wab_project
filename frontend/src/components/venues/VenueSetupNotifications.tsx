@@ -109,14 +109,16 @@ export function VenueSetupNotifications() {
                   Byli jste určeni jako vlastník herny <strong>{venueProfile.name}</strong>. Doplňte její
                   profil a zveřejněte ji.
                 </p>
-                <Link
-                  to="/venues/manage/$venueProfileId"
-                  params={{ venueProfileId: venueProfile.id }}
-                  onClick={() => setIsOpen(false)}
-                  className="mt-3 inline-flex rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400"
-                >
-                  Doplnit profil
-                </Link>
+                <div className="mt-3 flex justify-end">
+                  <Link
+                    to="/venues/manage/$venueProfileId"
+                    params={{ venueProfileId: venueProfile.id }}
+                    onClick={() => setIsOpen(false)}
+                    className="inline-flex rounded-full bg-amber-500 px-4 py-2 text-sm font-bold text-slate-950 hover:bg-amber-400"
+                  >
+                    Doplnit profil
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
