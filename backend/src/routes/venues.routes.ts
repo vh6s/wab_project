@@ -495,7 +495,7 @@ router.patch(
  *           type: integer
  *     responses:
  *       200:
- *         description: Available start times and matching tables
+ *         description: Matching tables for each start time, including per-table availability
  *       400:
  *         description: Invalid date or date outside the booking window
  */

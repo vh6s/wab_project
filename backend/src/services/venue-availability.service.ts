@@ -75,11 +75,11 @@ export async function getVenueAvailability(
     const tablesWithAvailability = tables.map((table) => ({
       ...table,
       isAvailable: !reservations.some(
-          (reservation) =>
-            reservation.venueTableId === table.id &&
-            reservation.startAt < endAt &&
-            reservation.endAt > startAt
-        ),
+        (reservation) =>
+          reservation.venueTableId === table.id &&
+          reservation.startAt < endAt &&
+          reservation.endAt > startAt
+      ),
     }));
     slots.push({
       startAt: startAt.toISOString(),

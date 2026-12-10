@@ -204,54 +204,54 @@ export function VenueBookingForm({ venueProfileId, timeZone }: VenueBookingFormP
           {slots.map((slot) => {
             const hasAvailableTables = slot.tables.some((table) => table.isAvailable)
             return (
-            <li
-              key={slot.startAt}
-              className={`h-full rounded-xl border p-4 ${
-                hasAvailableTables
-                  ? 'border-slate-800 bg-slate-950/60'
-                  : 'border-slate-700 bg-slate-800/50 opacity-60'
-              }`}
-            >
-              <p className="font-semibold text-white">
-                {formatTime(slot.startAt, timeZone)}–{formatTime(slot.endAt, timeZone)}
-              </p>
-              <ul className="mt-3 flex flex-wrap gap-2">
-                {slot.tables.map((table) => (
-                  <li key={table.id}>
-                    <button
-                      type="button"
-                      disabled={bookingTableId !== null || !isAuthenticated || !table.isAvailable}
-                      onClick={() => void handleBook(slot, table.id)}
-                      title={
-                        !table.isAvailable
-                          ? 'Tento stůl je v tomto čase obsazený.'
-                          : !isAuthenticated
-                            ? 'Přihlaste se pro vytvoření rezervace.'
-                            : undefined
-                      }
-                      className={`cursor-pointer rounded-lg border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
-                        table.isAvailable
-                          ? 'border-slate-700 text-slate-200 hover:border-amber-500 hover:text-amber-300'
-                          : 'border-slate-700 bg-slate-800 text-slate-500'
-                      }`}
-                    >
-                      {bookingTableId === table.id
-                        ? 'Potvrzuji…'
-                        : `${table.name} · ${table.capacity} míst`}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {!isAuthenticated && hasAvailableTables && (
-                <button
-                  type="button"
-                  onClick={() => void login()}
-                  className="mt-3 text-sm text-amber-300 hover:text-amber-200"
-                >
-                  Přihlaste se a rezervujte
-                </button>
-              )}
-            </li>
+              <li
+                key={slot.startAt}
+                className={`h-full rounded-xl border p-4 ${
+                  hasAvailableTables
+                    ? 'border-slate-800 bg-slate-950/60'
+                    : 'border-slate-700 bg-slate-800/50 opacity-60'
+                }`}
+              >
+                <p className="font-semibold text-white">
+                  {formatTime(slot.startAt, timeZone)}–{formatTime(slot.endAt, timeZone)}
+                </p>
+                <ul className="mt-3 flex flex-wrap gap-2">
+                  {slot.tables.map((table) => (
+                    <li key={table.id}>
+                      <button
+                        type="button"
+                        disabled={bookingTableId !== null || !isAuthenticated || !table.isAvailable}
+                        onClick={() => void handleBook(slot, table.id)}
+                        title={
+                          !table.isAvailable
+                            ? 'Tento stůl je v tomto čase obsazený.'
+                            : !isAuthenticated
+                              ? 'Přihlaste se pro vytvoření rezervace.'
+                              : undefined
+                        }
+                        className={`rounded-lg border px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${
+                          table.isAvailable
+                            ? 'border-slate-700 text-slate-200 hover:border-amber-500 hover:text-amber-300'
+                            : 'cursor-not-allowed border-slate-700 bg-slate-800 text-slate-500'
+                        }`}
+                      >
+                        {bookingTableId === table.id
+                          ? 'Potvrzuji…'
+                          : `${table.name} · ${table.capacity} míst`}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {!isAuthenticated && hasAvailableTables && (
+                  <button
+                    type="button"
+                    onClick={() => void login()}
+                    className="mt-3 text-sm text-amber-300 hover:text-amber-200"
+                  >
+                    Přihlaste se a rezervujte
+                  </button>
+                )}
+              </li>
             )
           })}
         </ul>
