@@ -24,8 +24,91 @@ export const venueInvitationParamsSchema = z.object({
   venueProfileId: z.string().uuid(),
 });
 
+export const venueReservationIdParamsSchema = z.object({
+  reservationId: z.string().uuid(),
+});
+
+export const venueReservationParamsSchema = z.object({
+  id: z.string().uuid(),
+  reservationId: z.string().uuid(),
+});
+
+export const venueTableParamsSchema = z.object({
+  id: z.string().uuid(),
+  tableId: z.string().uuid(),
+});
+
 export const inviteVenueEmployeeSchema = z.object({
   email: z.string().trim().email().max(254).transform((email) => email.toLowerCase()),
+});
+
+const venueTimeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+const venueOpeningHoursSchema = z
+  .object({
+    weekday: z.number().int().min(0).max(6),
+    isClosed: z.boolean(),
+    openTime: venueTimeSchema.nullable(),
+    closeTime: venueTimeSchema.nullable(),
+  })
+  .superRefine((hours, context) => {
+    if (hours.isClosed) return;
+    if (!hours.openTime || !hours.closeTime || hours.openTime >= hours.closeTime) {
+      context.addIssue({
+        code: 'custom',
+        path: ['closeTime'],
+        message: 'Closing time must be later than opening time.',
+      });
+    }
+  });
+
+export const updateVenueBookingSettingsSchema = z
+  .object({
+    timeZone: z.string().trim().min(1).max(100),
+    openingHours: z.array(venueOpeningHoursSchema).length(7),
+  })
+  .superRefine(({ openingHours }, context) => {
+    const weekdays = openingHours.map(({ weekday }) => weekday);
+    if (new Set(weekdays).size !== 7) {
+      context.addIssue({
+        code: 'custom',
+        path: ['openingHours'],
+        message: 'Opening hours must include each weekday exactly once.',
+      });
+    }
+  });
+
+export const createVenueTableSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  capacity: z.number().int().min(1).max(100),
+});
+
+export const updateVenueTableSchema = z.object({
+  isActive: z.boolean(),
+});
+
+export const venueAvailabilityQuerySchema = z.object({
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((date) => {
+      const parsed = new Date(`${date}T00:00:00.000Z`);
+      return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+    }),
+  durationMinutes: z.coerce.number().int().min(60).max(240).refine((value) => value % 30 === 0),
+  partySize: z.coerce.number().int().min(1).max(100),
+});
+
+export const venueReservationsListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
+export const createVenueReservationSchema = z.object({
+  tableId: z.string().uuid(),
+  startAt: z.string().datetime({ offset: true }),
+  durationMinutes: z.number().int().min(60).max(240).refine((value) => value % 30 === 0),
+  partySize: z.number().int().min(1).max(100),
 });
 
 export const venueProfileListQuerySchema = z.object({
@@ -84,3 +167,9 @@ export type CreateVenueProfileInput = z.infer<typeof createVenueProfileSchema>;
 export type VenueProfileListQuery = z.infer<typeof venueProfileListQuerySchema>;
 export type UpdateVenueProfileInput = z.infer<typeof updateVenueProfileSchema>;
 export type InviteVenueEmployeeInput = z.infer<typeof inviteVenueEmployeeSchema>;
+export type UpdateVenueBookingSettingsInput = z.infer<typeof updateVenueBookingSettingsSchema>;
+export type CreateVenueTableInput = z.infer<typeof createVenueTableSchema>;
+export type UpdateVenueTableInput = z.infer<typeof updateVenueTableSchema>;
+export type VenueAvailabilityQuery = z.infer<typeof venueAvailabilityQuerySchema>;
+export type VenueReservationsListQuery = z.infer<typeof venueReservationsListQuerySchema>;
+export type CreateVenueReservationInput = z.infer<typeof createVenueReservationSchema>;

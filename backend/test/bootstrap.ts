@@ -69,6 +69,9 @@ beforeEach(async () => {
   await prisma.tournamentMatch.deleteMany({});
   await prisma.tournamentParticipant.deleteMany({});
   await prisma.tournament.deleteMany({});
+  await prisma.venueReservation.deleteMany({});
+  await prisma.venueOpeningHours.deleteMany({});
+  await prisma.venueTable.deleteMany({});
   await prisma.venueProfileEmployee.deleteMany({});
   await prisma.venueProfileGame.deleteMany({});
   await prisma.venueProfile.deleteMany({});

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { VenueProfileDetailsFields, type VenueProfileFormValues } from './VenueProfileDetailsFields'
 import { VenueProfileGamesEditor, type VenueGameDraft } from './VenueProfileGamesEditor'
 import { VenueTeamManager } from './VenueTeamManager'
+import { VenueBookingSettingsEditor } from './VenueBookingSettingsEditor'
 import { ApiError, api } from '../../lib/api'
 import type { VenueProfile } from '../../types/venue'
 
@@ -136,6 +137,7 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
       )
       setVenueProfile(published)
       setSuccessMessage('Profil herny je zveřejněný a návštěvníci ho nyní najdou v přehledu heren.')
+      window.dispatchEvent(new Event('venue-profile-published'))
     } catch (error: unknown) {
       setErrorMessage(
         error instanceof ApiError
@@ -207,6 +209,7 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
       </form>
 
       <VenueTeamManager venueProfileId={venueProfileId} />
+      <VenueBookingSettingsEditor venueProfileId={venueProfileId} />
     </main>
   )
 }

@@ -1,26 +1,45 @@
 import { Router } from 'express';
 import {
   acceptVenueInvitation,
+  cancelMyVenueReservation,
+  cancelVenueReservation,
+  createVenueReservation,
+  createVenueTable,
   deleteVenueEmployee,
+  getMyVenueReservations,
   getMyVenueInvitations,
   getMyVenueMemberships,
   getMyVenueProfiles,
+  getVenueAvailability,
+  getVenueBookingSettings,
   getVenueEmployees,
   getVenueProfile,
   getVenueProfiles,
+  getVenueReservations,
   inviteVenueEmployee,
   publishVenueProfile,
+  setVenueTableActive,
+  updateVenueBookingSettings,
   updateVenueProfile,
 } from '../controllers/venues.controller.js';
 import { authenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import {
   inviteVenueEmployeeSchema,
+  createVenueReservationSchema,
+  createVenueTableSchema,
   updateVenueProfileSchema,
+  updateVenueBookingSettingsSchema,
+  updateVenueTableSchema,
   venueEmployeeParamsSchema,
+  venueAvailabilityQuerySchema,
   venueInvitationParamsSchema,
   venueProfileIdParamsSchema,
   venueProfileListQuerySchema,
+  venueReservationIdParamsSchema,
+  venueReservationParamsSchema,
+  venueReservationsListQuerySchema,
+  venueTableParamsSchema,
 } from '../schemas/venues.schema.js';
 
 const router = Router();
@@ -133,6 +152,50 @@ router.get('/employees/mine', authenticate, getMyVenueMemberships);
 
 /**
  * @openapi
+ * /api/venues/reservations/mine:
+ *   get:
+ *     tags:
+ *       - Venues
+ *     summary: List the signed-in user's reservations
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Paginated reservation history
+ */
+router.get('/reservations/mine', authenticate, getMyVenueReservations);
+
+/**
+ * @openapi
+ * /api/venues/reservations/{reservationId}:
+ *   delete:
+ *     tags:
+ *       - Venues
+ *     summary: Cancel one of the signed-in user's reservations
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: reservationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       204:
+ *         description: Reservation cancelled
+ *       403:
+ *         description: Reservation belongs to another user
+ */
+router.delete(
+  '/reservations/:reservationId',
+  authenticate,
+  validate({ params: venueReservationIdParamsSchema }),
+  cancelMyVenueReservation
+);
+
+/**
+ * @openapi
  * /api/venues/{id}/employees:
  *   get:
  *     tags:
@@ -235,6 +298,317 @@ router.delete(
   authenticate,
   validate({ params: venueEmployeeParamsSchema }),
   deleteVenueEmployee
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/booking-settings:
+ *   get:
+ *     tags:
+ *       - Venues
+ *     summary: Get the signed-in owner's table and opening-hour settings
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Venue time zone, weekly opening hours, and tables
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ *   put:
+ *     tags:
+ *       - Venues
+ *     summary: Set the venue time zone and weekly opening hours
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [timeZone, openingHours]
+ *             properties:
+ *               timeZone:
+ *                 type: string
+ *               openingHours:
+ *                 type: array
+ *                 minItems: 7
+ *                 maxItems: 7
+ *                 items:
+ *                   type: object
+ *                   required: [weekday, isClosed, openTime, closeTime]
+ *                   properties:
+ *                     weekday:
+ *                       type: integer
+ *                       minimum: 0
+ *                       maximum: 6
+ *                     isClosed:
+ *                       type: boolean
+ *                     openTime:
+ *                       type: string
+ *                       nullable: true
+ *                     closeTime:
+ *                       type: string
+ *                       nullable: true
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Booking settings updated
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ */
+router.get(
+  '/:id/booking-settings',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema }),
+  getVenueBookingSettings
+);
+router.put(
+  '/:id/booking-settings',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema, body: updateVenueBookingSettingsSchema }),
+  updateVenueBookingSettings
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/tables:
+ *   post:
+ *     tags:
+ *       - Venues
+ *     summary: Add a reservable table to the venue
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name, capacity]
+ *             properties:
+ *               name:
+ *                 type: string
+ *               capacity:
+ *                 type: integer
+ *     responses:
+ *       201:
+ *         description: Reservable table created
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ */
+router.post(
+  '/:id/tables',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema, body: createVenueTableSchema }),
+  createVenueTable
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/tables/{tableId}:
+ *   patch:
+ *     tags:
+ *       - Venues
+ *     summary: Change whether a table is available for new reservations
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: path
+ *         name: tableId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Table availability updated
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ *       409:
+ *         description: Future reservations must be cancelled first
+ */
+router.patch(
+  '/:id/tables/:tableId',
+  authenticate,
+  validate({ params: venueTableParamsSchema, body: updateVenueTableSchema }),
+  setVenueTableActive
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/availability:
+ *   get:
+ *     tags:
+ *       - Venues
+ *     summary: Find available tables for a date, duration, and party size
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: query
+ *         name: date
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: durationMinutes
+ *         required: true
+ *         schema:
+ *           type: integer
+ *           minimum: 60
+ *           maximum: 240
+ *       - in: query
+ *         name: partySize
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Available start times and matching tables
+ *       400:
+ *         description: Invalid date or date outside the booking window
+ */
+router.get(
+  '/:id/availability',
+  validate({ params: venueProfileIdParamsSchema, query: venueAvailabilityQuerySchema }),
+  getVenueAvailability
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/reservations:
+ *   post:
+ *     tags:
+ *       - Venues
+ *     summary: Immediately confirm a table reservation
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [tableId, startAt, durationMinutes, partySize]
+ *             properties:
+ *               tableId:
+ *                 type: string
+ *                 format: uuid
+ *               startAt:
+ *                 type: string
+ *                 format: date-time
+ *               durationMinutes:
+ *                 type: integer
+ *               partySize:
+ *                 type: integer
+ *     responses:
+ *       201:
+ *         description: Reservation immediately confirmed
+ *       409:
+ *         description: Table is no longer available for the selected time
+ *   get:
+ *     tags:
+ *       - Venues
+ *     summary: List upcoming reservations for the venue owner
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Paginated upcoming reservations
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ */
+router.post(
+  '/:id/reservations',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema, body: createVenueReservationSchema }),
+  createVenueReservation
+);
+router.get(
+  '/:id/reservations',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema, query: venueReservationsListQuerySchema }),
+  getVenueReservations
+);
+
+/**
+ * @openapi
+ * /api/venues/{id}/reservations/{reservationId}:
+ *   delete:
+ *     tags:
+ *       - Venues
+ *     summary: Cancel a reservation as the venue owner
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: path
+ *         name: reservationId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       204:
+ *         description: Reservation cancelled
+ *       403:
+ *         description: Signed-in user is not the assigned owner
+ */
+router.delete(
+  '/:id/reservations/:reservationId',
+  authenticate,
+  validate({ params: venueReservationParamsSchema }),
+  cancelVenueReservation
 );
 
 /**

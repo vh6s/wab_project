@@ -317,6 +317,12 @@ describe('Venue profiles API', () => {
       .post(`/api/venues/${venueId}/employees/invitations`)
       .set('Authorization', `Bearer ${owner.token}`)
       .send({ email: employee.email });
+    const forbiddenList = await request
+      .get(`/api/venues/${venueId}/employees`)
+      .set('Authorization', `Bearer ${otherUser.token}`);
+    const forbiddenRemoval = await request
+      .delete(`/api/venues/${venueId}/employees/${employee.id}`)
+      .set('Authorization', `Bearer ${otherUser.token}`);
     const duplicate = await request
       .post(`/api/venues/${venueId}/employees/invitations`)
       .set('Authorization', `Bearer ${owner.token}`)
@@ -326,6 +332,8 @@ describe('Venue profiles API', () => {
     expect(missingAccount.status).toBe(404);
     expect(invalidEmail.status).toBe(400);
     expect(invited.status).toBe(201);
+    expect(forbiddenList.status).toBe(403);
+    expect(forbiddenRemoval.status).toBe(403);
     expect(duplicate.status).toBe(409);
   });
 

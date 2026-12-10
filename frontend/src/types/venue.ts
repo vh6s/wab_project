@@ -24,6 +24,7 @@ export interface VenueProfile {
   contactEmail: string | null
   phone: string | null
   website: string | null
+  timeZone: string
   status: VenueProfileStatus
   publishedAt: string | null
   createdAt: string
@@ -69,5 +70,54 @@ export interface VenueMembership {
   venueProfile: {
     id: string
     name: string
+  }
+}
+
+export interface VenueTable {
+  id: string
+  name: string
+  capacity: number
+  isActive: boolean
+}
+
+export interface VenueOpeningHours {
+  weekday: number
+  isClosed: boolean
+  openTime: string | null
+  closeTime: string | null
+}
+
+export interface VenueBookingSettings {
+  id: string
+  timeZone: string
+  openingHours: VenueOpeningHours[]
+  tables: VenueTable[]
+}
+
+export interface VenueAvailabilitySlot {
+  startAt: string
+  endAt: string
+  tables: VenueTable[]
+}
+
+export type VenueReservationStatus = 'CONFIRMED' | 'CANCELLED'
+
+export interface VenueReservation {
+  id: string
+  startAt: string
+  endAt: string
+  partySize: number
+  status: VenueReservationStatus
+  table: Pick<VenueTable, 'id' | 'name' | 'capacity'> & {
+    venueProfile: {
+      id: string
+      name: string
+      city: string | null
+      timeZone: string
+    }
+  }
+  user: {
+    id: string
+    username: string
   }
 }

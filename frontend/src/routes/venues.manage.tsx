@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
 import { ApiError, api } from '../lib/api'
+import { VenueReservationsList } from '../components/venues/VenueReservationsList'
 import type { VenueInvitation, VenueMembership, VenueProfile } from '../types/venue'
 
 export const Route = createFileRoute('/venues/manage')({
@@ -175,6 +176,8 @@ function ManageVenuesPage() {
           </ul>
         )}
       </section>
+
+      <VenueReservationsList />
     </main>
   )
 }

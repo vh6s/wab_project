@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ApiError, api } from '../lib/api'
+import { VenueBookingForm } from '../components/venues/VenueBookingForm'
 import type { VenueProfile } from '../types/venue'
 
 export const Route = createFileRoute('/venues/$venueProfileId')({
@@ -96,6 +97,8 @@ function VenueDetailsPage() {
           ))}
         </div>
       </section>
+
+      <VenueBookingForm key={venue.id} venueProfileId={venue.id} timeZone={venue.timeZone} />
     </main>
   )
 }

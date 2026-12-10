@@ -31,58 +31,59 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  hostedSessions        GameSession[]        @relation("HostedSessions")
-  sessionParticipations SessionParticipant[]
-  sessionMessages       SessionMessage[]
-  groupMessages         GroupMessage[]
-  authoredPlugins       Plugin[]             @relation("AuthoredPlugins")
-  gameCollection        UserGameCollection[]
+  hostedSessions           GameSession[]           @relation("HostedSessions")
+  sessionParticipations    SessionParticipant[]
+  sessionMessages          SessionMessage[]
+  groupMessages            GroupMessage[]
+  authoredPlugins          Plugin[]                @relation("AuthoredPlugins")
+  gameCollection           UserGameCollection[]
   ownedGroups              GameGroup[]             @relation("OwnedGroups")
   groupMemberships         GroupMember[]
   bazaarListings           BazaarListing[]
   organizedTournaments     Tournament[]            @relation("OrganizedTournaments")
   tournamentParticipations TournamentParticipant[]
-  ownedVenueProfiles      VenueProfile[]          @relation("VenueProfileOwner")
-  venueProfileMemberships VenueProfileEmployee[]
+  ownedVenueProfiles       VenueProfile[]          @relation("VenueProfileOwner")
+  venueProfileMemberships  VenueProfileEmployee[]
+  venueReservations        VenueReservation[]
 
   @@map("users")
 }
 
 /// Board game in the central catalog
 model Game {
-  id                  String   @id @default(uuid())
-  bggId               Int?     @unique
-  title               String   @unique
-  description         String?
-  minPlayers          Int      @default(1)
-  maxPlayers          Int      @default(4)
-  playTimeMinutes     Int?
-  minAge              Int?
-  category            String?
-  imageUrl            String?
-  yearPublished       Int?
-  bggRank             Int?
-  bayesAverage        Float?
-  averageRating       Float?
-  usersRated          Int      @default(0)
-  isExpansion         Boolean  @default(false)
-  abstractsRank       Int?
-  cgsRank             Int?
-  childrensGamesRank  Int?
-  familyGamesRank     Int?
-  partyGamesRank      Int?
-  strategyGamesRank   Int?
-  thematicRank        Int?
-  wargamesRank        Int?
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id                 String   @id @default(uuid())
+  bggId              Int?     @unique
+  title              String   @unique
+  description        String?
+  minPlayers         Int      @default(1)
+  maxPlayers         Int      @default(4)
+  playTimeMinutes    Int?
+  minAge             Int?
+  category           String?
+  imageUrl           String?
+  yearPublished      Int?
+  bggRank            Int?
+  bayesAverage       Float?
+  averageRating      Float?
+  usersRated         Int      @default(0)
+  isExpansion        Boolean  @default(false)
+  abstractsRank      Int?
+  cgsRank            Int?
+  childrensGamesRank Int?
+  familyGamesRank    Int?
+  partyGamesRank     Int?
+  strategyGamesRank  Int?
+  thematicRank       Int?
+  wargamesRank       Int?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
-  sessions            GameSession[]
-  plugins             Plugin[]
-  userCollections     UserGameCollection[]
-  bazaarListings      BazaarListing[]
-  tournaments         Tournament[]
-  venueProfiles       VenueProfileGame[]
+  sessions        GameSession[]
+  plugins         Plugin[]
+  userCollections UserGameCollection[]
+  bazaarListings  BazaarListing[]
+  tournaments     Tournament[]
+  venueProfiles   VenueProfileGame[]
 
   @@index([bggRank])
   @@index([averageRating])
@@ -129,13 +130,16 @@ model VenueProfile {
   contactEmail String?
   phone        String?
   website      String?
+  timeZone     String             @default("Europe/Prague")
   status       VenueProfileStatus @default(SETUP_REQUIRED)
   publishedAt  DateTime?
   createdAt    DateTime           @default(now())
   updatedAt    DateTime           @updatedAt
 
-  games VenueProfileGame[]
-  employees VenueProfileEmployee[]
+  games        VenueProfileGame[]
+  employees    VenueProfileEmployee[]
+  tables       VenueTable[]
+  openingHours VenueOpeningHours[]
 
   @@index([status, city])
   @@index([ownerId])
@@ -166,18 +170,73 @@ enum VenueEmployeeStatus {
 
 /// User invited by a venue owner or an active member of the venue team.
 model VenueProfileEmployee {
-  id             String             @id @default(uuid())
+  id             String              @id @default(uuid())
   venueProfileId String
-  venueProfile   VenueProfile       @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  venueProfile   VenueProfile        @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
   userId         String
-  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
   status         VenueEmployeeStatus @default(INVITED)
-  invitedAt      DateTime           @default(now())
+  invitedAt      DateTime            @default(now())
   acceptedAt     DateTime?
 
   @@unique([venueProfileId, userId])
   @@index([userId, status])
   @@map("venue_profile_employees")
+}
+
+/// A physical table guests can reserve at a venue.
+model VenueTable {
+  id             String             @id @default(uuid())
+  venueProfileId String
+  venueProfile   VenueProfile       @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  name           String
+  capacity       Int
+  isActive       Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  reservations   VenueReservation[]
+
+  @@unique([venueProfileId, name])
+  @@index([venueProfileId, isActive])
+  @@map("venue_tables")
+}
+
+/// Weekly local opening hours; weekday uses JavaScript's convention (0 = Sunday).
+model VenueOpeningHours {
+  id             String       @id @default(uuid())
+  venueProfileId String
+  venueProfile   VenueProfile @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  weekday        Int
+  isClosed       Boolean      @default(false)
+  openTime       String?
+  closeTime      String?
+
+  @@unique([venueProfileId, weekday])
+  @@map("venue_opening_hours")
+}
+
+enum VenueReservationStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+/// Immediate-confirm reservation for a single venue table.
+model VenueReservation {
+  id           String                 @id @default(uuid())
+  venueTableId String
+  table        VenueTable             @relation(fields: [venueTableId], references: [id], onDelete: Restrict)
+  userId       String
+  user         User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startAt      DateTime
+  endAt        DateTime
+  partySize    Int
+  status       VenueReservationStatus @default(CONFIRMED)
+  createdAt    DateTime               @default(now())
+  updatedAt    DateTime               @updatedAt
+
+  @@index([venueTableId, startAt, status])
+  @@index([userId, startAt])
+  @@map("venue_reservations")
 }
 
 enum PluginStatus {
@@ -330,7 +389,7 @@ model GameGroup {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  members GroupMember[]
+  members  GroupMember[]
   messages GroupMessage[]
 
   @@index([visibility])
@@ -367,7 +426,6 @@ model GroupMessage {
   @@index([groupId, createdAt])
   @@map("group_messages")
 }
-
 
 enum ListingCondition {
   NEW
@@ -489,32 +547,32 @@ model TournamentParticipant {
 
 /// Scheduled or completed match inside a tournament bracket, group, or league
 model TournamentMatch {
-  id           String                @id @default(uuid())
-  tournamentId String
-  tournament   Tournament            @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  stage        TournamentMatchStage
-  groupName    String?
-  roundNumber  Int
-  matchOrder   Int
-  player1Id    String?
-  player1      TournamentParticipant? @relation("MatchPlayer1", fields: [player1Id], references: [id], onDelete: SetNull)
-  player2Id    String?
-  player2      TournamentParticipant? @relation("MatchPlayer2", fields: [player2Id], references: [id], onDelete: SetNull)
-  player1Score Int?
-  player2Score Int?
-  winnerId     String?
-  winner       TournamentParticipant? @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
-  isDraw       Boolean               @default(false)
-  status       TournamentMatchStatus @default(PENDING)
-  nextMatchId  String?
-  nextMatch    TournamentMatch?      @relation("BracketProgression", fields: [nextMatchId], references: [id], onDelete: SetNull)
-  previousMatches TournamentMatch[]  @relation("BracketProgression")
-  nextMatchSlot Int?
-  sessionId    String?               @unique
-  session      GameSession?          @relation(fields: [sessionId], references: [id], onDelete: SetNull)
-  completedAt  DateTime?
-  createdAt    DateTime              @default(now())
-  updatedAt    DateTime              @updatedAt
+  id              String                 @id @default(uuid())
+  tournamentId    String
+  tournament      Tournament             @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  stage           TournamentMatchStage
+  groupName       String?
+  roundNumber     Int
+  matchOrder      Int
+  player1Id       String?
+  player1         TournamentParticipant? @relation("MatchPlayer1", fields: [player1Id], references: [id], onDelete: SetNull)
+  player2Id       String?
+  player2         TournamentParticipant? @relation("MatchPlayer2", fields: [player2Id], references: [id], onDelete: SetNull)
+  player1Score    Int?
+  player2Score    Int?
+  winnerId        String?
+  winner          TournamentParticipant? @relation("MatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  isDraw          Boolean                @default(false)
+  status          TournamentMatchStatus  @default(PENDING)
+  nextMatchId     String?
+  nextMatch       TournamentMatch?       @relation("BracketProgression", fields: [nextMatchId], references: [id], onDelete: SetNull)
+  previousMatches TournamentMatch[]      @relation("BracketProgression")
+  nextMatchSlot   Int?
+  sessionId       String?                @unique
+  session         GameSession?           @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  completedAt     DateTime?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
 
   @@index([tournamentId, stage, roundNumber])
   @@map("tournament_matches")

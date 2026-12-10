@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
+import { VenueSetupNotifications } from './venues/VenueSetupNotifications'
 import {
   DiceIcon,
   SwordsIcon,
@@ -110,6 +111,8 @@ export function Navbar() {
             </div>
           )}
         </div>
+
+        <VenueSetupNotifications />
 
         {/* Mobile Menu Button */}
         <div className="flex lg:hidden items-center gap-2">

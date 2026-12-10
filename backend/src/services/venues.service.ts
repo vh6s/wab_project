@@ -25,6 +25,7 @@ export const venueProfileSelect = {
   contactEmail: true,
   phone: true,
   website: true,
+  timeZone: true,
   status: true,
   publishedAt: true,
   createdAt: true,

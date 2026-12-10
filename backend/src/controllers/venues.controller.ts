@@ -1,13 +1,22 @@
 import type { Request, Response } from 'express';
 import type {
+  CreateVenueReservationInput,
+  CreateVenueTableInput,
   CreateVenueProfileInput,
   InviteVenueEmployeeInput,
   UpdateVenueProfileInput,
+  UpdateVenueBookingSettingsInput,
 } from '../schemas/venues.schema.js';
 import {
+  venueAvailabilityQuerySchema,
   venueProfileListQuerySchema,
+  venueReservationsListQuerySchema,
 } from '../schemas/venues.schema.js';
 import * as venueEmployeesService from '../services/venue-employees.service.js';
+import * as venueAvailabilityService from '../services/venue-availability.service.js';
+import * as venueBookingSettingsService from '../services/venue-booking-settings.service.js';
+import * as venueReservationManagementService from '../services/venue-reservation-management.service.js';
+import * as venueReservationsService from '../services/venue-reservations.service.js';
 import * as venuesService from '../services/venues.service.js';
 import { VenueProfileServiceError } from '../services/venues.service.js';
 
@@ -143,4 +152,154 @@ export async function acceptVenueInvitation(
 export async function getMyVenueMemberships(req: Request, res: Response): Promise<void> {
   const memberships = await venueEmployeesService.listMyVenueMemberships(req.user!.id);
   res.json({ memberships });
+}
+
+export async function getVenueBookingSettings(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const settings = await venueBookingSettingsService.getVenueBookingSettings(
+      req.user!.id,
+      req.params.id
+    );
+    res.json({ settings });
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function updateVenueBookingSettings(
+  req: Request<{ id: string }, {}, UpdateVenueBookingSettingsInput>,
+  res: Response
+): Promise<void> {
+  try {
+    const settings = await venueBookingSettingsService.updateVenueBookingSettings(
+      req.user!.id,
+      req.params.id,
+      req.body
+    );
+    res.json({ settings });
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function createVenueTable(
+  req: Request<{ id: string }, {}, CreateVenueTableInput>,
+  res: Response
+): Promise<void> {
+  try {
+    const table = await venueBookingSettingsService.createVenueTable(
+      req.user!.id,
+      req.params.id,
+      req.body
+    );
+    res.status(201).json({ table });
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function setVenueTableActive(
+  req: Request<{ id: string; tableId: string }, {}, { isActive: boolean }>,
+  res: Response
+): Promise<void> {
+  try {
+    const table = await venueBookingSettingsService.setVenueTableActive(
+      req.user!.id,
+      req.params.id,
+      req.params.tableId,
+      req.body.isActive
+    );
+    res.json({ table });
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function getVenueAvailability(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const query = venueAvailabilityQuerySchema.parse(req.query);
+    const result = await venueAvailabilityService.getVenueAvailability(req.params.id, query);
+    res.json(result);
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function createVenueReservation(
+  req: Request<{ id: string }, {}, CreateVenueReservationInput>,
+  res: Response
+): Promise<void> {
+  try {
+    const reservation = await venueReservationsService.createVenueReservation(
+      req.user!.id,
+      req.params.id,
+      req.body
+    );
+    res.status(201).json({ reservation });
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function getMyVenueReservations(req: Request, res: Response): Promise<void> {
+  const pagination = venueReservationsListQuerySchema.parse(req.query);
+  const result = await venueReservationManagementService.listMyVenueReservations(
+    req.user!.id,
+    pagination
+  );
+  res.json(result);
+}
+
+export async function getVenueReservations(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const pagination = venueReservationsListQuerySchema.parse(req.query);
+    const result = await venueReservationManagementService.listVenueReservations(
+      req.user!.id,
+      req.params.id,
+      pagination
+    );
+    res.json(result);
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function cancelMyVenueReservation(
+  req: Request<{ reservationId: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    await venueReservationManagementService.cancelMyVenueReservation(
+      req.user!.id,
+      req.params.reservationId
+    );
+    res.status(204).end();
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
+}
+
+export async function cancelVenueReservation(
+  req: Request<{ id: string; reservationId: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    await venueReservationManagementService.cancelVenueReservation(
+      req.user!.id,
+      req.params.id,
+      req.params.reservationId
+    );
+    res.status(204).end();
+  } catch (error: unknown) {
+    if (!handleVenueProfileServiceError(error, res)) throw error;
+  }
 }
