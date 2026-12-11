@@ -173,6 +173,15 @@ export const updateVenueProfileSchema = z
     }
   });
 
+export const venueStatisticsQuerySchema = z.object({
+  days: z
+    .preprocess(
+      (value) => (value === undefined || value === '' ? 90 : Number(value)),
+      z.union([z.literal(30), z.literal(90), z.literal(365)])
+    )
+    .default(90),
+});
+
 export type CreateVenueProfileInput = z.infer<typeof createVenueProfileSchema>;
 export type VenueProfileListQuery = z.infer<typeof venueProfileListQuerySchema>;
 export type UpdateVenueProfileInput = z.infer<typeof updateVenueProfileSchema>;
@@ -184,3 +193,4 @@ export type VenueAvailabilityQuery = z.infer<typeof venueAvailabilityQuerySchema
 export type VenueReservationsListQuery = z.infer<typeof venueReservationsListQuerySchema>;
 export type CreateVenueReservationInput = z.infer<typeof createVenueReservationSchema>;
 export type CreateVenueGameLoanInput = z.infer<typeof createVenueGameLoanSchema>;
+export type VenueStatisticsQuery = z.infer<typeof venueStatisticsQuerySchema>;

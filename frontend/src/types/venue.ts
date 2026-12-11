@@ -150,6 +150,8 @@ export interface VenueGameLoan {
   }
 }
 
+export type VenueStatisticsWindowDays = 30 | 90 | 365
+
 export interface VenueStatisticsGame {
   gameId: string
   title: string
@@ -169,14 +171,41 @@ export interface VenueStatisticsReservationHour {
   count: number
 }
 
+export interface VenueStatisticsWeeklyPoint {
+  weekStart: string
+  reservations: number
+  guests: number
+}
+
+export interface VenueStatisticsLoansSummary {
+  total: number
+  active: number
+  overdue: number
+  returned: number
+  onTimeReturnRate: number | null
+  unusedGamesCount: number
+}
+
 export interface VenueStatistics {
   period: {
     startAt: string
     endAt: string
+    days: VenueStatisticsWindowDays
   }
   games: VenueStatisticsGame[]
+  loans: VenueStatisticsLoansSummary
   reservations: {
     total: number
+    confirmed: number
+    cancelled: number
+    cancellationRate: number
+    totalGuests: number
+    averagePartySize: number
+    seatUtilizationRate: number
+    uniqueCustomers: number
+    repeatCustomers: number
+    repeatCustomerRate: number
+    weeklyTrend: VenueStatisticsWeeklyPoint[]
     weekdays: VenueStatisticsReservationDay[]
     startHours: VenueStatisticsReservationHour[]
   }

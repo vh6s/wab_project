@@ -46,6 +46,7 @@ import {
   venueReservationIdParamsSchema,
   venueReservationParamsSchema,
   venueReservationsListQuerySchema,
+  venueStatisticsQuerySchema,
   venueTableParamsSchema,
 } from '../schemas/venues.schema.js';
 
@@ -656,7 +657,7 @@ router.patch(
 router.get(
   '/:id/statistics',
   authenticate,
-  validate({ params: venueProfileIdParamsSchema }),
+  validate({ params: venueProfileIdParamsSchema, query: venueStatisticsQuerySchema }),
   getVenueStatistics
 );
 

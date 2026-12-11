@@ -44,7 +44,7 @@ export function VenueBookingSettingsEditor({
   }, [venueProfileId])
 
   return (
-    <section className="space-y-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+    <section className="space-y-6">
       <header>
         <h2 className="text-xl font-bold text-white">Rezervace stolů</h2>
         <p className="mt-1 text-sm text-slate-400">

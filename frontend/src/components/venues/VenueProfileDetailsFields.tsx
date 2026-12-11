@@ -15,7 +15,7 @@ interface VenueProfileDetailsFieldsProps {
 
 export function VenueProfileDetailsFields({ values, onChange }: VenueProfileDetailsFieldsProps) {
   return (
-    <section className="grid gap-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:grid-cols-2 sm:p-6">
+    <section className="grid gap-4 sm:grid-cols-2">
       <h2 className="text-lg font-bold text-white sm:col-span-2">Informace o herně</h2>
       <label className="space-y-1.5 text-sm font-medium text-slate-200">
         Název herny *

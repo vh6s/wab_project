@@ -6,6 +6,11 @@ import { VenueTeamManager } from './VenueTeamManager'
 import { VenueBookingSettingsEditor } from './VenueBookingSettingsEditor'
 import { VenueGameLoansList } from './VenueGameLoansList'
 import { VenueStatisticsPanel } from './VenueStatisticsPanel'
+import {
+  VenueManageTabs,
+  type VenueManageTab,
+  type VenueManageTabId,
+} from './VenueManageTabs'
 import { ApiError, api } from '../../lib/api'
 import type { VenueProfile } from '../../types/venue'
 
@@ -15,6 +20,7 @@ interface VenueProfileEditorProps {
 
 export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) {
   const [venueProfile, setVenueProfile] = useState<VenueProfile | null>(null)
+  const [activeTab, setActiveTab] = useState<VenueManageTabId>('settings')
   const [form, setForm] = useState<VenueProfileFormValues>({
     name: '',
     description: '',
@@ -33,6 +39,7 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
   useEffect(() => {
     let isCancelled = false
     setIsLoading(true)
+    setActiveTab('settings')
     setVenueProfile(null)
     setErrorMessage(null)
     api
@@ -168,8 +175,54 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
     )
   }
 
+  const isPublished = venueProfile.status === 'PUBLISHED'
+  const tabs: VenueManageTab[] = [
+    { id: 'settings', label: 'Nastavení' },
+    { id: 'games', label: 'Hry', badge: games.length },
+    { id: 'bookings', label: 'Rezervace' },
+    { id: 'team', label: 'Tým' },
+    ...(isPublished
+      ? [
+          { id: 'loans' as const, label: 'Výpůjčky' },
+          { id: 'statistics' as const, label: 'Statistiky' },
+        ]
+      : []),
+  ]
+
+  const currentTab: VenueManageTabId = tabs.some((tab) => tab.id === activeTab)
+    ? activeTab
+    : 'settings'
+
+  const handleSelectTab = (tabId: VenueManageTabId) => {
+    setActiveTab(tabId)
+    setErrorMessage(null)
+    setSuccessMessage(null)
+  }
+
+  const profileActionButtons = (
+    <div className="flex flex-wrap gap-3 border-t border-slate-800 pt-5">
+      <button
+        type="submit"
+        disabled={isSaving}
+        className="rounded-xl border border-slate-700 bg-slate-950 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+      >
+        {isSaving ? 'Ukládám…' : 'Uložit změny'}
+      </button>
+      {venueProfile.status === 'SETUP_REQUIRED' && (
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={() => void handlePublish()}
+          className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+        >
+          {isSaving ? 'Ukládám…' : 'Zveřejnit profil'}
+        </button>
+      )}
+    </div>
+  )
+
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 sm:px-6">
       <header>
         <Link to="/venues/manage" className="text-sm text-slate-400 hover:text-amber-400">
           ← Zpět na moje herny
@@ -177,11 +230,11 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-extrabold text-white sm:text-3xl">{venueProfile.name}</h1>
           <span className="rounded-full border border-slate-700 px-3 py-1 text-xs text-slate-300">
-            {venueProfile.status === 'PUBLISHED' ? 'Zveřejněná' : 'Čeká na doplnění'}
+            {isPublished ? 'Zveřejněná' : 'Čeká na doplnění'}
           </span>
         </div>
         <p className="mt-1 text-sm text-slate-400">
-          Doplňte údaje a nabídku her. Po zveřejnění se profil zobrazí návštěvníkům.
+          Spravujte nastavení herny, nabídku her, rezervace i tým na jednom místě.
         </p>
       </header>
 
@@ -196,31 +249,50 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
         </p>
       )}
 
-      {venueProfile.status === 'PUBLISHED' && (
-        <VenueStatisticsPanel venueProfileId={venueProfileId} />
-      )}
+      <div>
+        <VenueManageTabs
+          tabs={tabs}
+          activeTab={currentTab}
+          onSelectTab={handleSelectTab}
+        />
 
-      <form onSubmit={(event) => void handleSave(event)} className="space-y-6">
-        <VenueProfileDetailsFields values={form} onChange={updateFormField} />
-        <VenueProfileGamesEditor games={games} onChange={setGames} />
+        <div
+          id={`venue-tabpanel-${currentTab}`}
+          role="tabpanel"
+          aria-labelledby={`venue-tab-${currentTab}`}
+          className="rounded-b-2xl border border-t-0 border-slate-800 bg-slate-900/90 p-5 sm:p-6"
+        >
+          {currentTab === 'settings' && (
+            <form onSubmit={(event) => void handleSave(event)} className="space-y-6">
+              <VenueProfileDetailsFields values={form} onChange={updateFormField} />
+              {profileActionButtons}
+            </form>
+          )}
 
-        <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={isSaving} className="rounded-xl border border-slate-700 bg-slate-900 px-5 py-2.5 text-sm font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50">
-            {isSaving ? 'Ukládám…' : 'Uložit změny'}
-          </button>
-          {venueProfile.status === 'SETUP_REQUIRED' && (
-            <button type="button" disabled={isSaving} onClick={() => void handlePublish()} className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-400 disabled:opacity-50">
-              {isSaving ? 'Ukládám…' : 'Zveřejnit profil'}
-            </button>
+          {currentTab === 'games' && (
+            <form onSubmit={(event) => void handleSave(event)} className="space-y-6">
+              <VenueProfileGamesEditor games={games} onChange={setGames} />
+              {profileActionButtons}
+            </form>
+          )}
+
+          {currentTab === 'bookings' && (
+            <VenueBookingSettingsEditor venueProfileId={venueProfileId} />
+          )}
+
+          {currentTab === 'team' && (
+            <VenueTeamManager venueProfileId={venueProfileId} />
+          )}
+
+          {currentTab === 'loans' && isPublished && (
+            <VenueGameLoansList venueProfileId={venueProfileId} isEmbedded />
+          )}
+
+          {currentTab === 'statistics' && isPublished && (
+            <VenueStatisticsPanel venueProfileId={venueProfileId} />
           )}
         </div>
-      </form>
-
-      <VenueTeamManager venueProfileId={venueProfileId} />
-      <VenueBookingSettingsEditor venueProfileId={venueProfileId} />
-      {venueProfile.status === 'PUBLISHED' && (
-        <VenueGameLoansList venueProfileId={venueProfileId} />
-      )}
+      </div>
     </main>
   )
 }

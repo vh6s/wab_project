@@ -83,7 +83,7 @@ export function VenueTeamManager({ venueProfileId }: VenueTeamManagerProps) {
   }
 
   return (
-    <section className="space-y-5 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+    <section className="space-y-5">
       <header>
         <h2 className="text-xl font-bold text-white">Tým herny</h2>
         <p className="mt-1 text-sm text-slate-400">

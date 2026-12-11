@@ -4,6 +4,7 @@ import type { VenueGameLoan } from '../../types/venue'
 
 interface VenueGameLoansListProps {
   venueProfileId?: string
+  isEmbedded?: boolean
 }
 
 function formatLoanDate(value: string, timeZone: string): string {
@@ -13,7 +14,10 @@ function formatLoanDate(value: string, timeZone: string): string {
   }).format(new Date(value))
 }
 
-export function VenueGameLoansList({ venueProfileId }: VenueGameLoansListProps) {
+export function VenueGameLoansList({
+  venueProfileId,
+  isEmbedded = false,
+}: VenueGameLoansListProps) {
   const [loans, setLoans] = useState<VenueGameLoan[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [returningLoanId, setReturningLoanId] = useState<string | null>(null)
@@ -67,7 +71,13 @@ export function VenueGameLoansList({ venueProfileId }: VenueGameLoansListProps) 
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
+    <section
+      className={
+        isEmbedded
+          ? 'space-y-4'
+          : 'space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5'
+      }
+    >
       <header>
         <h2 className="text-xl font-bold text-white">
           {isOwnerView ? 'Vypůjčené hry této herny' : 'Moje výpůjčky'}

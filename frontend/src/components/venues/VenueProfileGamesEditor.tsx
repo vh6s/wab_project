@@ -35,7 +35,7 @@ export function VenueProfileGamesEditor({ games, onChange }: VenueProfileGamesEd
   }
 
   return (
-    <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5 sm:p-6">
+    <section className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-white">Dostupné hry *</h2>
         <p className="mt-1 text-sm text-slate-400">

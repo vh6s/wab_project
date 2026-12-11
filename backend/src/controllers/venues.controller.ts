@@ -12,6 +12,7 @@ import {
   venueAvailabilityQuerySchema,
   venueProfileListQuerySchema,
   venueReservationsListQuerySchema,
+  venueStatisticsQuerySchema,
 } from '../schemas/venues.schema.js';
 import * as venueEmployeesService from '../services/venue-employees.service.js';
 import * as venueGameLoansService from '../services/venue-game-loans.service.js';
@@ -319,9 +320,11 @@ export async function getVenueStatistics(
   res: Response
 ): Promise<void> {
   try {
+    const { days } = venueStatisticsQuerySchema.parse(req.query);
     const statistics = await venueStatisticsService.getVenueStatistics(
       req.user!.id,
-      req.params.id
+      req.params.id,
+      days
     );
     res.json(statistics);
   } catch (error: unknown) {
