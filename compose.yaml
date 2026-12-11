@@ -29,5 +29,22 @@ services:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
       - ./keycloak/themes/deskoverz:/opt/keycloak/themes/deskoverz:ro
 
+  keycloak-init:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: boardgames_keycloak_init
+    restart: "no"
+    depends_on:
+      - keycloak
+    entrypoint: ["/bin/sh", "/opt/keycloak/scripts/init-google-idp.sh"]
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KEYCLOAK_REALM: boardgames
+    volumes:
+      - ./keycloak/init-google-idp.sh:/opt/keycloak/scripts/init-google-idp.sh:ro
+
 volumes:
   pgdata:
