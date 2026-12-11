@@ -3,6 +3,7 @@ import { seedRoles } from './seeds/roles.seed.js';
 import { seedGames } from './seeds/games.seed.js';
 import { seedDevUsers } from './seeds/dev-users.seed.js';
 import { seedPlugins } from './seeds/plugins.seed.js';
+import { seedVenueDemoData } from './seeds/venue-stats.seed.js';
 
 async function main() {
   const isProdOnly = process.argv.includes('--prod');
@@ -18,11 +19,12 @@ async function main() {
   // 1. Essential Roles (Always needed in both Prod & Dev)
   await seedRoles();
 
-  // 2. Development demo data (Games & Test Users) - Skipped in production
+  // 2. Development demo data (Games, Test Users, Plugins & Demo Venue) - Skipped in production
   if (!isProdOnly) {
     await seedGames();
     await seedDevUsers();
     await seedPlugins();
+    await seedVenueDemoData();
   }
 
   console.log('🎉 Seeding completed successfully!');

@@ -174,7 +174,7 @@ export const updateVenueProfileSchema = z
       (value) => (typeof value === 'string' && value.trim() === '' ? null : value),
       z.string().trim().url().nullable().optional()
     ),
-    games: z.array(venueGameSchema).max(500).optional(),
+    games: z.array(venueGameSchema).max(2000).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one venue profile field must be provided.',
