@@ -38,7 +38,6 @@ function NewTournamentPage() {
   const [locationType, setLocationType] = useState<TournamentLocationType>('OFFLINE')
   const [location, setLocation] = useState('')
   const [startTime, setStartTime] = useState(getDefaultStartInput)
-  const [endTime, setEndTime] = useState('')
   const [minParticipants, setMinParticipants] = useState(2)
   const [maxParticipants, setMaxParticipants] = useState(16)
   const [groupCount, setGroupCount] = useState(2)
@@ -106,7 +105,6 @@ function NewTournamentPage() {
         locationType,
         location: location.trim() || undefined,
         startTime: startDate.toISOString(),
-        endTime: endTime ? new Date(endTime).toISOString() : undefined,
         minParticipants,
         maxParticipants,
         groupCount: format === 'GROUPS_AND_PLAYOFF' ? groupCount : 2,
@@ -342,18 +340,6 @@ function NewTournamentPage() {
               required
               value={startTime}
               onChange={(e) => setStartTime(e.target.value)}
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label htmlFor="end-time" className="mb-1.5 block text-sm font-medium text-slate-200">
-              Předpokládaný konec (volitelné)
-            </label>
-            <input
-              id="end-time"
-              type="datetime-local"
-              value={endTime}
-              onChange={(e) => setEndTime(e.target.value)}
               className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
             />
           </div>

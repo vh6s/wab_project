@@ -35,7 +35,7 @@ export function TournamentMatchCard({
     <article className="rounded-xl border border-slate-800 bg-slate-950/80 p-3.5 shadow-sm">
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <span className="text-[11px] font-medium text-slate-500">
-          {match.groupName ? `Skupina ${match.groupName} • ` : ''}Zápas #{match.matchOrder}
+          {match.groupName ? `${match.groupName} • ` : ''}Zápas #{match.matchOrder}
         </span>
         <span
           className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusMeta.badgeClass}`}

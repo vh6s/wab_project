@@ -641,4 +641,154 @@ describe('Turnaje a ligy (Tournaments API)', () => {
       expect(dbMatch?.winnerId).toBe(match.player2Id);
     });
   });
+
+  /* ==========================================================================
+   * 7. Ochrana výsledků a pravidla startu
+   * ========================================================================== */
+  describe('Ochrana výsledků a pravidla startu', () => {
+    it('409 Conflict – odmítne přepsání výsledku již ukončeného zápasu a zachová pořadí', async () => {
+      const organizer = await createTestUser({ username: 'OrgLock' });
+      const p1 = await createTestUser({ username: 'LockPlayer1' });
+      const p2 = await createTestUser({ username: 'LockPlayer2' });
+      const game = await createTestGame({ title: 'Santorini' });
+
+      const createRes = await request
+        .post('/api/tournaments')
+        .set('Authorization', `Bearer ${organizer.token}`)
+        .send({
+          title: 'Zámek výsledku finále',
+          gameId: game.id,
+          format: 'SINGLE_ELIMINATION',
+          startTime: futureStartTime,
+          minParticipants: 2,
+          maxParticipants: 4,
+        });
+      expect(createRes.status).toBe(201);
+      const tId = createRes.body.tournament.id as string;
+
+      await request.post(`/api/tournaments/${tId}/register`).set('Authorization', `Bearer ${p1.token}`);
+      await request.post(`/api/tournaments/${tId}/register`).set('Authorization', `Bearer ${p2.token}`);
+
+      const startRes = await request
+        .post(`/api/tournaments/${tId}/start`)
+        .set('Authorization', `Bearer ${organizer.token}`);
+      expect(startRes.status).toBe(200);
+
+      const finalMatch = startRes.body.tournament.matches[0] as {
+        id: string;
+        player1Id: string;
+        player2Id: string;
+      };
+
+      const firstResult = await request
+        .patch(`/api/tournaments/${tId}/matches/${finalMatch.id}/result`)
+        .set('Authorization', `Bearer ${organizer.token}`)
+        .send({
+          winnerId: finalMatch.player1Id,
+          player1Score: 3,
+          player2Score: 1,
+        });
+      expect(firstResult.status).toBe(200);
+      expect(firstResult.body.tournament.status).toBe('COMPLETED');
+
+      const overwriteAttempt = await request
+        .patch(`/api/tournaments/${tId}/matches/${finalMatch.id}/result`)
+        .set('Authorization', `Bearer ${organizer.token}`)
+        .send({
+          winnerId: finalMatch.player2Id,
+          player1Score: 0,
+          player2Score: 3,
+        });
+      expect(overwriteAttempt.status).toBe(409);
+
+      const detailRes = await request.get(`/api/tournaments/${tId}`);
+      expect(detailRes.status).toBe(200);
+      const storedMatch = detailRes.body.tournament.matches[0] as {
+        winnerId: string | null;
+        player1Score: number | null;
+        player2Score: number | null;
+      };
+      expect(storedMatch.winnerId).toBe(finalMatch.player1Id);
+      expect(storedMatch.player1Score).toBe(3);
+      expect(storedMatch.player2Score).toBe(1);
+
+      const participants = detailRes.body.tournament.participants as Array<{
+        id: string;
+        finalRank: number | null;
+      }>;
+      expect(participants.find((p) => p.id === finalMatch.player1Id)?.finalRank).toBe(1);
+      expect(participants.find((p) => p.id === finalMatch.player2Id)?.finalRank).toBe(2);
+    });
+
+    it('400 Bad Request – při spuštění turnaje vyžaduje splnění minParticipants', async () => {
+      const organizer = await createTestUser({ username: 'OrgMin' });
+      const players = await Promise.all([
+        createTestUser({ username: 'MinP1' }),
+        createTestUser({ username: 'MinP2' }),
+        createTestUser({ username: 'MinP3' }),
+        createTestUser({ username: 'MinP4' }),
+      ]);
+      const game = await createTestGame({ title: 'Splendor' });
+
+      const createRes = await request
+        .post('/api/tournaments')
+        .set('Authorization', `Bearer ${organizer.token}`)
+        .send({
+          title: 'Turnaj s minimem 4 hráčů',
+          gameId: game.id,
+          format: 'SINGLE_ELIMINATION',
+          startTime: futureStartTime,
+          minParticipants: 4,
+          maxParticipants: 8,
+        });
+      expect(createRes.status).toBe(201);
+      const tId = createRes.body.tournament.id as string;
+
+      for (const player of players.slice(0, 3)) {
+        const regRes = await request
+          .post(`/api/tournaments/${tId}/register`)
+          .set('Authorization', `Bearer ${player.token}`);
+        expect(regRes.status).toBe(201);
+      }
+
+      const tooFewStart = await request
+        .post(`/api/tournaments/${tId}/start`)
+        .set('Authorization', `Bearer ${organizer.token}`);
+      expect(tooFewStart.status).toBe(400);
+
+      const regFourth = await request
+        .post(`/api/tournaments/${tId}/register`)
+        .set('Authorization', `Bearer ${players[3]!.token}`);
+      expect(regFourth.status).toBe(201);
+
+      const validStart = await request
+        .post(`/api/tournaments/${tId}/start`)
+        .set('Authorization', `Bearer ${organizer.token}`);
+      expect(validStart.status).toBe(200);
+      expect(validStart.body.tournament.status).toBe('IN_PROGRESS');
+    });
+
+    it('201 Created – u ONLINE turnaje uloží zadané místo komunikace', async () => {
+      const organizer = await createTestUser({ username: 'OrgOnline' });
+      const game = await createTestGame({ title: 'Terraforming Mars' });
+
+      const createRes = await request
+        .post('/api/tournaments')
+        .set('Authorization', `Bearer ${organizer.token}`)
+        .send({
+          title: 'Online liga v Marsu',
+          gameId: game.id,
+          format: 'ROUND_ROBIN',
+          locationType: 'ONLINE',
+          location: 'Discord – #turnaj',
+          startTime: futureStartTime,
+          minParticipants: 2,
+          maxParticipants: 8,
+        });
+
+      expect(createRes.status).toBe(201);
+      expect(createRes.body.tournament.locationType).toBe('ONLINE');
+      expect(createRes.body.tournament.location).toBe('Discord – #turnaj');
+    });
+  });
 });

@@ -159,7 +159,6 @@ export interface CreateTournamentPayload {
   locationType: TournamentLocationType
   location?: string
   startTime: string
-  endTime?: string
   minParticipants: number
   maxParticipants: number
   groupCount?: number

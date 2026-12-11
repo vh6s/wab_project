@@ -88,7 +88,7 @@ export function TournamentBracketView({
             <div key={groupName ?? 'league'} className="space-y-4">
               {groupName && (
                 <h3 className="text-sm font-bold uppercase tracking-wider text-purple-300">
-                  Skupina {groupName}
+                  {groupName}
                 </h3>
               )}
               {groupRounds.map((round) => {

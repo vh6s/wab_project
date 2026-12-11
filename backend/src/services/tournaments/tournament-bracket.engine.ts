@@ -338,8 +338,7 @@ export function selectPlayoffAdvancers(
   const seededAdvancers: string[] = [];
 
   for (let rankIdx = 0; rankIdx < advancingPerGroup; rankIdx += 1) {
-    const orderedGroups = rankIdx % 2 === 0 ? groupNames : [...groupNames];
-    for (const groupName of orderedGroups) {
+    for (const groupName of groupNames) {
       const candidate = groupStandings[groupName]?.[rankIdx];
       if (candidate) {
         seededAdvancers.push(candidate.participantId);
