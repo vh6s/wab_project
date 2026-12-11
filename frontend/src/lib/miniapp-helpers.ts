@@ -1,57 +1,132 @@
+export interface MiniAppPromptOptions {
+  gameTitle: string
+  userIdea?: string
+  pluginName?: string
+  pluginDescription?: string
+  minPlayers?: number | null
+  maxPlayers?: number | null
+  category?: string | null
+  features?: string[]
+}
+
+export function buildMiniAppAiPrompt(options: MiniAppPromptOptions): string
+export function buildMiniAppAiPrompt(
+  gameTitle: string,
+  userIdea?: string,
+  features?: string[]
+): string
 /**
- * Helper: Generate structured AI Prompt for Mini Apps
+ * Builds a structured AI prompt aligned with the Deskoverz Mini App sandbox and SDK.
  */
-export function buildMiniAppAiPrompt(gameTitle: string, userIdea: string, features: string[] = []): string {
-  const featuresText = features && features.length > 0 ? `\nPožadované prvky:\n- ${features.join('\n- ')}` : ''
-  const customReq = userIdea.trim() ? `\nSpecifické požadavky a herní logika:\n${userIdea.trim()}` : ''
+export function buildMiniAppAiPrompt(
+  gameTitleOrOptions: string | MiniAppPromptOptions,
+  userIdea = '',
+  features: string[] = []
+): string {
+  const opts: MiniAppPromptOptions =
+    typeof gameTitleOrOptions === 'string'
+      ? { gameTitle: gameTitleOrOptions, userIdea, features }
+      : gameTitleOrOptions
 
-  return `Jsi seniorní UI/UX designér a vývojář interaktivních herních pluginů pro českou platformu deskových her Deskoverz.
-Tvým úkolem je vytvořit kompletní, plně funkční a vizuálně prémiový herní plugin pro deskovou hru: "${gameTitle}".
-${customReq}${featuresText}
+  const title = opts.gameTitle.trim() || 'Zvolená desková hra'
+  const pluginTitle = opts.pluginName?.trim() || `${title} – Herní plugin`
+  const pluginDesc =
+    opts.pluginDescription?.trim() || `Interaktivní herní plán a asistent pro hru ${title}`
+  const playerRange =
+    opts.minPlayers && opts.maxPlayers ? `${opts.minPlayers}–${opts.maxPlayers} hráčů` : null
 
---- 1. KONTEXT ROZLOŽENÍ STRÁNKY (CO UŽ ZOBRAZUJE PLATFORMA A CO NEDUBLOVAT) ---
-Herní plugin se vykresluje v hlavní levé scéně herního stolu jako nativní součást stránky.
+  const contextLines = [
+    `- Desková hra: "${title}"`,
+    playerRange ? `- Počet hráčů: ${playerRange}` : null,
+    opts.category ? `- Kategorie: ${opts.category}` : null,
+    opts.pluginName?.trim() ? `- Požadovaný název pluginu: "${pluginTitle}"` : null,
+    opts.pluginDescription?.trim() ? `- Stručný popis: ${pluginDesc}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n')
+
+  const featuresBlock =
+    opts.features && opts.features.length > 0
+      ? `\nPožadované herní prvky:\n- ${opts.features.join('\n- ')}`
+      : ''
+  const customBlock = opts.userIdea?.trim()
+    ? `\nSpecifické požadavky a herní logika od autora:\n${opts.userIdea.trim()}`
+    : ''
+
+  return `Jsi seniorní UI/UX designér a vývojář interaktivních webových herních pluginů pro českou deskoherní platformu Deskoverz.
+Vytvoř kompletní, okamžitě spustitelný a vizuálně vyladěný herní plugin v češtině.
+
+--- 1. CÍLOVÁ HRA A ZADÁNÍ ---
+${contextLines}${featuresBlock}${customBlock}
+
+--- 2. KONTEXT HERNÍHO STOLU DESKOVERZ (CO NEDUBLOVAT) ---
+Plugin běží v levé hlavní scéně herního stolu jako jeho přirozená součást.
 Samotná stránka Deskoverz již kolem pluginu zobrazuje:
 - Horní lištu stolu s názvem hry, číslem kola ("Kolo X"), hráčem na tahu ("Na tahu X") a cílovým skóre ("Cíl X").
-- Pravý postranní panel s videohovorem, kartou "Hráči a skóre" (kde je seznam všech hráčů, jejich body, ukazatel postupu a označení "NA TAHU") a chatem u stolu.
+- Pravý postranní panel s videohovorem, kartou "Hráči a skóre" (seznam hráčů, body, ukazatel postupu, označení aktivního hráče) a chatem u stolu.
 
-PROTO V PLUGINU PLATÍ:
-- NEVYTVÁŘEJ duplicitní tabulku všech hráčů se skóre ani vlastní chat nebo seznam připojených hráčů!
-- Zaměř 100 % prostoru pluginu na samotnou INTERAKTIVNÍ HERNÍ PLOCHU (kostky, karty, herní desku, žetony, odpočty a akční tlačítka aktuálního tahu).
+PROTO V PLUGINU:
+- NEVYTVÁŘEJ duplicitní tabulku všech hráčů se skóre, vlastní chat ani seznam připojených účastníků.
+- Věnuj 100 % plochy samotné interaktivní herní scéně (deska, kostky, karty, žetony, fáze tahu a ovládací prvky).
 
---- 2. VIZUÁLNÍ DESIGN A STYLY (PŘESNÝ VZHLED DESKOVERZ) ---
-1. VÝSTUP MUSÍ BÝT JEDEN SAMOSTATNÝ HTML SOUBOR (obsahující HTML, Tailwind CSS a čistý JavaScript).
-2. V hlavičce <head> použij Tailwind CSS a metadata pro automatické vyplnění formuláře:
-   <title>${gameTitle} – Herní plugin</title>
-   <meta name="description" content="Interaktivní herní plán a asistent pro hru ${gameTitle}" />
-   <meta name="game" content="${gameTitle}" />
+--- 3. VIZUÁLNÍ DESIGN, RESPONZIVITA A AUTO-VÝŠKA ---
+1. Výstup musí být JEDEN samostatný HTML5 dokument (HTML + Tailwind CSS + čistý JavaScript bez externích buildů).
+2. Hlavička <head> musí obsahovat metadata pro automatické načtení formulářem a Tailwind CSS:
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>${pluginTitle}</title>
+   <meta name="description" content="${pluginDesc}">
+   <meta name="version" content="1.0.0">
+   <meta name="game" content="${title}">
    <script src="https://cdn.tailwindcss.com"></script>
-3. Struktura rozložení pluginu (vzor nativní herní plochy):
-   - Tělo stránky: <body class="bg-transparent text-slate-100 m-0 p-0 overflow-hidden select-none font-sans">
-   - Hlavní obal: <div class="w-full space-y-4"> (nikdy nepoužívej úzký max-w-md/2xl ani vnější rámeček kolem celého body).
-   - Horní stavová hlavička tahu: vlevo malý jantarový nadpis aktuální fáze (např. text-[11px] font-bold uppercase tracking-wider text-amber-400 "FÁZE 1") a pod ním hlavní instrukce (text-lg font-bold text-white, např. "Vyberte bodované kostky"). Vpravo 2–3 kompaktní pilulky se statistikou aktuálního tahu (rounded-xl border border-slate-800 bg-[#121723] px-3.5 py-2 text-center, popisek text-[10px] uppercase text-slate-400 a hodnota text-base font-extrabold text-emerald-400 / text-amber-400 / text-white).
-   - Středová herní aréna: velká, vzdušná tmavá plocha (min-h-[340px] rounded-2xl border border-slate-800/80 bg-[#0a0e17] p-6 flex flex-col items-center justify-center relative) s jemným radiálním podsvícením uprostřed, kde jsou vykresleny velké interaktivní herní prvky (kostky, karty, pole, žetony) a dole nenápadná nápověda (text-xs text-slate-500).
-   - Spodní akční lišta: mřížka 2 velkých tlačítek vedle sebe (grid grid-cols-1 sm:grid-cols-2 gap-3). Primární akce v jantarové (rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-3.5 px-6 text-sm transition) a sekundární/potvrzovací akce v tmavé zelené (rounded-xl border border-emerald-500/30 bg-emerald-950/40 hover:bg-emerald-900/50 text-emerald-300 font-bold py-3.5 px-6 text-sm transition).
+3. Pravidla rozložení (iframe se automaticky roztahuje podle výšky obsahu přes ResizeObserver):
+   - <body class="bg-transparent text-slate-100 m-0 p-0 select-none font-sans antialiased">
+   - Hlavní obal <div class="w-full space-y-4"> bez úzkých limitů typu max-w-md a bez vnějšího rámečku kolem celého body.
+   - ZÁKAZ POUŽITÍ h-screen, min-h-screen nebo 100vh (rozbíjí automatický výpočet výšky iframe).
+   - Designová paleta Deskoverz: hlavička fáze tahu v jantarové (text-amber-400) + kompaktní statistiky aktuálního tahu (bg-[#121723] border-slate-800), herní aréna (min-h-[340px] rounded-2xl border border-slate-800/80 bg-[#0a0e17] p-4 sm:p-6), spodní akční tlačítka (primární bg-amber-500 text-slate-950, potvrzovací v emerald).
+   - Ovládání musí být pohodlné i na mobilu (dostatečně velké dotykové plochy, přehledná nápověda k aktuální akci).
 
---- 3. BEZPEČNOSTNÍ SANDBOX A POVOLENÉ TECHNOLOGIE ---
-Plugin běží v izolovaném iframe s přísnou Content Security Policy (connect-src 'none'):
-- NEPOUŽÍVEJ fetch(), XMLHttpRequest, WebSocket, localStorage ani sessionStorage (v sandboxu nejsou dostupné a vyhodí chybu).
-- Zvukové efekty generuj čistě pomocí vestavěného Web Audio API (AudioContext + OscillatorNode), žádné externí MP3 soubory.
-- Grafiku (kostky, karty, ikony) kresli pomocí čistého inline SVG nebo stylovaných HTML/Tailwind prvků.
+--- 4. KOMPLETNÍ SPECIFIKACE SDK (window.Deskoverz) ---
+Veškerá synchronizace se stolem probíhá přes objekt \`window.Deskoverz\`:
+- Vlastnosti ke čtení:
+  - \`state\`: sdílený stav hry (plain JSON objekt).
+  - \`players\`: pole připojených hráčů \`[{ id, username, role }]\` (může dorazit až po události synchronizace).
+  - \`currentUser\`: aktuální uživatel \`{ id, username, role }\` nebo \`null\`.
+  - \`activePlayerId\`: ID hráče, který je právě na tahu podle serveru stolu.
+  - \`isHost\`: boolean (zda je aktuální hráč hostitelem stolu).
+  - \`isPaused\`: boolean (zda hostitel hru pozastavil).
+  - \`readOnly\`: boolean (true pro diváky nebo u již ukončeného stolu — v tom případě nesmí jít nic měnit).
+- Metody:
+  - \`setState(novyStavNeboFunkce)\`: sloučí změny do sdíleného stavu a rozešle je ostatním hráčům (podporuje i updater funkci \`prev => ({ ... })\`).
+  - \`nextTurn()\`: předá tah dalšímu hráči u stolu a automaticky posune počítadlo kol.
+  - \`saveScore(score, isWinner)\`: zapíše finální nebo průběžné skóre aktuálního hráče pro tabulku výsledků.
+  - \`onStateChange(cb)\`, \`onTurnChange(cb)\`, \`onPlayersChange(cb)\`: registrace posluchačů (každá vrací funkci pro odhlášení).
+- Rezervované klíče pro automatickou integraci s horní lištou a bočním panelem:
+  - Ukládej přes \`setState\`: \`{ round: cisloKola, targetScore: ciloveSkore, scores: { [playerId]: body }, ...vlastniStavHry }\`.
+  - DŮLEŽITÉ: Při běžícím herním stole NIKDY nepřepisuj \`activePlayerId\` uvnitř \`setState\`, pokud používáš \`nextTurn()\`, aby nedošlo k rozsynchronizování tahu mezi hlavičkou stolu a pluginem!
+- Limit velikosti stavu:
+  - Celý serializovaný stav \`state\` musí zůstat pod 64 KB (větší objekty jsou z bezpečnostních důvodů zahozeny). Neukládej do stavu dlouhou historii tahů — maximálně posledních 10–15 záznamů a jen čistá JSON data.
 
---- 4. SYNCHRONIZACE S HERNÍM STOLEM A POSTRANNÍM PANELEM (SDK window.Deskoverz) ---
-Pro komunikaci se stolem a automatickou aktualizaci horní lišty stolu ("Kolo", "Na tahu", "Cíl") i pravého panelu ("Hráči a skóre") používej objekt \`window.Deskoverz\`:
-- \`window.Deskoverz.state\`: objekt se sdíleným stavem hry.
-- \`window.Deskoverz.setState(novyStav)\`: uloží a reálně synchronizuje stav všem hráčům u stolu.
-  DŮLEŽITÉ: Aby horní lišta stolu a pravý panel "Hráči a skóre" automaticky ukazovaly aktuální body a hráče na tahu, ukládej do stavu tyto klíče:
-  \`window.Deskoverz.setState({ round: cisloKola, activePlayerId: idHraceNaTahu, targetScore: ciloveSkore, scores: { [playerId]: bodyHrace }, ...dalsiStavPluginu })\`
-- \`window.Deskoverz.nextTurn()\`: předá tah dalšímu hráči u stolu.
-- \`window.Deskoverz.saveScore(score, isWinner)\`: zapíše výsledek hry.
-- \`window.Deskoverz.players\`: pole hráčů u stolu \`[{ id, username, role }]\`. Pokud je pole při testování nanečisto prázdné, vytvoř si záložní pole 2 lokálních hráčů, aby šel plugin plně otestovat i v náhledu!
-- \`window.Deskoverz.currentUser\`: aktuálně přihlášený uživatel \`{ id, username, role }\`.
-- \`window.Deskoverz.onStateChange(function(state) { ... })\`: callback volaný při každé změně stavu od spoluhráčů.
+--- 5. MULTIPLAYER LOGIKA, SKRYTÉ INFORMACE A REŽIM NÁHLEDU ---
+1. Dynamické čtení hráčů: Nikdy si \`window.Deskoverz.players\` neukládej jednorázově při startu do statické konstanty. Použij pomocnou funkci \`getPlayers()\`:
+   - Pokud \`window.Deskoverz?.players?.length > 0\`, pracuj se skutečnými hráči ze stolu a na změny reaguj v \`onStateChange\`, \`onTurnChange\` i \`onPlayersChange\`.
+   - Pokud je \`players\` prázdné (samostatný náhled před schválením), vytvoř záložní 2 lokální hráče (hot-seat) a vlastní lokální přepínání tahu.
+2. Kontrola tahu a oprávnění:
+   - U živého stolu povol herní akce pouze tehdy, když \`!Deskoverz.readOnly && !Deskoverz.isPaused\` a zároveň je na tahu aktuální hráč (\`!Deskoverz.activePlayerId || !Deskoverz.currentUser || Deskoverz.activePlayerId === Deskoverz.currentUser.id\`).
+   - Pokud hraje jiný hráč, akční tlačítka zablokuj a srozumitelně zobraz stav (např. "Na tahu je [jméno]...").
+   - Při \`isPaused === true\` zobraz jasnou překryvnou informaci "Hra je pozastavena" a zablokuj tahové akce.
+3. Skryté karty / tajné informace:
+   - Pokud hra pracuje s kartami v ruce nebo tajnými žetony, ukládej je podle ID hráče (např. \`hands[playerId]\`) a v rozhraní zobrazuj lícem nahoru POUZE karty patřící \`currentUser.id\` (u ostatních ukaž jen počet karet / rub).
+4. Inicializace hry:
+   - Počáteční rozložení (balíček, startovní zdroje) generuj až tehdy, když sdílený \`state\` ještě neobsahuje klíč hry (ideálně pouze pokud je uživatel hostitel nebo v lokálním náhledu).
 
-Vygeneruj nyní kompletní, okamžitě spustitelný a vizuálně vyladěný HTML kód:`
+--- 6. BEZPEČNOSTNÍ SANDBOX A PRAVIDLA PRO SCHVÁLENÍ ---
+Plugin běží v izolovaném sandboxu s \`connect-src 'none'\` a statickým bezpečnostním skenerem:
+- STRICTNĚ ZAKÁZÁNO: Nikde v kódu (ani v komentářích nebo záložních větvích) nepoužívej \`fetch\`, \`XMLHttpRequest\`, \`WebSocket\`, \`localStorage\`, \`sessionStorage\`, \`document.cookie\`, \`window.open\`, \`top.location\` ani \`parent.location\`.
+- Povolené zdroje: pouze Tailwind CSS CDN (případně Google Fonts / inline SVG) a zvuky generované přes vestavěné Web Audio API (\`AudioContext\` spouštěný po kliknutí uživatele).
+- Kód musí být kompletní, bez \`TODO\` a bez zástupných komentářů.
+
+Vypiš rovnou celý hotový HTML soubor od \`<!DOCTYPE html>\` po \`</html>\`:`
 }
 
 export interface ParsedAppResult {
@@ -64,6 +139,21 @@ export interface ParsedAppResult {
     gameTitle?: string
     html: string
   }
+}
+
+function extractMetaContent(html: string, metaName: string): string {
+  const escaped = metaName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const nameFirst = new RegExp(
+    `<meta[^>]+name=["']${escaped}["'][^>]+content=["']([^"']*)["']`,
+    'i'
+  ).exec(html)
+  if (nameFirst) return nameFirst[1].trim()
+
+  const contentFirst = new RegExp(
+    `<meta[^>]+content=["']([^"']*)["'][^>]+name=["']${escaped}["']`,
+    'i'
+  ).exec(html)
+  return contentFirst ? contentFirst[1].trim() : ''
 }
 
 /**
@@ -80,26 +170,19 @@ export function parseMiniAppInput(rawInput: string): ParsedAppResult {
     return { success: false, error: 'Zadaný kód je prázdný.' }
   }
 
-  // Parse HTML
   if (/<(!DOCTYPE|html|head|body|div|script)/i.test(cleaned)) {
-    const titleMatch = /<title[^>]*>(.*?)<\/title>/i.exec(cleaned)
+    const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(cleaned)
     const name = titleMatch ? titleMatch[1].trim() : ''
-
-    const descMatch = /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i.exec(cleaned)
-    const description = descMatch ? descMatch[1].trim() : ''
-
-    const verMatch = /<meta[^>]+name=["']version["'][^>]+content=["']([^"']+)["']/i.exec(cleaned)
-    const version = verMatch ? verMatch[1].trim() : '1.0.0'
-
-    const gameMatch = /<meta[^>]+name=["']game["'][^>]+content=["']([^"']+)["']/i.exec(cleaned)
-    const gameTitle = gameMatch ? gameMatch[1].trim() : ''
+    const description = extractMetaContent(cleaned, 'description')
+    const version = extractMetaContent(cleaned, 'version') || '1.0.0'
+    const gameTitle = extractMetaContent(cleaned, 'game')
 
     return {
       success: true,
       data: {
-        name: name || '',
-        description: description || '',
-        version: version || '1.0.0',
+        name,
+        description,
+        version,
         gameTitle,
         html: cleaned,
       },
@@ -112,3 +195,20 @@ export function parseMiniAppInput(rawInput: string): ParsedAppResult {
   }
 }
 
+/**
+ * Copies text to clipboard with a DOM fallback when the Clipboard API is unavailable.
+ */
+export async function copyTextToClipboard(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text)
+  } catch {
+    const textarea = document.createElement('textarea')
+    textarea.value = text
+    textarea.style.position = 'fixed'
+    textarea.style.opacity = '0'
+    document.body.appendChild(textarea)
+    textarea.select()
+    document.execCommand('copy')
+    document.body.removeChild(textarea)
+  }
+}

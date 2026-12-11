@@ -26,6 +26,9 @@ function CreatePluginPage() {
     setFieldErrors,
     aiIdea,
     setAiIdea,
+    selectedFeatures,
+    toggleFeature,
+    generatedPrompt,
     copiedPrompt,
     htmlCode,
     pasteInput,
@@ -218,6 +221,9 @@ function CreatePluginPage() {
             <MiniAppAiPromptHelper
               aiIdea={aiIdea}
               setAiIdea={setAiIdea}
+              selectedFeatures={selectedFeatures}
+              onToggleFeature={toggleFeature}
+              promptPreview={generatedPrompt}
               copiedPrompt={copiedPrompt}
               onCopyPrompt={handleCopyPrompt}
             />

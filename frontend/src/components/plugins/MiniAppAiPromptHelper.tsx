@@ -1,6 +1,17 @@
+const PRESET_FEATURES = [
+  'Házení kostkami nebo losování',
+  'Karty a skrytá ruka hráče',
+  'Fáze tahu a akční body',
+  'Zvukové efekty',
+  'Stručná nápověda pravidel',
+] as const
+
 export interface MiniAppAiPromptHelperProps {
   aiIdea: string
   setAiIdea: (val: string) => void
+  selectedFeatures: string[]
+  onToggleFeature: (feature: string) => void
+  promptPreview: string
   copiedPrompt: boolean
   onCopyPrompt: () => void
 }
@@ -8,6 +19,9 @@ export interface MiniAppAiPromptHelperProps {
 export function MiniAppAiPromptHelper({
   aiIdea,
   setAiIdea,
+  selectedFeatures,
+  onToggleFeature,
+  promptPreview,
   copiedPrompt,
   onCopyPrompt,
 }: MiniAppAiPromptHelperProps) {
@@ -18,11 +32,37 @@ export function MiniAppAiPromptHelper({
           2. Generátor zadání pro AI (volitelné)
         </h2>
         <p className="text-sm text-slate-300">
-          Nemáte hotový kód? Zkopírujte připravené zadání do AI (např. ChatGPT nebo Claude) a nechte si herní plugin vygenerovat.
+          Nemáte hotový kód? Vyberte požadované prvky, zkopírujte připravené zadání a nechte si herní plugin vygenerovat.
         </p>
       </div>
 
       <div className="space-y-4">
+        <div>
+          <span className="mb-2 block text-sm font-semibold text-slate-200">
+            Herní prvky v pluginu (volitelné)
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {PRESET_FEATURES.map((feature) => {
+              const isSelected = selectedFeatures.includes(feature)
+              return (
+                <button
+                  key={feature}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onToggleFeature(feature)}
+                  className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                    isSelected
+                      ? 'border-amber-500/60 bg-amber-500/20 text-amber-200'
+                      : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-600 hover:text-white'
+                  }`}
+                >
+                  {isSelected ? `✓ ${feature}` : feature}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
         <div>
           <label htmlFor="plugin-ai-idea" className="block text-sm font-semibold text-slate-200 mb-1.5">
             Vlastní pravidla nebo přání (volitelné)
@@ -44,6 +84,15 @@ export function MiniAppAiPromptHelper({
         >
           <span>{copiedPrompt ? '✓ Zadání zkopírováno do schránky!' : 'Zkopírovat zadání pro AI'}</span>
         </button>
+
+        <details className="rounded-xl border border-slate-800 bg-slate-950/70">
+          <summary className="cursor-pointer select-none px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:text-white">
+            Zobrazit náhled připraveného zadání
+          </summary>
+          <pre className="max-h-64 overflow-auto whitespace-pre-wrap border-t border-slate-800 p-3.5 font-mono text-[11px] leading-relaxed text-slate-300">
+            {promptPreview}
+          </pre>
+        </details>
       </div>
     </div>
   )
