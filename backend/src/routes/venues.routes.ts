@@ -55,6 +55,8 @@ import {
   venueReservationIdParamsSchema,
   venueReservationParamsSchema,
   venueReservationsListQuerySchema,
+  venueScheduleQuerySchema,
+  venueStatisticsQuerySchema,
   venueTableParamsSchema,
 } from '../schemas/venues.schema.js';
 

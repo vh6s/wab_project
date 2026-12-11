@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react'
 
 export type VenueManageTabId =
   | 'settings'
+  | 'schedule'
   | 'games'
   | 'bookings'
   | 'team'
