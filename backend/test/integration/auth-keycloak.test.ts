@@ -11,13 +11,14 @@ interface SignKeycloakClaimsOptions {
   sub?: string;
   email?: string;
   preferred_username?: string;
+  picture?: string;
   roles?: string[];
   expiresIn?: jwt.SignOptions['expiresIn'];
 }
 
 /**
  * Helper: Generates a Keycloak OIDC-shaped Bearer access token containing standard
- * `sub`, `email`, `preferred_username`, and `realm_access.roles` claims.
+ * `sub`, `email`, `preferred_username`, optional `picture`, and `realm_access.roles` claims.
  */
 function signKeycloakTestToken(options: SignKeycloakClaimsOptions = {}): string {
   const sub = options.sub ?? randomUUID();
@@ -25,6 +26,7 @@ function signKeycloakTestToken(options: SignKeycloakClaimsOptions = {}): string 
     sub,
     email: options.email ?? `kc_${sub.slice(0, 8)}@deskoverz.test`,
     preferred_username: options.preferred_username ?? `kc_player_${sub.slice(0, 6)}`,
+    ...(options.picture ? { picture: options.picture } : {}),
     realm_access: {
       roles: options.roles ?? ['default-roles-boardgames', 'USER'],
     },
@@ -266,5 +268,74 @@ describe('Keycloak OIDC Autentizace a JIT Synchronizace (/api/auth)', () => {
     expect(delRes.status).toBe(200);
     const dbCheck = await prisma.user.findUnique({ where: { id: createdUserId } });
     expect(dbCheck).toBeNull();
+  });
+
+  it('200 OK – při přihlášení přes Google odvodí bezpečnou přezdívku z e-mailu a uloží profilový obrázek (picture)', async () => {
+    const keycloakSub = randomUUID();
+    const googleAvatar = 'https://lh3.googleusercontent.com/a/karel-avatar';
+    const token = signKeycloakTestToken({
+      sub: keycloakSub,
+      email: 'karel.novak@gmail.com',
+      preferred_username: 'karel.novak@gmail.com',
+      picture: googleAvatar,
+      roles: ['default-roles-boardgames', 'USER'],
+    });
+
+    const res = await request
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.user.email).toBe('karel.novak@gmail.com');
+    expect(res.body.user.username).toBe('karel.novak');
+    expect(res.body.user.username).not.toContain('@');
+    expect(res.body.user.avatarUrl).toBe(googleAvatar);
+
+    const dbUser = await prisma.user.findUnique({ where: { keycloakId: keycloakSub } });
+    expect(dbUser?.username).toBe('karel.novak');
+    expect(dbUser?.avatarUrl).toBe(googleAvatar);
+  });
+
+  it('200 OK – při spárování účtu doplní chybějící avatarUrl z Google picture, ale nepřepíše vlastní avatar', async () => {
+    const userWithoutAvatar = await createTestUser({
+      email: 'bez.avataru@gmail.com',
+      username: 'bez_avataru',
+    });
+    const userWithCustomAvatar = await createTestUser({
+      email: 's.avatarem@gmail.com',
+      username: 's_avatarem',
+    });
+    await prisma.user.update({
+      where: { id: userWithCustomAvatar.id },
+      data: { avatarUrl: 'https://cdn.deskoverz.cz/custom-avatar.png' },
+    });
+
+    const token1 = signKeycloakTestToken({
+      sub: randomUUID(),
+      email: 'bez.avataru@gmail.com',
+      preferred_username: 'bez.avataru@gmail.com',
+      picture: 'https://lh3.googleusercontent.com/a/synced-avatar',
+    });
+    const res1 = await request
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token1}`);
+
+    expect(res1.status).toBe(200);
+    expect(res1.body.user.id).toBe(userWithoutAvatar.id);
+    expect(res1.body.user.avatarUrl).toBe('https://lh3.googleusercontent.com/a/synced-avatar');
+
+    const token2 = signKeycloakTestToken({
+      sub: randomUUID(),
+      email: 's.avatarem@gmail.com',
+      preferred_username: 's.avatarem@gmail.com',
+      picture: 'https://lh3.googleusercontent.com/a/google-override-attempt',
+    });
+    const res2 = await request
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token2}`);
+
+    expect(res2.status).toBe(200);
+    expect(res2.body.user.id).toBe(userWithCustomAvatar.id);
+    expect(res2.body.user.avatarUrl).toBe('https://cdn.deskoverz.cz/custom-avatar.png');
   });
 });

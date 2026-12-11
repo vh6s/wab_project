@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client';
+import type { Prisma, TournamentStatus } from '@prisma/client';
 import { prisma } from '../../db.js';
 import type { RecordMatchResultInput } from '../../schemas/tournaments.schema.js';
 import {
@@ -71,8 +71,13 @@ export async function startTournament(tournamentId: string, actor: TournamentAct
   if (tournament.status !== 'REGISTRATION') {
     return { ok: false, status: 400, error: 'Tournament has already started or finished.' } as const;
   }
-  if (tournament.participants.length < 2) {
-    return { ok: false, status: 400, error: 'At least 2 registered players are required to start.' } as const;
+  const requiredPlayers = Math.max(2, tournament.minParticipants);
+  if (tournament.participants.length < requiredPlayers) {
+    return {
+      ok: false,
+      status: 400,
+      error: `At least ${requiredPlayers} registered players are required to start.`,
+    } as const;
   }
 
   if (
@@ -215,6 +220,17 @@ export async function applyMatchResult(
 
   if (!match || match.tournamentId !== tournamentId) {
     return { ok: false, status: 404, error: 'Tournament match not found.' } as const;
+  }
+  if (match.status === 'COMPLETED') {
+    return { ok: false, status: 409, error: 'This match result has already been recorded.' } as const;
+  }
+  const activeTournamentStatuses: TournamentStatus[] = ['IN_PROGRESS', 'GROUP_STAGE', 'PLAYOFF'];
+  if (!activeTournamentStatuses.includes(match.tournament.status)) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Results can only be recorded while the tournament is in progress.',
+    } as const;
   }
   if (match.status === 'BYE') {
     return { ok: false, status: 400, error: 'Automatic BYE matches cannot be modified.' } as const;

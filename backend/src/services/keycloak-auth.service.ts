@@ -23,6 +23,7 @@ export interface KeycloakTokenClaims {
   aud?: string | string[];
   email?: string;
   preferred_username?: string;
+  picture?: string;
   name?: string;
   given_name?: string;
   family_name?: string;
@@ -141,14 +142,54 @@ async function resolveUniqueUsername(preferredUsername: string, keycloakId: stri
 }
 
 /**
+ * Validates an optional OIDC `picture` claim so only safe HTTP(S) avatar URLs are persisted.
+ */
+function sanitizePictureUrl(picture?: string): string | null {
+  const trimmed = picture?.trim();
+  if (!trimmed || trimmed.length > 1024) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return trimmed;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/**
+ * Derives a safe public username from OIDC claims without leaking full email addresses
+ * (e.g., Google logins where Keycloak sets `preferred_username` to the user's email).
+ */
+function derivePreferredUsername(
+  claims: KeycloakTokenClaims,
+  email: string,
+  keycloakId: string
+): string {
+  const raw = claims.preferred_username?.trim();
+  if (raw && !raw.includes('@')) {
+    return raw;
+  }
+
+  const emailLocalPart = (email.split('@')[0] ?? '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/^_+|_+$/g, '');
+
+  return emailLocalPart || `player_${keycloakId.slice(0, 6)}`;
+}
+
+/**
  * Synchronizes an authenticated Keycloak user into the local PostgreSQL `users` table
  * using Just-In-Time (JIT) provisioning and links pre-existing seeded accounts by email.
  */
 async function syncKeycloakUserToDb(claims: KeycloakTokenClaims): Promise<ResolvedAuthUser> {
   const keycloakId = claims.sub!;
   const email = (claims.email?.trim() || `${keycloakId}@keycloak.local`).toLowerCase();
-  const preferredUsername =
-    claims.preferred_username?.trim() || email.split('@')[0] || `player_${keycloakId.slice(0, 6)}`;
+  const preferredUsername = derivePreferredUsername(claims, email, keycloakId);
+  const avatarFromToken = sanitizePictureUrl(claims.picture);
   const tokenHasRole = hasExplicitPlatformRole(claims);
 
   // 1. Lookup existing account by linked `keycloakId`
@@ -161,8 +202,13 @@ async function syncKeycloakUserToDb(claims: KeycloakTokenClaims): Promise<Resolv
     const targetRole = tokenHasRole
       ? extractHighestRole(claims, userRecord.role.name)
       : (userRecord.role.name as PlatformRole);
+    const shouldSyncAvatar = Boolean(avatarFromToken && !userRecord.avatarUrl);
 
-    if (userRecord.role.name !== targetRole || (claims.email && userRecord.email !== email)) {
+    if (
+      userRecord.role.name !== targetRole ||
+      (claims.email && userRecord.email !== email) ||
+      shouldSyncAvatar
+    ) {
       const roleRecord = await prisma.role.upsert({
         where: { name: targetRole },
         update: {},
@@ -174,6 +220,7 @@ async function syncKeycloakUserToDb(claims: KeycloakTokenClaims): Promise<Resolv
         data: {
           roleId: roleRecord.id,
           ...(claims.email ? { email } : {}),
+          ...(shouldSyncAvatar && avatarFromToken ? { avatarUrl: avatarFromToken } : {}),
         },
         include: { role: { select: { name: true } } },
       });
@@ -204,12 +251,14 @@ async function syncKeycloakUserToDb(claims: KeycloakTokenClaims): Promise<Resolv
       update: {},
       create: { name: targetRole },
     });
+    const shouldSyncAvatar = Boolean(avatarFromToken && !existingByEmail.avatarUrl);
 
     const linkedUser = await prisma.user.update({
       where: { id: existingByEmail.id },
       data: {
         keycloakId,
         roleId: roleRecord.id,
+        ...(shouldSyncAvatar && avatarFromToken ? { avatarUrl: avatarFromToken } : {}),
       },
       include: { role: { select: { name: true } } },
     });
@@ -240,6 +289,7 @@ async function syncKeycloakUserToDb(claims: KeycloakTokenClaims): Promise<Resolv
         email,
         username: uniqueUsername,
         passwordHash: null,
+        avatarUrl: avatarFromToken,
         roleId: roleRecord.id,
       },
       include: { role: { select: { name: true } } },

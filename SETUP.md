@@ -67,6 +67,18 @@ docker compose up -d
 
 Keycloak automatically imports the **`boardgames`** realm from `keycloak/realm-export.json` on startup, including the `deskoverz-frontend` OIDC client and pre-configured demo accounts (password: `Password123`).
 
+#### Google přihlášení (volitelné)
+Pokud chceš zapnout tlačítko **Pokračovat přes Google**:
+1. V [Google Cloud Console](https://console.cloud.google.com/apis/credentials) vytvoř **OAuth client ID** (typ *Web application*) a přidej *Authorized redirect URI*:
+   ```text
+   http://localhost:8080/realms/boardgames/broker/google/endpoint
+   ```
+2. Doplň získané `GOOGLE_CLIENT_ID` a `GOOGLE_CLIENT_SECRET` přímo do `backend/.env`.
+3. Znovu spusť kontejnery, aby se konfigurace načetla:
+   ```bash
+   docker compose up -d
+   ```
+
 ### 2. Configure Environment Variables (Backend)
 Create the `.env` configuration file in the `backend/` folder from the template:
 ```bash
@@ -81,6 +93,8 @@ PORT=4000
 KEYCLOAK_URL="http://localhost:8080"
 KEYCLOAK_REALM="boardgames"
 KEYCLOAK_CLIENT_ID="deskoverz-frontend"
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_SECRET=""
 ```
 
 ### 3. Install Dependencies

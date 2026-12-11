@@ -16,6 +16,7 @@ import { Route as GamesRouteImport } from './routes/games'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MarketRouteImport } from './routes/market'
 import { Route as PluginsRouteImport } from './routes/plugins'
+import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SessionsRouteImport } from './routes/sessions'
 import { Route as TournamentsRouteImport } from './routes/tournaments'
@@ -74,6 +75,11 @@ const MarketRoute = MarketRouteImport.update({
 const PluginsRoute = PluginsRouteImport.update({
   id: '/plugins',
   path: '/plugins',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfileRoute = ProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RegisterRoute = RegisterRouteImport.update({
@@ -206,6 +212,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
   '/plugins': typeof PluginsRouteWithChildren
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/sessions': typeof SessionsRouteWithChildren
   '/tournaments': typeof TournamentsRouteWithChildren
@@ -236,6 +243,7 @@ export interface FileRoutesByTo {
   '/community': typeof CommunityRoute
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/admin/venues': typeof AdminVenuesRoute
   '/games/$gameId': typeof GamesGameIdRoute
@@ -266,6 +274,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/market': typeof MarketRoute
   '/plugins': typeof PluginsRouteWithChildren
+  '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/sessions': typeof SessionsRouteWithChildren
   '/tournaments': typeof TournamentsRouteWithChildren
@@ -301,6 +310,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/market'
     | '/plugins'
+    | '/profile'
     | '/register'
     | '/sessions'
     | '/tournaments'
@@ -331,6 +341,7 @@ export interface FileRouteTypes {
     | '/community'
     | '/login'
     | '/market'
+    | '/profile'
     | '/register'
     | '/admin/venues'
     | '/games/$gameId'
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/market'
     | '/plugins'
+    | '/profile'
     | '/register'
     | '/sessions'
     | '/tournaments'
@@ -394,6 +406,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MarketRoute: typeof MarketRoute
   PluginsRoute: typeof PluginsRouteWithChildren
+  ProfileRoute: typeof ProfileRoute
   RegisterRoute: typeof RegisterRoute
   SessionsRoute: typeof SessionsRouteWithChildren
   TournamentsRoute: typeof TournamentsRouteWithChildren
@@ -449,6 +462,13 @@ declare module '@tanstack/react-router' {
       path: '/plugins'
       fullPath: '/plugins'
       preLoaderRoute: typeof PluginsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/profile': {
+      id: '/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof ProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/register': {
@@ -734,6 +754,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MarketRoute: MarketRoute,
   PluginsRoute: PluginsRouteWithChildren,
+  ProfileRoute: ProfileRoute,
   RegisterRoute: RegisterRoute,
   SessionsRoute: SessionsRouteWithChildren,
   TournamentsRoute: TournamentsRouteWithChildren,

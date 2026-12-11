@@ -166,7 +166,7 @@ export async function createTournament(organizerId: string, input: CreateTournam
       format: input.format as TournamentFormat,
       status: 'REGISTRATION',
       locationType: input.locationType as SessionLocationType,
-      location: input.locationType === 'OFFLINE' ? (input.location ?? null) : null,
+      location: input.location ?? null,
       startTime: new Date(input.startTime),
       minParticipants: input.minParticipants,
       maxParticipants: input.maxParticipants,

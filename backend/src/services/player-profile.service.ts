@@ -1,0 +1,192 @@
+import { prisma } from '../db.js';
+import type { UpdateMyProfileInput } from '../schemas/profile.schema.js';
+import {
+  profileSessionParticipationInclude,
+  profileTournamentMatchInclude,
+  profileTournamentParticipationInclude,
+} from './player-profile.mappers.js';
+import { buildPlayerProfileAnalytics } from './player-profile.stats.js';
+
+const publicSelfUserSelect = {
+  id: true,
+  email: true,
+  username: true,
+  avatarUrl: true,
+  bio: true,
+  createdAt: true,
+  updatedAt: true,
+  role: {
+    select: {
+      name: true,
+    },
+  },
+} as const;
+
+export type ProfileUpdateResult =
+  | {
+      ok: true;
+      user: {
+        id: string;
+        email: string;
+        username: string;
+        role: string;
+        avatarUrl: string | null;
+        bio: string | null;
+        createdAt: Date;
+        updatedAt: Date;
+      };
+    }
+  | { ok: false; status: 404 | 409; error: string };
+
+/**
+ * Loads the authenticated player's full profile, aggregated stats, tournament record,
+ * recent matches, frequent fellow players, and collection overview.
+ */
+export async function getMyPlayerProfile(userId: string) {
+  const [
+    user,
+    sessionParticipations,
+    tournamentParticipations,
+    completedTournamentMatches,
+    collectionItems,
+    totalOwned,
+    totalFavorites,
+    totalWishlist,
+  ] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: publicSelfUserSelect,
+    }),
+    prisma.sessionParticipant.findMany({
+      where: {
+        userId,
+        status: 'JOINED',
+        session: { status: 'COMPLETED' },
+      },
+      include: profileSessionParticipationInclude,
+    }),
+    prisma.tournamentParticipant.findMany({
+      where: { userId },
+      include: profileTournamentParticipationInclude,
+      orderBy: { tournament: { startTime: 'desc' } },
+    }),
+    prisma.tournamentMatch.findMany({
+      where: {
+        status: 'COMPLETED',
+        OR: [{ player1: { userId } }, { player2: { userId } }],
+      },
+      include: profileTournamentMatchInclude,
+    }),
+    prisma.userGameCollection.findMany({
+      where: { userId },
+      include: {
+        game: {
+          select: {
+            id: true,
+            title: true,
+            category: true,
+            imageUrl: true,
+            minPlayers: true,
+            maxPlayers: true,
+            playTimeMinutes: true,
+            averageRating: true,
+          },
+        },
+      },
+      orderBy: { updatedAt: 'desc' },
+      take: 24,
+    }),
+    prisma.userGameCollection.count({ where: { userId, isOwned: true } }),
+    prisma.userGameCollection.count({ where: { userId, isFavorite: true } }),
+    prisma.userGameCollection.count({ where: { userId, inWishlist: true } }),
+  ]);
+
+  if (!user) {
+    return null;
+  }
+
+  const analytics = buildPlayerProfileAnalytics(
+    userId,
+    sessionParticipations,
+    tournamentParticipations,
+    completedTournamentMatches
+  );
+
+  return {
+    player: {
+      id: user.id,
+      email: user.email,
+      username: user.username,
+      role: user.role.name,
+      avatarUrl: user.avatarUrl,
+      bio: user.bio,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    },
+    ...analytics,
+    collection: {
+      summary: {
+        totalOwned,
+        totalFavorites,
+        totalWishlist,
+      },
+      items: collectionItems,
+    },
+  };
+}
+
+/**
+ * Updates the authenticated player's editable profile fields (`username`, `bio`, `avatarUrl`),
+ * enforcing username uniqueness.
+ */
+export async function updateMyPlayerProfile(
+  userId: string,
+  input: UpdateMyProfileInput
+): Promise<ProfileUpdateResult> {
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true },
+  });
+
+  if (!existing) {
+    return { ok: false, status: 404, error: 'Hráčský profil nebyl nalezen.' };
+  }
+
+  if (input.username !== undefined) {
+    const conflict = await prisma.user.findFirst({
+      where: {
+        username: input.username,
+        id: { not: userId },
+      },
+      select: { id: true },
+    });
+
+    if (conflict) {
+      return { ok: false, status: 409, error: 'Tato přezdívka je již obsazená.' };
+    }
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      ...(input.username !== undefined ? { username: input.username } : {}),
+      ...(input.bio !== undefined ? { bio: input.bio } : {}),
+      ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
+    },
+    select: publicSelfUserSelect,
+  });
+
+  return {
+    ok: true,
+    user: {
+      id: updated.id,
+      email: updated.email,
+      username: updated.username,
+      role: updated.role.name,
+      avatarUrl: updated.avatarUrl,
+      bio: updated.bio,
+      createdAt: updated.createdAt,
+      updatedAt: updated.updatedAt,
+    },
+  };
+}
