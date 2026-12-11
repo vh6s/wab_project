@@ -6,7 +6,10 @@ import {
   getMyMatchHistory,
   getUserMatchHistory,
 } from '../controllers/users.controller.js';
+import { getMyProfile, updateMyProfile } from '../controllers/profile.controller.js';
 import { authenticate } from '../middlewares/auth.js';
+import { validate } from '../middlewares/validate.js';
+import { updateMyProfileSchema } from '../schemas/profile.schema.js';
 
 const router = Router();
 
@@ -102,6 +105,42 @@ router.delete('/me', authenticate, deleteMyAccount);
  *         description: User not found
  */
 router.get('/me/matches', authenticate, getMyMatchHistory);
+
+/**
+ * @openapi
+ * /api/users/me/profile:
+ *   get:
+ *     tags:
+ *       - Users
+ *     summary: Get full player profile and gaming analytics for the authenticated user
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Aggregated player profile, stats, tournaments, and collection
+ *       401:
+ *         description: Unauthorized
+ */
+router.get('/me/profile', authenticate, getMyProfile);
+
+/**
+ * @openapi
+ * /api/users/me:
+ *   patch:
+ *     tags:
+ *       - Users
+ *     summary: Update editable profile details of the authenticated player
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Updated player profile
+ *       400:
+ *         description: Validation error
+ *       409:
+ *         description: Username already taken
+ */
+router.patch('/me', authenticate, validate({ body: updateMyProfileSchema }), updateMyProfile);
 
 /**
  * @openapi

@@ -13,6 +13,7 @@ import {
   PuzzleIcon,
   XIcon,
   ShieldIcon,
+  UserIcon,
 } from './icons'
 
 export function Navbar() {
@@ -81,9 +82,27 @@ export function Navbar() {
                   <span>Správa</span>
                 </Link>
               )}
-              <span className="text-sm font-semibold text-slate-200 px-2">
-                {user.username}
-              </span>
+              <Link
+                to="/profile"
+                aria-label="Otevřít hráčský profil"
+                className="flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-sm font-semibold text-slate-200 transition-colors hover:bg-slate-900 hover:text-amber-300"
+                activeProps={{
+                  className: 'bg-slate-900 text-amber-400',
+                }}
+              >
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={user.username}
+                    className="h-6 w-6 rounded-full border border-slate-700 object-cover"
+                  />
+                ) : (
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full border border-slate-700 bg-slate-900 text-slate-400">
+                    <UserIcon className="h-3.5 w-3.5" />
+                  </span>
+                )}
+                <span>{user.username}</span>
+              </Link>
               <button
                 type="button"
                 onClick={logout}
@@ -158,7 +177,22 @@ export function Navbar() {
             {isAuthenticated && user ? (
               <div className="border-t border-slate-800 pt-3 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-white">{user.username}</span>
+                  <Link
+                    to="/profile"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center gap-2 rounded-xl px-2 py-1 text-sm font-semibold text-white hover:text-amber-300"
+                  >
+                    {user.avatarUrl ? (
+                      <img
+                        src={user.avatarUrl}
+                        alt={user.username}
+                        className="h-6 w-6 rounded-full border border-slate-700 object-cover"
+                      />
+                    ) : (
+                      <UserIcon className="h-4 w-4 text-amber-400" />
+                    )}
+                    <span>{user.username}</span>
+                  </Link>
                   {user.role === 'ADMIN' && (
                     <Link
                       to="/admin"
