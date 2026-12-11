@@ -33,6 +33,7 @@ import {
   getVenueAvailabilityCalendar,
   getVenueDailySchedule,
   getVenueManageOverview,
+  reverseGeocodeVenue,
 } from '../controllers/venue-calendar.controller.js';
 import { authenticate, optionalAuthenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
@@ -48,6 +49,7 @@ import {
   venueAvailabilityCalendarQuerySchema,
   venueAvailabilityQuerySchema,
   venueGeocodeQuerySchema,
+  venueReverseGeocodeQuerySchema,
   venueInvitationParamsSchema,
   venueGameLoanParamsSchema,
   venueProfileIdParamsSchema,
@@ -92,6 +94,11 @@ const router = Router();
  */
 router.get('/', validate({ query: venueProfileListQuerySchema }), getVenueProfiles);
 router.get('/geocode', validate({ query: venueGeocodeQuerySchema }), geocodeVenues);
+router.get(
+  '/reverse-geocode',
+  validate({ query: venueReverseGeocodeQuerySchema }),
+  reverseGeocodeVenue
+);
 
 /**
  * @openapi

@@ -109,6 +109,11 @@ export const venueGeocodeQuerySchema = z.object({
   q: z.string().trim().min(2).max(160),
 });
 
+export const venueReverseGeocodeQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+});
+
 export const venueReservationsListQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),

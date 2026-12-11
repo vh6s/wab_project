@@ -171,6 +171,14 @@ export interface GeocodedLocationResult {
   longitude: number
 }
 
+export interface ReverseGeocodedLocationResult {
+  label: string
+  city: string
+  address: string
+  latitude: number
+  longitude: number
+}
+
 export interface AdminVenueProfileItem {
   id: string
   name: string

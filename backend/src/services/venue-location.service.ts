@@ -5,6 +5,14 @@ export interface GeocodedLocationResult {
   longitude: number;
 }
 
+export interface ReverseGeocodedLocationResult {
+  label: string;
+  city: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+}
+
 const CZECH_CITIES: GeocodedLocationResult[] = [
   { city: 'Praha', label: 'Praha, Hlavní město Praha', latitude: 50.0755, longitude: 14.4378 },
   { city: 'Brno', label: 'Brno, Jihomoravský kraj', latitude: 49.1951, longitude: 16.6068 },
@@ -83,6 +91,14 @@ interface NominatimItem {
     town?: string;
     village?: string;
     municipality?: string;
+    suburb?: string;
+    road?: string;
+    pedestrian?: string;
+    footway?: string;
+    square?: string;
+    house_number?: string;
+    conscriptionnumber?: string;
+    street_number?: string;
   };
 }
 
@@ -127,5 +143,80 @@ export async function geocodeLocationQuery(query: string): Promise<GeocodedLocat
     return remoteMatches.length > 0 ? remoteMatches : localMatches;
   } catch {
     return localMatches;
+  }
+}
+
+function findNearestCzechCity(latitude: number, longitude: number): ReverseGeocodedLocationResult | null {
+  let nearest: GeocodedLocationResult | null = null;
+  let nearestDistance = Number.POSITIVE_INFINITY;
+
+  for (const city of CZECH_CITIES) {
+    const distance = haversineDistanceKm(latitude, longitude, city.latitude, city.longitude);
+    if (distance < nearestDistance) {
+      nearestDistance = distance;
+      nearest = city;
+    }
+  }
+
+  if (!nearest || nearestDistance > 35) return null;
+  return {
+    label: nearest.label,
+    city: nearest.city,
+    address: '',
+    latitude,
+    longitude,
+  };
+}
+
+export async function reverseGeocodeCoordinates(
+  latitude: number,
+  longitude: number
+): Promise<ReverseGeocodedLocationResult | null> {
+  const fallback = findNearestCzechCity(latitude, longitude);
+
+  if (process.env.NODE_ENV === 'test') {
+    return fallback;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=${encodeURIComponent(String(latitude))}&lon=${encodeURIComponent(String(longitude))}`;
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Deskoverz/1.0 (boardgame-venues)',
+        'Accept-Language': 'cs',
+      },
+    });
+    clearTimeout(timer);
+
+    if (!response.ok) return fallback;
+    const item = (await response.json()) as NominatimItem;
+    const addr = item.address;
+    const city =
+      addr?.city ||
+      addr?.town ||
+      addr?.village ||
+      addr?.municipality ||
+      fallback?.city ||
+      '';
+    const streetName = addr?.road || addr?.pedestrian || addr?.footway || addr?.square || '';
+    const houseNumber = addr?.house_number || addr?.conscriptionnumber || addr?.street_number || '';
+    const streetAddress = [streetName, houseNumber].filter(Boolean).join(' ').trim();
+    const address = streetAddress || addr?.suburb || '';
+    const label = item.display_name || [address, city].filter(Boolean).join(', ');
+
+    if (!city && !address && !label) return fallback;
+
+    return {
+      label,
+      city,
+      address,
+      latitude,
+      longitude,
+    };
+  } catch {
+    return fallback;
   }
 }

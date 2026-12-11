@@ -337,6 +337,13 @@ export function VenueProfileEditor({ venueProfileId }: VenueProfileEditorProps) 
                 latitude={coords.latitude}
                 longitude={coords.longitude}
                 onChange={setCoords}
+                onLocationResolved={(location) => {
+                  setForm((current) => ({
+                    ...current,
+                    city: location.city ?? current.city,
+                    address: location.address ?? current.address,
+                  }))
+                }}
               />
               {profileActionButtons}
             </form>

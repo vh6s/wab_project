@@ -11,7 +11,10 @@ import {
   VENUE_MAP_LOCALE,
   VENUE_MAP_STYLES,
 } from '../../lib/venue-map'
-import type { GeocodedLocationResult } from '../../types/venue'
+import type {
+  GeocodedLocationResult,
+  ReverseGeocodedLocationResult,
+} from '../../types/venue'
 import { MapPinIcon } from './VenueIcons'
 
 interface VenueLocationPickerProps {
@@ -20,6 +23,7 @@ interface VenueLocationPickerProps {
   latitude: number | null
   longitude: number | null
   onChange: (coords: { latitude: number | null; longitude: number | null }) => void
+  onLocationResolved?: (location: { city?: string; address?: string }) => void
 }
 
 type MapStatus = 'loading' | 'ready' | 'error'
@@ -42,17 +46,51 @@ export function VenueLocationPicker({
   latitude,
   longitude,
   onChange,
+  onLocationResolved,
 }: VenueLocationPickerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
+  const onLocationResolvedRef = useRef(onLocationResolved)
+  onLocationResolvedRef.current = onLocationResolved
+  const reverseRequestIdRef = useRef(0)
 
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState<GeocodedLocationResult[]>([])
   const [lookupMessage, setLookupMessage] = useState<string | null>(null)
   const [mapStatus, setMapStatus] = useState<MapStatus>('loading')
+
+  const resolveAddressForPoint = async (nextLat: number, nextLng: number) => {
+    const requestId = ++reverseRequestIdRef.current
+    setLookupMessage('Zjišťuji adresu vybraného místa…')
+    try {
+      const response = await api.get<{ location: ReverseGeocodedLocationResult | null }>(
+        '/venues/reverse-geocode',
+        { lat: nextLat, lng: nextLng }
+      )
+      if (requestId !== reverseRequestIdRef.current) return
+      const loc = response.location
+      if (!loc) {
+        setLookupMessage('Poloha byla vybrána na mapě. Adresu prosím případně doplňte ručně.')
+        return
+      }
+      onLocationResolvedRef.current?.({
+        city: loc.city || undefined,
+        address: loc.address || undefined,
+      })
+      const summary = [loc.address, loc.city].filter(Boolean).join(', ') || loc.label
+      setLookupMessage(`Adresa doplněna z mapy: ${summary}`)
+    } catch {
+      if (requestId === reverseRequestIdRef.current) {
+        setLookupMessage('Poloha byla vybrána na mapě. Adresu prosím případně doplňte ručně.')
+      }
+    }
+  }
+
+  const resolveAddressRef = useRef(resolveAddressForPoint)
+  resolveAddressRef.current = resolveAddressForPoint
 
   useEffect(() => {
     const container = containerRef.current
@@ -92,6 +130,7 @@ export function VenueLocationPicker({
       const nextLat = Math.round(event.lngLat.lat * 1_000_000) / 1_000_000
       const nextLng = Math.round(event.lngLat.lng * 1_000_000) / 1_000_000
       onChangeRef.current({ latitude: nextLat, longitude: nextLng })
+      void resolveAddressRef.current(nextLat, nextLng)
     }
     const handleLoad = () => setMapStatus('ready')
     const handleError = () => {
@@ -127,10 +166,10 @@ export function VenueLocationPicker({
           .addTo(map)
         marker.on('dragend', () => {
           const position = marker.getLngLat()
-          onChangeRef.current({
-            latitude: Math.round(position.lat * 1_000_000) / 1_000_000,
-            longitude: Math.round(position.lng * 1_000_000) / 1_000_000,
-          })
+          const nextLat = Math.round(position.lat * 1_000_000) / 1_000_000
+          const nextLng = Math.round(position.lng * 1_000_000) / 1_000_000
+          onChangeRef.current({ latitude: nextLat, longitude: nextLng })
+          void resolveAddressRef.current(nextLat, nextLng)
         })
         markerRef.current = marker
       } else {

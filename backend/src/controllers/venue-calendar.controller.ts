@@ -3,6 +3,7 @@ import {
   type AdminUpdateVenueProfileInput,
   venueAvailabilityCalendarQuerySchema,
   venueGeocodeQuerySchema,
+  venueReverseGeocodeQuerySchema,
   venueScheduleQuerySchema,
 } from '../schemas/venues.schema.js';
 import * as venueAccessService from '../services/venue-access.service.js';
@@ -22,6 +23,12 @@ export async function geocodeVenues(req: Request, res: Response): Promise<void> 
   const { q } = venueGeocodeQuerySchema.parse(req.query);
   const results = await venueLocationService.geocodeLocationQuery(q);
   res.json({ results });
+}
+
+export async function reverseGeocodeVenue(req: Request, res: Response): Promise<void> {
+  const { lat, lng } = venueReverseGeocodeQuerySchema.parse(req.query);
+  const location = await venueLocationService.reverseGeocodeCoordinates(lat, lng);
+  res.json({ location });
 }
 
 export async function getVenueAvailabilityCalendar(
