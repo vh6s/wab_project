@@ -124,9 +124,14 @@ export async function joinGroup(
 
 export async function leaveGroup(req: Request<{ id: string }>, res: Response): Promise<void> {
   try {
-    await groupsService.leaveGroup(req.user!.id, req.params.id);
+    const result = await groupsService.leaveGroup(req.user!.id, req.params.id);
     revokeGroupChatAccess(req.params.id, req.user!.id);
-    res.json({ message: 'Left group successfully.' });
+    res.json({
+      message: result.groupDeleted
+        ? 'Left group and deleted empty group.'
+        : 'Left group successfully.',
+      groupDeleted: result.groupDeleted,
+    });
   } catch (error: unknown) {
     if (!handleGroupServiceError(error, res)) {
       throw error;

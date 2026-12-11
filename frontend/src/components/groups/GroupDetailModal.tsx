@@ -10,9 +10,10 @@ interface GroupDetailModalProps {
   group: GameGroup
   onClose: () => void
   onJoined: () => void
+  onLeft?: (groupDeleted: boolean) => void
 }
 
-export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalProps) {
+export function GroupDetailModal({ group, onClose, onJoined, onLeft }: GroupDetailModalProps) {
   const { user, isAuthenticated, login } = useAuth()
   const [passcode, setPasscode] = useState('')
   const [memberCount, setMemberCount] = useState(group._count.members)
@@ -21,6 +22,8 @@ export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalP
   const [membershipCheckKey, setMembershipCheckKey] = useState(0)
   const [membershipError, setMembershipError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isLeaving, setIsLeaving] = useState(false)
+  const [isConfirmDeleteOpen, setIsConfirmDeleteOpen] = useState(false)
   const [hasAvatarError, setHasAvatarError] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const groupChat = useGroupChat({
@@ -31,14 +34,17 @@ export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalP
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isSubmitting) {
-        onClose()
+      if (event.key !== 'Escape' || isSubmitting || isLeaving) return
+      if (isConfirmDeleteOpen) {
+        setIsConfirmDeleteOpen(false)
+        return
       }
+      onClose()
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isSubmitting, onClose])
+  }, [isConfirmDeleteOpen, isLeaving, isSubmitting, onClose])
 
   useEffect(() => {
     let isActive = true
@@ -129,6 +135,46 @@ export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalP
     } finally {
       setIsSubmitting(false)
     }
+  }
+
+  const performLeave = async () => {
+    setError(null)
+    setIsLeaving(true)
+    try {
+      const response = await api.post<{ message: string; groupDeleted: boolean }>(
+        `/groups/${group.id}/leave`,
+        {}
+      )
+      setIsConfirmDeleteOpen(false)
+      if (response.groupDeleted) {
+        onLeft?.(true)
+        onClose()
+        return
+      }
+      setMemberCount((count) => Math.max(0, count - 1))
+      setIsMember(false)
+      onLeft?.(false)
+    } catch (err: unknown) {
+      setIsConfirmDeleteOpen(false)
+      if (err instanceof ApiError && err.status === 401) {
+        setError('Přihlášení vypršelo. Přihlaste se znovu a opakujte akci.')
+      } else if (err instanceof ApiError && err.status === 404) {
+        setIsMember(false)
+        onLeft?.(false)
+      } else {
+        setError('Nepodařilo se opustit skupinu. Zkuste to prosím znovu.')
+      }
+    } finally {
+      setIsLeaving(false)
+    }
+  }
+
+  const handleLeaveClick = () => {
+    if (memberCount <= 1) {
+      setIsConfirmDeleteOpen(true)
+      return
+    }
+    void performLeave()
   }
 
   const createdDate = new Date(group.createdAt).toLocaleDateString('cs-CZ', {
@@ -259,12 +305,22 @@ export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalP
               )}
 
               {isMember ? (
-                <p
-                  role="status"
-                  className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-center text-sm font-semibold text-emerald-200"
-                >
-                  Jste členem této skupiny.
-                </p>
+                <div className="space-y-2.5">
+                  <p
+                    role="status"
+                    className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 text-center text-sm font-semibold text-emerald-200"
+                  >
+                    Jste členem této skupiny.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleLeaveClick}
+                    disabled={isLeaving || isSubmitting}
+                    className="w-full rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isLeaving ? 'Opouštím skupinu…' : 'Opustit skupinu'}
+                  </button>
+                </div>
               ) : (
                 <button
                   type="button"
@@ -333,6 +389,46 @@ export function GroupDetailModal({ group, onClose, onJoined }: GroupDetailModalP
           </div>
         </div>
       </div>
+
+      {isConfirmDeleteOpen && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="leave-delete-group-title"
+          aria-describedby="leave-delete-group-description"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+        >
+          <div className="w-full max-w-md space-y-5 rounded-2xl border border-rose-500/40 bg-slate-900 p-6 shadow-2xl">
+            <div className="space-y-2">
+              <h3 id="leave-delete-group-title" className="text-lg font-extrabold text-white">
+                Opustit a smazat skupinu?
+              </h3>
+              <p id="leave-delete-group-description" className="text-sm leading-relaxed text-slate-300">
+                Jste posledním členem této skupiny. Pokud skupinu opustíte, bude skupina „{group.name}“
+                trvale smazána včetně všech zpráv. Opravdu chcete pokračovat?
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isLeaving}
+                onClick={() => setIsConfirmDeleteOpen(false)}
+                className="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-sm font-semibold text-slate-200 transition hover:bg-slate-800 disabled:opacity-50"
+              >
+                Zrušit
+              </button>
+              <button
+                type="button"
+                disabled={isLeaving}
+                onClick={() => void performLeave()}
+                className="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-500 disabled:opacity-50"
+              >
+                {isLeaving ? 'Mažu skupinu…' : 'Ano, opustit a smazat'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

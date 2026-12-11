@@ -228,4 +228,79 @@ describe('Game groups API', () => {
     expect(tooLong.status).toBe(400);
   });
 
+  it('allows a member to leave a group without deleting it when other members remain', async () => {
+    const owner = await createTestUser();
+    const member = await createTestUser();
+    const created = await createGroup(owner.token, { name: 'Stay alive group' });
+    const groupId = created.body.group.id as string;
+
+    await request
+      .post(`/api/groups/${groupId}/join`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({});
+
+    const left = await request
+      .post(`/api/groups/${groupId}/leave`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({});
+
+    expect(left.status).toBe(200);
+    expect(left.body.groupDeleted).toBe(false);
+
+    const groupRes = await request.get(`/api/groups/${groupId}`);
+    expect(groupRes.status).toBe(200);
+    expect(groupRes.body.group._count.members).toBe(1);
+  });
+
+  it('transfers ownership when the owner leaves and another member remains', async () => {
+    const owner = await createTestUser();
+    const member = await createTestUser();
+    const created = await createGroup(owner.token, { name: 'Handover group' });
+    const groupId = created.body.group.id as string;
+
+    await request
+      .post(`/api/groups/${groupId}/join`)
+      .set('Authorization', `Bearer ${member.token}`)
+      .send({});
+
+    const left = await request
+      .post(`/api/groups/${groupId}/leave`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({});
+
+    expect(left.status).toBe(200);
+    expect(left.body.groupDeleted).toBe(false);
+
+    const groupRes = await request.get(`/api/groups/${groupId}`);
+    expect(groupRes.status).toBe(200);
+    expect(groupRes.body.group.ownerId).toBe(member.id);
+    expect(groupRes.body.group._count.members).toBe(1);
+  });
+
+  it('deletes the group when the last member leaves', async () => {
+    const owner = await createTestUser();
+    const outsider = await createTestUser();
+    const created = await createGroup(owner.token, { name: 'Solo group' });
+    const groupId = created.body.group.id as string;
+
+    const unauthenticated = await request.post(`/api/groups/${groupId}/leave`).send({});
+    const nonMember = await request
+      .post(`/api/groups/${groupId}/leave`)
+      .set('Authorization', `Bearer ${outsider.token}`)
+      .send({});
+
+    expect(unauthenticated.status).toBe(401);
+    expect(nonMember.status).toBe(404);
+
+    const left = await request
+      .post(`/api/groups/${groupId}/leave`)
+      .set('Authorization', `Bearer ${owner.token}`)
+      .send({});
+
+    expect(left.status).toBe(200);
+    expect(left.body.groupDeleted).toBe(true);
+
+    const deletedGroup = await request.get(`/api/groups/${groupId}`);
+    expect(deletedGroup.status).toBe(404);
+  });
 });

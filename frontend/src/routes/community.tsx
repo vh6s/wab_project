@@ -21,6 +21,7 @@ function CommunityPage() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [selectedGroup, setSelectedGroup] = useState<GameGroup | null>(null)
   const [createSuccess, setCreateSuccess] = useState(false)
+  const [groupDeletedNotice, setGroupDeletedNotice] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -104,6 +105,7 @@ function CommunityPage() {
                 type="button"
                 onClick={() => {
                   setCreateSuccess(false)
+                  setGroupDeletedNotice(false)
                   setIsCreateModalOpen(true)
                 }}
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
@@ -122,6 +124,15 @@ function CommunityPage() {
           className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 text-sm font-medium text-emerald-200"
         >
           Skupina byla úspěšně vytvořena.
+        </p>
+      )}
+
+      {groupDeletedNotice && (
+        <p
+          role="status"
+          className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm font-medium text-amber-200"
+        >
+          Skupinu jste opustili a protože v ní nezůstali žádní členové, byla smazána.
         </p>
       )}
 
@@ -245,7 +256,15 @@ function CommunityPage() {
         <GroupDetailModal
           group={selectedGroup}
           onClose={() => setSelectedGroup(null)}
-          onJoined={() => setRefreshKey((current) => current + 1)}
+          onJoined={() => {
+            setGroupDeletedNotice(false)
+            setRefreshKey((current) => current + 1)
+          }}
+          onLeft={(groupDeleted) => {
+            setCreateSuccess(false)
+            setGroupDeletedNotice(groupDeleted)
+            setRefreshKey((current) => current + 1)
+          }}
         />
       )}
     </div>

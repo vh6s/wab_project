@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
 import { SwordsIcon, PlusCircleIcon } from '../components/icons'
 import { GameSearchSelect } from '../components/games/GameSearchSelect'
+import { VenueLocationField } from '../components/venues/VenueLocationField'
 import { api, ApiError } from '../lib/api'
 import type { Game, GameSession } from '../types/api'
 import type { Plugin, PluginsListResponse } from '../types/plugin'
@@ -284,19 +285,14 @@ function CreateSessionPage() {
         </div>
 
         {locationType === 'OFFLINE' && (
-          <div>
-            <label htmlFor="session-location" className="block text-sm font-semibold text-slate-200 mb-1.5">
-              Místo setkání (herna nebo město)
-            </label>
-            <input
-              id="session-location"
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder="Např. Herna Brno, Kotlářská 12"
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-            />
-          </div>
+          <VenueLocationField
+            id="session-location"
+            label="Místo setkání"
+            value={location}
+            onChange={setLocation}
+            customPlaceholder="Např. Herna Brno, Kotlářská 12"
+            maxLength={255}
+          />
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

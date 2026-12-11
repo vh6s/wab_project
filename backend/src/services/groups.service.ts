@@ -277,23 +277,48 @@ export async function joinGroup(userId: string, id: string, input: JoinGroupInpu
   });
 }
 
-export async function leaveGroup(userId: string, id: string): Promise<void> {
-  const membership = await prisma.groupMember.findUnique({
-    where: { groupId_userId: { groupId: id, userId } },
-    select: { role: true },
+export async function leaveGroup(
+  userId: string,
+  id: string
+): Promise<{ groupDeleted: boolean }> {
+  return prisma.$transaction(async (transaction: GroupTransactionClient) => {
+    const membership = await transaction.groupMember.findUnique({
+      where: { groupId_userId: { groupId: id, userId } },
+      select: { role: true },
+    });
+
+    if (!membership) {
+      throw new GroupServiceError('Group membership not found.', 404);
+    }
+
+    await transaction.groupMember.delete({
+      where: { groupId_userId: { groupId: id, userId } },
+    });
+
+    const nextMember = await transaction.groupMember.findFirst({
+      where: { groupId: id, status: 'JOINED' },
+      orderBy: { joinedAt: 'asc' },
+      select: { userId: true },
+    });
+
+    if (!nextMember) {
+      await transaction.gameGroup.delete({ where: { id } });
+      return { groupDeleted: true };
+    }
+
+    if (membership.role === 'OWNER') {
+      await transaction.gameGroup.update({
+        where: { id },
+        data: { ownerId: nextMember.userId },
+      });
+      await transaction.groupMember.update({
+        where: { groupId_userId: { groupId: id, userId: nextMember.userId } },
+        data: { role: 'OWNER' },
+      });
+    }
+
+    return { groupDeleted: false };
   });
-
-  if (!membership) {
-    throw new GroupServiceError('Group membership not found.', 404);
-  }
-  if (membership.role === 'OWNER') {
-    throw new GroupServiceError(
-      'The group owner must delete the group or transfer ownership.',
-      409
-    );
-  }
-
-  await prisma.groupMember.delete({ where: { groupId_userId: { groupId: id, userId } } });
 }
 
 export async function transferGroupOwnership(

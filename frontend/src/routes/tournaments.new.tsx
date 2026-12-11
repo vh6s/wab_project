@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { GameSearchSelect } from '../components/games/GameSearchSelect'
+import { VenueLocationField } from '../components/venues/VenueLocationField'
 import { TrophyIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
 import { ApiError, api } from '../lib/api'
@@ -292,14 +293,19 @@ function NewTournamentPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <span className="mb-1.5 block text-sm font-medium text-slate-200">Místo konání</span>
+            <span className="mb-1.5 block text-sm font-medium text-slate-200">Způsob konání</span>
             <div className="grid grid-cols-2 gap-2">
               {(['OFFLINE', 'ONLINE'] as TournamentLocationType[]).map((loc) => (
                 <button
                   key={loc}
                   type="button"
                   aria-pressed={locationType === loc}
-                  onClick={() => setLocationType(loc)}
+                  onClick={() => {
+                    if (loc !== locationType) {
+                      setLocationType(loc)
+                      setLocation('')
+                    }
+                  }}
                   className={`rounded-xl border py-2.5 text-sm font-medium transition ${
                     locationType === loc
                       ? 'border-amber-500 bg-amber-500/15 text-amber-300'
@@ -312,24 +318,6 @@ function NewTournamentPage() {
             </div>
           </div>
 
-          <div>
-            <label htmlFor="tournament-location" className="mb-1.5 block text-sm font-medium text-slate-200">
-              {locationType === 'OFFLINE' ? 'Adresa nebo název podniku' : 'Kde se komunikuje'}
-            </label>
-            <input
-              id="tournament-location"
-              type="text"
-              value={location}
-              onChange={(e) => setLocation(e.target.value)}
-              placeholder={
-                locationType === 'OFFLINE' ? 'Např. Klub Deskoverz, Praha' : 'Např. Herní stoly na platformě'
-              }
-              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="start-time" className="mb-1.5 block text-sm font-medium text-slate-200">
               Zahájení turnaje *
@@ -344,6 +332,32 @@ function NewTournamentPage() {
             />
           </div>
         </div>
+
+        {locationType === 'OFFLINE' ? (
+          <VenueLocationField
+            id="tournament-location"
+            label="Místo konání"
+            value={location}
+            onChange={setLocation}
+            customPlaceholder="Např. Klub Deskoverz, Praha"
+            maxLength={200}
+          />
+        ) : (
+          <div>
+            <label htmlFor="tournament-location" className="mb-1.5 block text-sm font-medium text-slate-200">
+              Kde se komunikuje
+            </label>
+            <input
+              id="tournament-location"
+              type="text"
+              maxLength={200}
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              placeholder="Např. Herní stoly na platformě"
+              className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+            />
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-4">
           <div>
