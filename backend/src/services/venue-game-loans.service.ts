@@ -3,7 +3,8 @@ import type {
   CreateVenueGameLoanInput,
   VenueReservationsListQuery,
 } from '../schemas/venues.schema.js';
-import { VenueProfileServiceError, getOwnedVenueProfile } from './venues.service.js';
+import { VenueProfileServiceError } from './venues.service.js';
+import { getManageableVenueAccess } from './venue-access.service.js';
 import { venueGameLoanSelect } from './venue-game-loan.select.js';
 
 const LOAN_PERIOD_DAYS = 7;
@@ -98,11 +99,11 @@ export async function listMyVenueGameLoans(
 }
 
 export async function listVenueGameLoans(
-  ownerId: string,
+  actorId: string,
   venueProfileId: string,
   pagination: VenueReservationsListQuery
 ) {
-  await getOwnedVenueProfile(ownerId, venueProfileId);
+  await getManageableVenueAccess(actorId, venueProfileId);
   const where = { venueProfileId, status: 'BORROWED' as const };
   const [loans, total] = await Promise.all([
     prisma.venueGameLoan.findMany({
@@ -121,11 +122,11 @@ export async function listVenueGameLoans(
 }
 
 export async function markVenueGameLoanReturned(
-  ownerId: string,
+  actorId: string,
   venueProfileId: string,
   loanId: string
 ) {
-  await getOwnedVenueProfile(ownerId, venueProfileId);
+  await getManageableVenueAccess(actorId, venueProfileId);
 
   return prisma.$transaction(async (transaction) => {
     await transaction.$queryRaw<Array<{ id: string }>>`

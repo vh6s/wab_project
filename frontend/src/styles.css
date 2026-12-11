@@ -30,3 +30,48 @@ nav[aria-label='Hlavní navigace'] {
 nav[aria-label='Hlavní navigace']::-webkit-scrollbar {
   display: none;
 }
+
+.venue-map {
+  font-family: inherit;
+}
+
+.venue-map .maplibregl-ctrl-group {
+  overflow: hidden;
+  border: 1px solid #334155;
+  background: #0f172a;
+  box-shadow: 0 4px 14px rgb(2 6 23 / 35%);
+}
+
+.venue-map .maplibregl-ctrl-group button {
+  background: #0f172a;
+}
+
+.venue-map .maplibregl-ctrl-group button + button {
+  border-top-color: #334155;
+}
+
+.venue-map .maplibregl-ctrl-group button:hover {
+  background: #1e293b;
+}
+
+.venue-map .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+.venue-map .maplibregl-ctrl-attrib {
+  background: rgb(15 23 42 / 88%);
+  color: #cbd5e1;
+  font-size: 10px;
+}
+
+.venue-map .maplibregl-ctrl-attrib a {
+  color: #e2e8f0;
+}
+
+.venue-map .maplibregl-cooperative-gesture-screen {
+  background: rgb(2 6 23 / 45%);
+  color: #f8fafc;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-shadow: 0 1px 3px #020617;
+}

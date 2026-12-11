@@ -87,7 +87,7 @@ export function VenueReservationsList({ venueProfileId }: VenueReservationsListP
     <section className="space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
       <header>
         <h2 className="text-xl font-bold text-white">
-          {isOwnerView ? 'Rezervace této herny' : 'Moje rezervace'}
+          {isOwnerView ? 'Nadcházející rezervace této herny' : 'Moje rezervace stolů'}
         </h2>
       </header>
 
@@ -110,7 +110,9 @@ export function VenueReservationsList({ venueProfileId }: VenueReservationsListP
               <li key={reservation.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <div>
                   {!isOwnerView && (
-                    <p className="font-semibold text-white">{venueProfile.name}</p>
+                    <p className="font-semibold text-white">
+                      {venueProfile.name} · {reservation.table.name}
+                    </p>
                   )}
                   {isOwnerView && (
                     <p className="font-semibold text-white">
@@ -126,6 +128,9 @@ export function VenueReservationsList({ venueProfileId }: VenueReservationsListP
                     {reservation.partySize} {getPartySizeLabel(reservation.partySize)} ·{' '}
                     {reservation.status === 'CONFIRMED' ? 'Potvrzená' : 'Zrušená'}
                   </p>
+                  {reservation.note && (
+                    <p className="mt-1 text-xs text-amber-200/90">Poznámka: {reservation.note}</p>
+                  )}
                 </div>
                 {canCancel && (
                   <button

@@ -5,6 +5,8 @@ import type {
   UpdateVenueProfileInput,
   VenueProfileListQuery,
 } from '../schemas/venues.schema.js';
+import { getEffectiveCoordinates, haversineDistanceKm } from './venue-location.service.js';
+import { isCompleteVenueProfile, type PublishableVenue, venueProfileOwnerSelect, venueProfileSelect } from './venue-profile.select.js';
 
 export class VenueProfileServiceError extends Error {
   constructor(
@@ -16,84 +18,19 @@ export class VenueProfileServiceError extends Error {
   }
 }
 
-export const venueProfileSelect = {
-  id: true,
-  name: true,
-  description: true,
-  address: true,
-  city: true,
-  contactEmail: true,
-  phone: true,
-  website: true,
-  timeZone: true,
-  status: true,
-  publishedAt: true,
-  createdAt: true,
-  updatedAt: true,
-  games: {
-    select: {
-      id: true,
-      gameId: true,
-      availableToPlay: true,
-      availableToRent: true,
-      copyCount: true,
-      game: {
-        select: {
-          id: true,
-          title: true,
-          imageUrl: true,
-          category: true,
-          minPlayers: true,
-          maxPlayers: true,
-          playTimeMinutes: true,
-        },
-      },
-    },
-    orderBy: { game: { title: 'asc' } },
-  },
-} satisfies Prisma.VenueProfileSelect;
-
-const venueProfileOwnerSelect = {
-  ...venueProfileSelect,
-  ownerId: true,
-} satisfies Prisma.VenueProfileSelect;
-
-type PublishableVenue = {
-  name: string;
-  address: string | null;
-  city: string | null;
-  games: Array<{ availableToPlay: boolean; availableToRent: boolean }>;
-};
-
-function isCompleteVenueProfile(profile: PublishableVenue): boolean {
-  return Boolean(
-    profile.name.trim() &&
-      profile.address?.trim() &&
-      profile.city?.trim() &&
-      profile.games.length > 0 &&
-      profile.games.some((game) => game.availableToPlay || game.availableToRent)
-  );
-}
-
 export async function createVenueProfile(input: CreateVenueProfileInput) {
   const owner = await prisma.user.findUnique({
     where: { id: input.ownerId },
     select: { id: true, isBanned: true },
   });
-
   if (!owner) {
     throw new VenueProfileServiceError('The selected owner was not found.', 404);
   }
-
   if (owner.isBanned) {
     throw new VenueProfileServiceError('A suspended user cannot own a venue profile.', 409);
   }
-
   return prisma.venueProfile.create({
-    data: {
-      name: input.name,
-      ownerId: input.ownerId,
-    },
+    data: { name: input.name, ownerId: input.ownerId },
     select: venueProfileOwnerSelect,
   });
 }
@@ -102,18 +39,57 @@ export async function listPublishedVenueProfiles(input: VenueProfileListQuery) {
   const where: Prisma.VenueProfileWhereInput = {
     status: 'PUBLISHED',
     ...(input.city ? { city: { contains: input.city, mode: 'insensitive' } } : {}),
+    ...(input.hasTables ? { tables: { some: { isActive: true } } } : {}),
+    ...(input.hasRentals ? { games: { some: { availableToRent: true } } } : {}),
     ...(input.search
       ? {
           OR: [
             { name: { contains: input.search, mode: 'insensitive' } },
             { description: { contains: input.search, mode: 'insensitive' } },
             { city: { contains: input.search, mode: 'insensitive' } },
+            { address: { contains: input.search, mode: 'insensitive' } },
+            { games: { some: { game: { title: { contains: input.search, mode: 'insensitive' } } } } },
           ],
         }
       : {}),
   };
 
-  const [venueProfiles, total] = await Promise.all([
+  const cityRowsPromise = prisma.venueProfile.findMany({
+    where: { status: 'PUBLISHED', city: { not: null } },
+    select: { city: true },
+    distinct: ['city'],
+    orderBy: { city: 'asc' },
+  });
+
+  if (input.lat !== undefined && input.lng !== undefined) {
+    const [allCandidates, cityRows] = await Promise.all([
+      prisma.venueProfile.findMany({
+        where,
+        select: venueProfileSelect,
+        orderBy: [{ publishedAt: 'desc' }, { name: 'asc' }],
+      }),
+      cityRowsPromise,
+    ]);
+
+    const filtered = allCandidates
+      .map((venue) => {
+        const coords = getEffectiveCoordinates(venue);
+        if (!coords) return null;
+        const distanceKm = haversineDistanceKm(input.lat!, input.lng!, coords.latitude, coords.longitude);
+        if (distanceKm > input.radiusKm) return null;
+        return { ...venue, distanceKm };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null)
+      .sort((a, b) => a.distanceKm - b.distanceKm || a.name.localeCompare(b.name, 'cs'));
+
+    return {
+      venueProfiles: filtered.slice(input.offset, input.offset + input.limit),
+      cities: cityRows.map((row) => row.city!).filter((city) => city.trim() !== ''),
+      pagination: { total: filtered.length, limit: input.limit, offset: input.offset },
+    };
+  }
+
+  const [venueProfiles, total, cityRows] = await Promise.all([
     prisma.venueProfile.findMany({
       where,
       select: venueProfileSelect,
@@ -122,10 +98,12 @@ export async function listPublishedVenueProfiles(input: VenueProfileListQuery) {
       take: input.limit,
     }),
     prisma.venueProfile.count({ where }),
+    cityRowsPromise,
   ]);
 
   return {
     venueProfiles,
+    cities: cityRows.map((row) => row.city!).filter((city) => city.trim() !== ''),
     pagination: { total, limit: input.limit, offset: input.offset },
   };
 }
@@ -150,9 +128,7 @@ export async function getPublishedVenueProfile(id: string) {
     where: { venueProfileId: id, status: 'BORROWED' },
     _count: { _all: true },
   });
-  const borrowedCountByGameId = new Map(
-    activeLoans.map(({ gameId, _count }) => [gameId, _count._all])
-  );
+  const borrowedCountByGameId = new Map(activeLoans.map(({ gameId, _count }) => [gameId, _count._all]));
 
   return {
     ...venueProfile,
@@ -170,23 +146,14 @@ export async function getOwnedVenueProfile(ownerId: string, id: string) {
     where: { id },
     select: venueProfileOwnerSelect,
   });
-
-  if (!venueProfile) {
-    throw new VenueProfileServiceError('Venue profile not found.', 404);
-  }
-
+  if (!venueProfile) throw new VenueProfileServiceError('Venue profile not found.', 404);
   if (venueProfile.ownerId !== ownerId) {
     throw new VenueProfileServiceError('Only the assigned owner can manage this venue profile.', 403);
   }
-
   return venueProfile;
 }
 
-export async function updateOwnedVenueProfile(
-  ownerId: string,
-  id: string,
-  input: UpdateVenueProfileInput
-) {
+export async function updateOwnedVenueProfile(ownerId: string, id: string, input: UpdateVenueProfileInput) {
   const currentProfile = await getOwnedVenueProfile(ownerId, id);
   const games = input.games;
 
@@ -195,7 +162,6 @@ export async function updateOwnedVenueProfile(
       where: { id: { in: games.map((game) => game.gameId) } },
       select: { id: true },
     });
-
     if (existingGames.length !== games.length) {
       throw new VenueProfileServiceError('One or more selected games were not found.', 400);
     }
@@ -205,19 +171,10 @@ export async function updateOwnedVenueProfile(
     name: input.name ?? currentProfile.name,
     address: input.address === undefined ? currentProfile.address : input.address,
     city: input.city === undefined ? currentProfile.city : input.city,
-    games:
-      games ??
-      currentProfile.games.map((game) => ({
-        availableToPlay: game.availableToPlay,
-        availableToRent: game.availableToRent,
-      })),
+    games: games ?? currentProfile.games.map((g) => ({ availableToPlay: g.availableToPlay, availableToRent: g.availableToRent })),
   };
-
   if (currentProfile.status === 'PUBLISHED' && !isCompleteVenueProfile(nextProfile)) {
-    throw new VenueProfileServiceError(
-      'A published venue must keep its address, city, and at least one available game.',
-      409
-    );
+    throw new VenueProfileServiceError('A published venue must keep its address, city, and at least one available game.', 409);
   }
 
   const data: Prisma.VenueProfileUpdateInput = {};
@@ -225,6 +182,8 @@ export async function updateOwnedVenueProfile(
   if (input.description !== undefined) data.description = input.description;
   if (input.address !== undefined) data.address = input.address;
   if (input.city !== undefined) data.city = input.city;
+  if (input.latitude !== undefined) data.latitude = input.latitude;
+  if (input.longitude !== undefined) data.longitude = input.longitude;
   if (input.contactEmail !== undefined) data.contactEmail = input.contactEmail;
   if (input.phone !== undefined) data.phone = input.phone;
   if (input.website !== undefined) data.website = input.website;
@@ -241,62 +200,37 @@ export async function updateOwnedVenueProfile(
   }
 
   return prisma.$transaction(async (transaction) => {
-    await transaction.$queryRaw<Array<{ id: string }>>`
-      SELECT "id" FROM "venue_profiles" WHERE "id" = ${id} FOR UPDATE
-    `;
-
+    await transaction.$queryRaw<Array<{ id: string }>>`SELECT "id" FROM "venue_profiles" WHERE "id" = ${id} FOR UPDATE`;
     if (games !== undefined) {
       const activeLoans = await transaction.venueGameLoan.groupBy({
         by: ['gameId'],
         where: { venueProfileId: id, status: 'BORROWED' },
         _count: { _all: true },
       });
-      const activeLoanCountByGameId = new Map(
-        activeLoans.map(({ gameId, _count }) => [gameId, _count._all])
-      );
+      const activeLoanCountByGameId = new Map(activeLoans.map(({ gameId, _count }) => [gameId, _count._all]));
       const nextGameIds = new Set(games.map(({ gameId }) => gameId));
-
       for (const [gameId, activeLoanCount] of activeLoanCountByGameId) {
         if (!nextGameIds.has(gameId)) {
-          throw new VenueProfileServiceError(
-            'A game with active loans cannot be removed from the venue.',
-            409
-          );
+          throw new VenueProfileServiceError('A game with active loans cannot be removed from the venue.', 409);
         }
         const nextGame = games.find((game) => game.gameId === gameId);
         if (nextGame && nextGame.copyCount < activeLoanCount) {
-          throw new VenueProfileServiceError(
-            'The number of copies cannot be lower than the number currently borrowed.',
-            409
-          );
+          throw new VenueProfileServiceError('The number of copies cannot be lower than the number currently borrowed.', 409);
         }
       }
     }
-
-    return transaction.venueProfile.update({
-      where: { id },
-      data,
-      select: venueProfileOwnerSelect,
-    });
+    return transaction.venueProfile.update({ where: { id }, data, select: venueProfileOwnerSelect });
   });
 }
 
 export async function publishOwnedVenueProfile(ownerId: string, id: string) {
   const venueProfile = await getOwnedVenueProfile(ownerId, id);
-
   if (!isCompleteVenueProfile(venueProfile)) {
-    throw new VenueProfileServiceError(
-      'Add an address, city, and at least one available game before publishing.',
-      409
-    );
+    throw new VenueProfileServiceError('Add an address, city, and at least one available game before publishing.', 409);
   }
-
   return prisma.venueProfile.update({
     where: { id },
-    data: {
-      status: 'PUBLISHED',
-      publishedAt: venueProfile.publishedAt ?? new Date(),
-    },
+    data: { status: 'PUBLISHED', publishedAt: venueProfile.publishedAt ?? new Date() },
     select: venueProfileOwnerSelect,
   });
 }

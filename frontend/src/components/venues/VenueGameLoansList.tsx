@@ -38,7 +38,7 @@ export function VenueGameLoansList({
       .then(({ loans: venueGameLoans }) => {
         if (!isCancelled) setLoans(venueGameLoans)
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (!isCancelled) {
           setErrorMessage('Výpůjčky se nepodařilo načíst. Zkuste to prosím znovu.')
         }
@@ -62,7 +62,7 @@ export function VenueGameLoansList({
     } catch (error: unknown) {
       setErrorMessage(
         error instanceof ApiError && error.status === 409
-          ? 'Výpůjčka už byla změněna. Obnovte profil herny a zkuste to znovu.'
+          ? 'Výpůjčka už byla změněna. Obnovte stránku a zkuste to znovu.'
           : 'Vrácení hry se nepodařilo zaznamenat. Zkuste to prosím znovu.'
       )
     } finally {
@@ -80,7 +80,7 @@ export function VenueGameLoansList({
     >
       <header>
         <h2 className="text-xl font-bold text-white">
-          {isOwnerView ? 'Vypůjčené hry této herny' : 'Moje výpůjčky'}
+          {isOwnerView ? 'Vypůjčené hry této herny' : 'Moje výpůjčky her'}
         </h2>
       </header>
 
@@ -98,20 +98,29 @@ export function VenueGameLoansList({
       ) : (
         <ul className="divide-y divide-slate-800">
           {loans.map((loan) => (
-            <li key={loan.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <li
+              key={loan.id}
+              className={`flex flex-wrap items-center justify-between gap-3 py-3 ${
+                loan.isOverdue ? 'rounded-xl bg-rose-500/5 px-3 -mx-3' : ''
+              }`}
+            >
               <div>
-                <p className="font-semibold text-white">{loan.game.title}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-semibold text-white">{loan.game.title}</p>
+                  {loan.isOverdue && (
+                    <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-bold text-rose-300">
+                      Po termínu
+                    </span>
+                  )}
+                </div>
                 <p className="text-sm text-slate-300">
-                  {isOwnerView
-                    ? `Vypůjčil(a): ${loan.user.username}`
-                    : loan.venueProfile.name}
+                  {isOwnerView ? `Vypůjčil(a): ${loan.user.username}` : loan.venueProfile.name}
                 </p>
                 <p className="text-xs text-slate-400">
                   Vypůjčeno {formatLoanDate(loan.borrowedAt, loan.venueProfile.timeZone)} ·{' '}
                   {loan.status === 'RETURNED'
                     ? `Vráceno ${loan.returnedAt ? formatLoanDate(loan.returnedAt, loan.venueProfile.timeZone) : ''}`
                     : `Vrátit do ${formatLoanDate(loan.dueAt, loan.venueProfile.timeZone)}`}
-                  {loan.isOverdue && ' · Po termínu'}
                 </p>
               </div>
               {isOwnerView && loan.status === 'BORROWED' && (

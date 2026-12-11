@@ -27,7 +27,14 @@ import {
   updateVenueBookingSettings,
   updateVenueProfile,
 } from '../controllers/venues.controller.js';
-import { authenticate } from '../middlewares/auth.js';
+import {
+  deleteVenueTable,
+  geocodeVenues,
+  getVenueAvailabilityCalendar,
+  getVenueDailySchedule,
+  getVenueManageOverview,
+} from '../controllers/venue-calendar.controller.js';
+import { authenticate, optionalAuthenticate } from '../middlewares/auth.js';
 import { validate } from '../middlewares/validate.js';
 import {
   inviteVenueEmployeeSchema,
@@ -38,7 +45,9 @@ import {
   updateVenueBookingSettingsSchema,
   updateVenueTableSchema,
   venueEmployeeParamsSchema,
+  venueAvailabilityCalendarQuerySchema,
   venueAvailabilityQuerySchema,
+  venueGeocodeQuerySchema,
   venueInvitationParamsSchema,
   venueGameLoanParamsSchema,
   venueProfileIdParamsSchema,
@@ -46,7 +55,6 @@ import {
   venueReservationIdParamsSchema,
   venueReservationParamsSchema,
   venueReservationsListQuerySchema,
-  venueStatisticsQuerySchema,
   venueTableParamsSchema,
 } from '../schemas/venues.schema.js';
 
@@ -81,6 +89,7 @@ const router = Router();
  *         description: Paginated published venue profiles
  */
 router.get('/', validate({ query: venueProfileListQuerySchema }), getVenueProfiles);
+router.get('/geocode', validate({ query: venueGeocodeQuerySchema }), geocodeVenues);
 
 /**
  * @openapi
@@ -483,6 +492,30 @@ router.patch(
   validate({ params: venueTableParamsSchema, body: updateVenueTableSchema }),
   setVenueTableActive
 );
+router.delete(
+  '/:id/tables/:tableId',
+  authenticate,
+  validate({ params: venueTableParamsSchema }),
+  deleteVenueTable
+);
+
+router.get(
+  '/:id/availability/calendar',
+  validate({ params: venueProfileIdParamsSchema, query: venueAvailabilityCalendarQuerySchema }),
+  getVenueAvailabilityCalendar
+);
+router.get(
+  '/:id/manage',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema }),
+  getVenueManageOverview
+);
+router.get(
+  '/:id/schedule',
+  authenticate,
+  validate({ params: venueProfileIdParamsSchema, query: venueScheduleQuerySchema }),
+  getVenueDailySchedule
+);
 
 /**
  * @openapi
@@ -787,7 +820,7 @@ router.delete(
  *       404:
  *         description: Venue profile not found or not published
  */
-router.get('/:id', validate({ params: venueProfileIdParamsSchema }), getVenueProfile);
+router.get('/:id', optionalAuthenticate, validate({ params: venueProfileIdParamsSchema }), getVenueProfile);
 
 /**
  * @openapi

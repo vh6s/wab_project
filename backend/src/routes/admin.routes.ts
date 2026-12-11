@@ -12,7 +12,15 @@ import { authenticate, requireRole } from '../middlewares/auth.js';
 import { reviewPluginSchema, adminUpdatePluginSchema } from '../schemas/plugins.schema.js';
 import { adminBanUserSchema, adminUpdateUserRoleSchema } from '../schemas/admin.schema.js';
 import { createVenueProfile } from '../controllers/venues.controller.js';
-import { createVenueProfileSchema } from '../schemas/venues.schema.js';
+import {
+  adminGetVenueProfiles,
+  adminUpdateVenueProfile,
+} from '../controllers/venue-calendar.controller.js';
+import {
+  adminUpdateVenueProfileSchema,
+  createVenueProfileSchema,
+  venueProfileIdParamsSchema,
+} from '../schemas/venues.schema.js';
 
 const router = Router();
 
@@ -226,7 +234,13 @@ router.delete('/users/:id', adminDeleteUser);
  *       403:
  *         description: Administrator role required
  */
+router.get('/venues', adminGetVenueProfiles);
 router.post('/venues', validate({ body: createVenueProfileSchema }), createVenueProfile);
+router.patch(
+  '/venues/:id',
+  validate({ params: venueProfileIdParamsSchema, body: adminUpdateVenueProfileSchema }),
+  adminUpdateVenueProfile
+);
 
 /* ==========================================================================
    PLUGIN APPROVAL QUEUE

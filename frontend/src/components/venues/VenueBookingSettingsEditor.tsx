@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { ApiError, api } from '../../lib/api'
 import type { VenueBookingSettings } from '../../types/venue'
 import { VenueOpeningHoursEditor } from './VenueOpeningHoursEditor'
-import { VenueReservationsList } from './VenueReservationsList'
 import { VenueTablesEditor } from './VenueTablesEditor'
 
 interface VenueBookingSettingsEditorProps {
@@ -44,11 +43,11 @@ export function VenueBookingSettingsEditor({
   }, [venueProfileId])
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
       <header>
-        <h2 className="text-xl font-bold text-white">Rezervace stolů</h2>
+        <h2 className="text-xl font-bold text-white">Otevírací doba a stoly</h2>
         <p className="mt-1 text-sm text-slate-400">
-          Přidejte stoly, nastavte jejich kapacitu a určete, kdy je herna otevřená.
+          Nastavte týdenní provozní hodiny a spravujte stoly dostupné v rezervačním kalendáři.
         </p>
       </header>
       {errorMessage && (
@@ -66,7 +65,6 @@ export function VenueBookingSettingsEditor({
             venueProfileId={venueProfileId}
             initialTables={settings.tables}
           />
-          <VenueReservationsList venueProfileId={venueProfileId} />
         </>
       ) : null}
     </section>

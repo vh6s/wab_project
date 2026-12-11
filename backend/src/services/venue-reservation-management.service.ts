@@ -1,7 +1,8 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import type { VenueReservationsListQuery } from '../schemas/venues.schema.js';
-import { VenueProfileServiceError, getOwnedVenueProfile } from './venues.service.js';
+import { VenueProfileServiceError } from './venues.service.js';
+import { getManageableVenueAccess } from './venue-access.service.js';
 import { venueReservationSelect } from './venue-reservation.select.js';
 
 export async function listMyVenueReservations(
@@ -25,11 +26,11 @@ export async function listMyVenueReservations(
 }
 
 export async function listVenueReservations(
-  ownerId: string,
+  actorId: string,
   venueProfileId: string,
   pagination: VenueReservationsListQuery
 ) {
-  await getOwnedVenueProfile(ownerId, venueProfileId);
+  await getManageableVenueAccess(actorId, venueProfileId);
   const where: Prisma.VenueReservationWhereInput = {
     table: { venueProfileId },
     startAt: { gte: new Date() },
@@ -56,7 +57,7 @@ async function cancelReservation(
   venueProfileId?: string
 ): Promise<void> {
   if (venueProfileId) {
-    await getOwnedVenueProfile(actorId, venueProfileId);
+    await getManageableVenueAccess(actorId, venueProfileId);
   }
 
   const reservation = await prisma.venueReservation.findUnique({

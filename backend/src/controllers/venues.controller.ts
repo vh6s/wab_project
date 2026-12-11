@@ -7,6 +7,7 @@ import type {
   InviteVenueEmployeeInput,
   UpdateVenueProfileInput,
   UpdateVenueBookingSettingsInput,
+  UpdateVenueTableInput,
 } from '../schemas/venues.schema.js';
 import {
   venueAvailabilityQuerySchema,
@@ -14,6 +15,7 @@ import {
   venueReservationsListQuerySchema,
   venueStatisticsQuerySchema,
 } from '../schemas/venues.schema.js';
+import * as venueAccessService from '../services/venue-access.service.js';
 import * as venueEmployeesService from '../services/venue-employees.service.js';
 import * as venueGameLoansService from '../services/venue-game-loans.service.js';
 import * as venueAvailabilityService from '../services/venue-availability.service.js';
@@ -62,7 +64,8 @@ export async function getVenueProfile(
     res.status(404).json({ error: 'Venue profile not found.' });
     return;
   }
-  res.json({ venueProfile });
+  const viewerAccess = await venueAccessService.getViewerVenueAccess(req.user?.id, req.params.id);
+  res.json({ venueProfile, viewerAccess });
 }
 
 export async function updateVenueProfile(
@@ -206,15 +209,15 @@ export async function createVenueTable(
 }
 
 export async function setVenueTableActive(
-  req: Request<{ id: string; tableId: string }, {}, { isActive: boolean }>,
+  req: Request<{ id: string; tableId: string }, {}, UpdateVenueTableInput>,
   res: Response
 ): Promise<void> {
   try {
-    const table = await venueBookingSettingsService.setVenueTableActive(
+    const table = await venueBookingSettingsService.updateVenueTable(
       req.user!.id,
       req.params.id,
       req.params.tableId,
-      req.body.isActive
+      req.body
     );
     res.json({ table });
   } catch (error: unknown) {

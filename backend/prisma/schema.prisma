@@ -129,6 +129,8 @@ model VenueProfile {
   description  String?
   address      String?
   city         String?
+  latitude     Float?
+  longitude    Float?
   contactEmail String?
   phone        String?
   website      String?
@@ -261,6 +263,7 @@ model VenueReservation {
   startAt      DateTime
   endAt        DateTime
   partySize    Int
+  note         String?
   status       VenueReservationStatus @default(CONFIRMED)
   createdAt    DateTime               @default(now())
   updatedAt    DateTime               @updatedAt

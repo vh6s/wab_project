@@ -116,6 +116,7 @@ export async function createVenueReservation(
         startAt,
         endAt,
         partySize: input.partySize,
+        note: input.note ?? null,
         status: 'CONFIRMED',
       },
       select: venueReservationSelect,

@@ -5,6 +5,7 @@ export const venueReservationSelect = {
   startAt: true,
   endAt: true,
   partySize: true,
+  note: true,
   status: true,
   table: {
     select: {
