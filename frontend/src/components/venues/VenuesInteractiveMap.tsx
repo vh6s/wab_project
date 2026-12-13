@@ -33,8 +33,15 @@ type MapStatus = 'loading' | 'ready' | 'error'
 function createVenueMarkerElement(
   venueName: string,
   isSelected: boolean,
-  isApproximate: boolean
-): HTMLButtonElement {
+  isApproximate: boolean,
+  onClick: () => void
+): HTMLDivElement {
+  // Keep the outer wrapper free of CSS transforms/transitions because MapLibre
+  // positions markers by updating `transform` on this root element directly.
+  const wrapper = document.createElement('div')
+  wrapper.className = 'flex items-center justify-center'
+  wrapper.style.zIndex = isSelected ? '2' : '1'
+
   const button = document.createElement('button')
   button.type = 'button'
   button.className = [
@@ -44,15 +51,19 @@ function createVenueMarkerElement(
       : 'h-7 w-7 border-amber-400 bg-slate-900 text-amber-400',
     isApproximate ? 'border-dashed' : '',
   ].join(' ')
-  button.style.zIndex = isSelected ? '2' : '1'
   button.setAttribute('aria-label', `${venueName}${isApproximate ? ', přibližná poloha' : ''}`)
   button.setAttribute('aria-pressed', String(isSelected))
+  button.addEventListener('click', (event) => {
+    event.stopPropagation()
+    onClick()
+  })
 
   const dot = document.createElement('span')
   dot.className = 'h-2.5 w-2.5 rounded-full bg-current'
   dot.setAttribute('aria-hidden', 'true')
   button.append(dot)
-  return button
+  wrapper.append(button)
+  return wrapper
 }
 
 function createUserMarkerElement(): HTMLDivElement {
@@ -178,9 +189,9 @@ export function VenuesInteractiveMap({
       const element = createVenueMarkerElement(
         venue.name,
         venue.id === selectedVenueId,
-        coords.isApproximate
+        coords.isApproximate,
+        () => onSelectVenueRef.current(venue.id)
       )
-      element.addEventListener('click', () => onSelectVenueRef.current(venue.id))
       const marker = new Marker({ element })
         .setLngLat(toMapLngLat(coords.latitude, coords.longitude))
         .addTo(map)
