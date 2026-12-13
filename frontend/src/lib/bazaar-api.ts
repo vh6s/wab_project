@@ -3,6 +3,7 @@ import type {
   BazaarFilters,
   BazaarListResponse,
   BazaarListing,
+  CreateBazaarListingPayload,
   ListingStatus,
 } from '../types/bazaar'
 
@@ -23,6 +24,12 @@ export function fetchListings(filters: BazaarFilters, offset: number): Promise<B
 export async function fetchListing(listingId: string): Promise<BazaarListing> {
   const data = await api.get<{ listing: BazaarListing }>(`/bazaar/${listingId}`)
   return data.listing
+}
+
+export function createListing(
+  payload: CreateBazaarListingPayload
+): Promise<{ listing: BazaarListing }> {
+  return api.post<{ listing: BazaarListing }>('/bazaar', payload)
 }
 
 export async function setListingStatus(
