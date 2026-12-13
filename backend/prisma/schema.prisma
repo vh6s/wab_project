@@ -48,6 +48,7 @@ model User {
   venueProfileMemberships  VenueProfileEmployee[]
   venueReservations        VenueReservation[]
   venueGameLoans           VenueGameLoan[]
+  notifications            Notification[]
 
   @@map("users")
 }
@@ -147,10 +148,32 @@ model VenueProfile {
   employees    VenueProfileEmployee[]
   tables       VenueTable[]
   openingHours VenueOpeningHours[]
+  notifications Notification[]
 
   @@index([status, city])
   @@index([ownerId])
   @@map("venue_profiles")
+}
+
+enum NotificationType {
+  VENUE_OWNER_INVITED
+}
+
+model Notification {
+  id              String           @id @default(uuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type            NotificationType
+  title           String
+  message         String
+  venueProfileId  String
+  venueProfile    VenueProfile     @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  readAt          DateTime?
+  createdAt       DateTime         @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
 }
 
 /// Games offered by a venue, including whether guests can play or rent them.

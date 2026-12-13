@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
 import { usePwa } from '../context/PwaContext'
 import { UserProfileMenu } from './UserProfileMenu'
+import { NotificationBell } from './NotificationBell'
 import { NavbarMobileDrawer, type NavbarLinkItem } from './NavbarMobileDrawer'
 import {
   DiceIcon,
@@ -80,43 +81,43 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2 shrink-0">
-          {canInstall && !isStandalone && (
-            <button
-              type="button"
-              onClick={() => void promptInstall()}
-              title="Nainstalovat aplikaci"
-              className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition-colors"
-            >
-              <DownloadIcon className="h-3.5 w-3.5" />
-              <span>Nainstalovat</span>
-            </button>
-          )}
-          {isLoading ? (
-            <div className="h-9 w-24 animate-pulse rounded-xl bg-slate-800" />
-          ) : isAuthenticated && user ? (
-            <UserProfileMenu user={user} onLogout={logout} />
-          ) : (
-            <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden md:flex items-center gap-2">
+            {canInstall && !isStandalone && (
               <button
                 type="button"
-                onClick={() => void login()}
-                className="rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors"
+                onClick={() => void promptInstall()}
+                title="Nainstalovat aplikaci"
+                className="hidden xl:inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/20 transition-colors"
               >
-                Přihlášení
+                <DownloadIcon className="h-3.5 w-3.5" />
+                <span>Nainstalovat</span>
               </button>
-              <button
-                type="button"
-                onClick={() => void register()}
-                className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
-              >
-                Registrace
-              </button>
-            </div>
-          )}
-        </div>
+            )}
+            {isLoading ? (
+              <div className="h-9 w-24 animate-pulse rounded-xl bg-slate-800" />
+            ) : isAuthenticated && user ? (
+              <UserProfileMenu user={user} onLogout={logout} />
+            ) : (
+              <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => void login()}
+                  className="rounded-xl px-3.5 py-2 text-sm font-semibold text-slate-200 hover:bg-slate-900 hover:text-white transition-colors"
+                >
+                  Přihlášení
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void register()}
+                  className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                >
+                  Registrace
+                </button>
+              </div>
+            )}
+          </div>
 
-        <div className="flex lg:hidden items-center gap-2">
           {!isLoading && isAuthenticated && user && (
             <Link
               to="/profile"
@@ -135,15 +136,18 @@ export function Navbar() {
               )}
             </Link>
           )}
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((open) => !open)}
-            aria-expanded={mobileMenuOpen}
-            aria-label={mobileMenuOpen ? 'Zavřít hlavní menu' : 'Otevřít hlavní menu'}
-            className="rounded-xl border border-slate-700 bg-slate-900 p-2.5 text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
-          >
-            {mobileMenuOpen ? <XIcon className="h-6 w-6" /> : <MenuIcon className="h-6 w-6" />}
-          </button>
+          {!isLoading && isAuthenticated && user && <NotificationBell />}
+          <div className="flex lg:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Zavřít hlavní menu' : 'Otevřít hlavní menu'}
+              className="rounded-xl border border-slate-700 bg-slate-900 p-2.5 text-slate-200 hover:bg-slate-800 hover:text-white transition-colors"
+            >
+              {mobileMenuOpen ? <XIcon className="h-6 w-6" /> : <MenuIcon className="h-6 w-6" />}
+            </button>
+          </div>
         </div>
       </div>
 

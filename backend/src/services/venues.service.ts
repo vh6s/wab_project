@@ -29,9 +29,21 @@ export async function createVenueProfile(input: CreateVenueProfileInput) {
   if (owner.isBanned) {
     throw new VenueProfileServiceError('A suspended user cannot own a venue profile.', 409);
   }
-  return prisma.venueProfile.create({
-    data: { name: input.name, ownerId: input.ownerId },
-    select: venueProfileOwnerSelect,
+  return prisma.$transaction(async (transaction) => {
+    const venueProfile = await transaction.venueProfile.create({
+      data: { name: input.name, ownerId: input.ownerId },
+      select: venueProfileOwnerSelect,
+    });
+    await transaction.notification.create({
+      data: {
+        userId: input.ownerId,
+        type: 'VENUE_OWNER_INVITED',
+        title: 'Nová herna k nastavení',
+        message: `Byla vám přiřazena nová herna „${input.name}“. Doplňte její profil.`,
+        venueProfileId: venueProfile.id,
+      },
+    });
+    return venueProfile;
   });
 }
 

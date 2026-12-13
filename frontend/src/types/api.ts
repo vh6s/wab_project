@@ -9,6 +9,16 @@ export interface User {
   updatedAt: string
 }
 
+export interface AppNotification {
+  id: string
+  type: 'VENUE_OWNER_INVITED'
+  title: string
+  message: string
+  venueProfileId: string
+  readAt: string | null
+  createdAt: string
+}
+
 export interface Game {
   id: string
   bggId?: number | null
