@@ -95,6 +95,7 @@ export function setupSocketIO(server: HTTPServer): SocketIOServer {
     const socket = rawSocket as AuthenticatedSocket;
     const user = socket.data.user;
 
+    socket.join(`user:${user.id}`);
     console.log(`🔌 [Socket.io] User connected: ${user.email} (Socket ID: ${socket.id})`);
 
     // 1. Join a game session room

@@ -1,17 +1,52 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { io } from 'socket.io-client'
 import { api } from '../lib/api'
-import type { AppNotification } from '../types/api'
-import { BellIcon } from './icons'
+import type { AppNotification, AppNotificationType } from '../types/api'
+import {
+  BellIcon,
+  ShoppingBagIcon,
+  StoreIcon,
+  SwordsIcon,
+  TrophyIcon,
+  UsersIcon,
+} from './icons'
 
 interface NotificationListResponse {
   notifications: AppNotification[]
   unreadCount: number
 }
 
+function getSocketUrl(): string {
+  return typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+    ? window.location.origin
+    : 'http://localhost:4000'
+}
+
+function NotificationTypeIcon({ type }: { type: AppNotificationType }) {
+  const iconClass = 'h-4 w-4'
+  switch (type) {
+    case 'BAZAAR_MESSAGE_RECEIVED':
+      return <ShoppingBagIcon aria-hidden="true" className={iconClass} />
+    case 'VENUE_OWNER_INVITED':
+    case 'VENUE_EMPLOYEE_INVITED':
+    case 'VENUE_RESERVATION_CANCELLED':
+      return <StoreIcon aria-hidden="true" className={iconClass} />
+    case 'TOURNAMENT_STARTED':
+    case 'GROUP_TOURNAMENT_CREATED':
+      return <TrophyIcon aria-hidden="true" className={iconClass} />
+    case 'SESSION_PLAYER_JOINED':
+      return <SwordsIcon aria-hidden="true" className={iconClass} />
+    case 'GROUP_SESSION_CREATED':
+    default:
+      return <UsersIcon aria-hidden="true" className={iconClass} />
+  }
+}
+
 export function NotificationBell() {
   const [isOpen, setIsOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [isMarkingAll, setIsMarkingAll] = useState(false)
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -35,7 +70,30 @@ export function NotificationBell() {
   useEffect(() => {
     void loadNotifications(true)
     const intervalId = window.setInterval(() => void loadNotifications(false), 30_000)
-    return () => window.clearInterval(intervalId)
+
+    const token = api.getToken()
+    const socket = token
+      ? io(getSocketUrl(), {
+          auth: (callback) => callback({ token: api.getToken() }),
+          transports: ['websocket', 'polling'],
+          reconnectionAttempts: 5,
+        })
+      : null
+
+    socket?.on('notification:new', (incoming: AppNotification) => {
+      setNotifications((current) => {
+        if (current.some((item) => item.id === incoming.id)) return current
+        return [incoming, ...current].slice(0, 25)
+      })
+      if (!incoming.readAt) {
+        setUnreadCount((count) => count + 1)
+      }
+    })
+
+    return () => {
+      window.clearInterval(intervalId)
+      socket?.disconnect()
+    }
   }, [loadNotifications])
 
   useEffect(() => {
@@ -58,6 +116,24 @@ export function NotificationBell() {
     }
   }, [isOpen])
 
+  const handleMarkAllRead = async () => {
+    if (unreadCount === 0 || isMarkingAll) return
+    setIsMarkingAll(true)
+    try {
+      await api.patch<{ updatedCount: number }>('/notifications/read-all')
+      const now = new Date().toISOString()
+      setNotifications((current) =>
+        current.map((item) => (item.readAt ? item : { ...item, readAt: now }))
+      )
+      setUnreadCount(0)
+      setErrorMessage(null)
+    } catch {
+      setErrorMessage('Upozornění se nepodařilo označit jako přečtená. Zkuste to prosím znovu.')
+    } finally {
+      setIsMarkingAll(false)
+    }
+  }
+
   const handleOpenNotification = async (notification: AppNotification) => {
     try {
       if (!notification.readAt) {
@@ -65,17 +141,35 @@ export function NotificationBell() {
           `/notifications/${notification.id}/read`
         )
         setNotifications((current) =>
-          current.map((item) => item.id === notification.id ? result.notification : item)
+          current.map((item) => (item.id === notification.id ? result.notification : item))
         )
         setUnreadCount((current) => Math.max(0, current - 1))
       }
       setIsOpen(false)
-      if (notification.type === 'GROUP_SESSION_CREATED' && notification.sessionId) {
+
+      if (notification.type === 'BAZAAR_MESSAGE_RECEIVED' && notification.bazaarListingId) {
+        await navigate({
+          to: '/market/$listingId',
+          params: { listingId: notification.bazaarListingId },
+        })
+      } else if (notification.type === 'VENUE_EMPLOYEE_INVITED') {
+        await navigate({ to: '/venues/manage' })
+      } else if (notification.type === 'VENUE_RESERVATION_CANCELLED') {
+        await navigate({ to: '/venues/loans' })
+      } else if (
+        (notification.type === 'GROUP_SESSION_CREATED' ||
+          notification.type === 'SESSION_PLAYER_JOINED') &&
+        notification.sessionId
+      ) {
         await navigate({
           to: '/sessions/$sessionId',
           params: { sessionId: notification.sessionId },
         })
-      } else if (notification.type === 'GROUP_TOURNAMENT_CREATED' && notification.tournamentId) {
+      } else if (
+        (notification.type === 'GROUP_TOURNAMENT_CREATED' ||
+          notification.type === 'TOURNAMENT_STARTED') &&
+        notification.tournamentId
+      ) {
         await navigate({
           to: '/tournaments/$tournamentId',
           params: { tournamentId: notification.tournamentId },
@@ -121,11 +215,21 @@ export function NotificationBell() {
         <section
           id="navbar-notifications"
           aria-label="Upozornění"
-          className="absolute right-0 z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
+          className="absolute right-0 z-50 mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
         >
-          <h2 className="border-b border-slate-800 px-4 py-3 text-sm font-bold text-white">
-            Upozornění
-          </h2>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-800 px-4 py-3">
+            <h2 className="text-sm font-bold text-white">Upozornění</h2>
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                disabled={isMarkingAll}
+                onClick={() => void handleMarkAllRead()}
+                className="text-xs font-semibold text-amber-400 transition-colors hover:text-amber-300 disabled:opacity-50"
+              >
+                {isMarkingAll ? 'Označuji…' : 'Označit vše'}
+              </button>
+            )}
+          </div>
           {errorMessage && (
             <p role="alert" className="px-4 py-3 text-sm text-rose-300">
               {errorMessage}
@@ -147,14 +251,25 @@ export function NotificationBell() {
                     className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-900"
                   >
                     <span
-                      aria-hidden="true"
-                      className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${
-                        notification.readAt ? 'bg-slate-700' : 'bg-amber-400'
+                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border ${
+                        notification.readAt
+                          ? 'border-slate-800 bg-slate-900 text-slate-500'
+                          : 'border-amber-500/30 bg-amber-500/10 text-amber-400'
                       }`}
-                    />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-slate-100">
-                        {notification.title}
+                    >
+                      <NotificationTypeIcon type={notification.type} />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-slate-100">
+                          {notification.title}
+                        </span>
+                        {!notification.readAt && (
+                          <span
+                            aria-hidden="true"
+                            className="h-2 w-2 shrink-0 rounded-full bg-amber-400"
+                          />
+                        )}
                       </span>
                       <span className="mt-0.5 block text-xs leading-relaxed text-slate-400">
                         {notification.message}

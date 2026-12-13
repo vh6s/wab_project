@@ -1,6 +1,7 @@
 import type { GroupVisibility } from '@prisma/client';
 import { prisma } from '../db.js';
 import { getIO } from '../realtime/socket.js';
+import { createNotifications } from './notifications.service.js';
 
 export const groupBadgeSelect = {
   id: true,
@@ -228,16 +229,16 @@ export async function announceGroupSessionCreated(params: {
   getIO()?.to(`group:${groupId}`).emit('group:chat:newMessage', chatMessage);
 
   if (otherMembers.length > 0) {
-    await prisma.notification.createMany({
-      data: otherMembers.map((member) => ({
+    await createNotifications(
+      otherMembers.map((member) => ({
         userId: member.userId,
         type: 'GROUP_SESSION_CREATED' as const,
         title: `Nový herní stůl ve skupině ${groupName}`,
         message: content,
         groupId,
         sessionId,
-      })),
-    });
+      }))
+    );
   }
 }
 
@@ -286,15 +287,15 @@ export async function announceGroupTournamentCreated(params: {
   getIO()?.to(`group:${groupId}`).emit('group:chat:newMessage', chatMessage);
 
   if (otherMembers.length > 0) {
-    await prisma.notification.createMany({
-      data: otherMembers.map((member) => ({
+    await createNotifications(
+      otherMembers.map((member) => ({
         userId: member.userId,
         type: 'GROUP_TOURNAMENT_CREATED' as const,
         title: `Nový turnaj ve skupině ${groupName}`,
         message: content,
         groupId,
         tournamentId,
-      })),
-    });
+      }))
+    );
   }
 }

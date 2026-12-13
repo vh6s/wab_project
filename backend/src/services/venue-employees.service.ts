@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import type { InviteVenueEmployeeInput } from '../schemas/venues.schema.js';
 import { VenueProfileServiceError, getOwnedVenueProfile } from './venues.service.js';
+import { createNotification } from './notifications.service.js';
 
 const venueEmployeeSelect = {
   id: true,
@@ -22,7 +23,7 @@ export async function inviteVenueEmployee(
   venueProfileId: string,
   input: InviteVenueEmployeeInput
 ) {
-  await getOwnedVenueProfile(ownerId, venueProfileId);
+  const venueProfile = await getOwnedVenueProfile(ownerId, venueProfileId);
 
   const user = await prisma.user.findFirst({
     where: { email: { equals: input.email, mode: 'insensitive' } },
@@ -48,10 +49,20 @@ export async function inviteVenueEmployee(
   }
 
   try {
-    return await prisma.venueProfileEmployee.create({
+    const invited = await prisma.venueProfileEmployee.create({
       data: { venueProfileId, userId: user.id },
       select: venueEmployeeSelect,
     });
+
+    await createNotification({
+      userId: user.id,
+      type: 'VENUE_EMPLOYEE_INVITED',
+      title: 'Pozvánka do týmu herny',
+      message: `Byli jste pozváni jako obsluha do herny „${venueProfile.name}“. Pozvánku můžete přijmout ve správě heren.`,
+      venueProfileId,
+    });
+
+    return invited;
   } catch (error: unknown) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
       throw new VenueProfileServiceError(

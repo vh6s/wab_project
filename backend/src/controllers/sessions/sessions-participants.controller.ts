@@ -8,6 +8,7 @@ import {
   checkGroupEventAccess,
   groupBadgeSelect,
 } from '../../services/group-activities.service.js';
+import { createNotification } from '../../services/notifications.service.js';
 
 /**
  * Type guard verifying an entry inside `turnOrder` matches `SessionTurnParticipant`.
@@ -194,6 +195,16 @@ export async function joinSession(req: Request, res: Response): Promise<void> {
     participant,
     timestamp: new Date().toISOString(),
   });
+
+  if (session.hostId !== userId) {
+    await createNotification({
+      userId: session.hostId,
+      type: 'SESSION_PLAYER_JOINED',
+      title: 'Nový hráč u vašeho stolu',
+      message: `${participant.user.username} se připojil/a ke stolu „${session.title}“.`,
+      sessionId: session.id,
+    });
+  }
 
   res.status(201).json({
     message: 'Successfully joined the session.',

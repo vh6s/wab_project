@@ -4,6 +4,7 @@ import type { VenueReservationsListQuery } from '../schemas/venues.schema.js';
 import { VenueProfileServiceError } from './venues.service.js';
 import { getManageableVenueAccess } from './venue-access.service.js';
 import { venueReservationSelect } from './venue-reservation.select.js';
+import { createNotification } from './notifications.service.js';
 
 export async function listMyVenueReservations(
   userId: string,
@@ -67,7 +68,14 @@ async function cancelReservation(
       userId: true,
       startAt: true,
       status: true,
-      table: { select: { id: true, venueProfileId: true } },
+      table: {
+        select: {
+          id: true,
+          name: true,
+          venueProfileId: true,
+          venueProfile: { select: { name: true, timeZone: true } },
+        },
+      },
     },
   });
   if (!reservation || (venueProfileId && reservation.table.venueProfileId !== venueProfileId)) {
@@ -92,6 +100,21 @@ async function cancelReservation(
       throw new VenueProfileServiceError('Tuto rezervaci už nelze zrušit.', 409);
     }
   });
+
+  if (venueProfileId && reservation.userId !== actorId) {
+    const formattedDate = new Intl.DateTimeFormat('cs-CZ', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: reservation.table.venueProfile.timeZone,
+    }).format(reservation.startAt);
+    await createNotification({
+      userId: reservation.userId,
+      type: 'VENUE_RESERVATION_CANCELLED',
+      title: 'Rezervace stolu byla zrušena',
+      message: `Herna „${reservation.table.venueProfile.name}“ zrušila vaši rezervaci stolu ${reservation.table.name} (${formattedDate}).`,
+      venueProfileId: reservation.table.venueProfileId,
+    });
+  }
 }
 
 export async function cancelMyVenueReservation(userId: string, reservationId: string) {

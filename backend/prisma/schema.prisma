@@ -157,8 +157,13 @@ model VenueProfile {
 
 enum NotificationType {
   VENUE_OWNER_INVITED
+  VENUE_EMPLOYEE_INVITED
+  VENUE_RESERVATION_CANCELLED
   GROUP_SESSION_CREATED
   GROUP_TOURNAMENT_CREATED
+  BAZAAR_MESSAGE_RECEIVED
+  TOURNAMENT_STARTED
+  SESSION_PLAYER_JOINED
 }
 
 model Notification {
@@ -176,6 +181,8 @@ model Notification {
   session         GameSession?     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   tournamentId    String?
   tournament      Tournament?      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  bazaarListingId String?
+  bazaarListing   BazaarListing?   @relation(fields: [bazaarListingId], references: [id], onDelete: Cascade)
   readAt          DateTime?
   createdAt       DateTime         @default(now())
 
@@ -541,7 +548,8 @@ model BazaarListing {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
-  messages BazaarMessage[]
+  messages      BazaarMessage[]
+  notifications Notification[]
   @@index([status, createdAt])
   @@index([gameId])
   @@map("bazaar_listings")

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getMyNotifications,
+  markAllMyNotificationsAsRead,
   markMyNotificationAsRead,
 } from '../controllers/notifications.controller.js';
 import { authenticate } from '../middlewares/auth.js';
@@ -27,6 +28,7 @@ router.use(authenticate);
  *         description: Authentication required
  */
 router.get('/', getMyNotifications);
+router.patch('/read-all', markAllMyNotificationsAsRead);
 
 /**
  * @openapi

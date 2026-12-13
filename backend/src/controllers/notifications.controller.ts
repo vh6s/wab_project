@@ -7,6 +7,11 @@ export async function getMyNotifications(req: Request, res: Response): Promise<v
   res.json(result);
 }
 
+export async function markAllMyNotificationsAsRead(req: Request, res: Response): Promise<void> {
+  const result = await notificationsService.markAllNotificationsAsRead(req.user!.id);
+  res.json(result);
+}
+
 export async function markMyNotificationAsRead(
   req: Request<{ id: string }>,
   res: Response

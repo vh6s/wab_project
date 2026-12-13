@@ -15,15 +15,26 @@ export interface GroupSummary {
   visibility: 'PUBLIC' | 'PRIVATE'
 }
 
+export type AppNotificationType =
+  | 'VENUE_OWNER_INVITED'
+  | 'VENUE_EMPLOYEE_INVITED'
+  | 'VENUE_RESERVATION_CANCELLED'
+  | 'GROUP_SESSION_CREATED'
+  | 'GROUP_TOURNAMENT_CREATED'
+  | 'BAZAAR_MESSAGE_RECEIVED'
+  | 'TOURNAMENT_STARTED'
+  | 'SESSION_PLAYER_JOINED'
+
 export interface AppNotification {
   id: string
-  type: 'VENUE_OWNER_INVITED' | 'GROUP_SESSION_CREATED' | 'GROUP_TOURNAMENT_CREATED'
+  type: AppNotificationType
   title: string
   message: string
   venueProfileId: string | null
   groupId: string | null
   sessionId: string | null
   tournamentId: string | null
+  bazaarListingId: string | null
   readAt: string | null
   createdAt: string
 }

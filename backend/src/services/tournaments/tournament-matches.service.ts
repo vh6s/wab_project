@@ -14,6 +14,7 @@ import {
   tournamentDetailInclude,
   type TournamentActor,
 } from './tournaments.service.js';
+import { createNotifications } from '../notifications.service.js';
 
 /**
  * Persists a generated elimination bracket inside an active Prisma transaction,
@@ -149,6 +150,22 @@ export async function startTournament(tournamentId: string, actor: TournamentAct
       include: tournamentDetailInclude,
     });
   });
+
+  const recipients = detail.participants
+    .map((participant) => participant.userId)
+    .filter((participantUserId) => participantUserId !== actor.id);
+
+  if (recipients.length > 0) {
+    await createNotifications(
+      recipients.map((recipientUserId) => ({
+        userId: recipientUserId,
+        type: 'TOURNAMENT_STARTED' as const,
+        title: 'Turnaj byl zahájen',
+        message: `Turnaj „${detail.title}“ (${detail.game.title}) byl rozlosován a spuštěn.`,
+        tournamentId: detail.id,
+      }))
+    );
+  }
 
   return { ok: true, value: buildTournamentDetailPayload(detail) } as const;
 }

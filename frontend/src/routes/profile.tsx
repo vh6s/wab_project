@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { UserIcon } from '../components/icons'
 import { ProfileActivityAndRivals } from '../components/profile/ProfileActivityAndRivals'
+import { ProfileBazaarListingsCard } from '../components/profile/ProfileBazaarListingsCard'
 import { ProfileCollectionShowcase } from '../components/profile/ProfileCollectionShowcase'
 import { ProfileDangerZoneCard } from '../components/profile/ProfileDangerZoneCard'
 import { ProfileDeleteModal } from '../components/profile/ProfileDeleteModal'
@@ -9,6 +10,7 @@ import { ProfileGroupsCard } from '../components/profile/ProfileGroupsCard'
 import { ProfileHeroCard } from '../components/profile/ProfileHeroCard'
 import { ProfileMostPlayedGames } from '../components/profile/ProfileMostPlayedGames'
 import { ProfileTournamentStatsCard } from '../components/profile/ProfileTournamentStatsCard'
+import { ProfileVenueActivityCard } from '../components/profile/ProfileVenueActivityCard'
 import { useAuth } from '../context/AuthContext'
 import { usePlayerProfile } from '../hooks/usePlayerProfile'
 
@@ -116,6 +118,13 @@ function PlayerProfilePage() {
       />
 
       <ProfileGroupsCard groups={profile.groups ?? []} />
+
+      <ProfileVenueActivityCard
+        reservations={profile.upcomingReservations ?? []}
+        loans={profile.activeLoans ?? []}
+      />
+
+      <ProfileBazaarListingsCard listings={profile.activeListings ?? []} />
 
       <ProfileCollectionShowcase collection={profile.collection} />
 

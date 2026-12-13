@@ -6,6 +6,8 @@ import {
   profileTournamentParticipationInclude,
 } from './player-profile.mappers.js';
 import { buildPlayerProfileAnalytics } from './player-profile.stats.js';
+import { venueGameLoanSelect } from './venue-game-loan.select.js';
+import { venueReservationSelect } from './venue-reservation.select.js';
 
 const publicSelfUserSelect = {
   id: true,
@@ -53,6 +55,9 @@ export async function getMyPlayerProfile(userId: string) {
     totalFavorites,
     totalWishlist,
     groupMemberships,
+    upcomingReservations,
+    activeLoans,
+    activeListings,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -131,6 +136,47 @@ export async function getMyPlayerProfile(userId: string) {
       },
       orderBy: { joinedAt: 'desc' },
     }),
+    prisma.venueReservation.findMany({
+      where: {
+        userId,
+        status: 'CONFIRMED',
+        startAt: { gte: new Date() },
+      },
+      select: venueReservationSelect,
+      orderBy: { startAt: 'asc' },
+      take: 6,
+    }),
+    prisma.venueGameLoan.findMany({
+      where: {
+        userId,
+        status: 'BORROWED',
+      },
+      select: venueGameLoanSelect,
+      orderBy: { dueAt: 'asc' },
+    }),
+    prisma.bazaarListing.findMany({
+      where: {
+        sellerId: userId,
+        status: 'ACTIVE',
+      },
+      select: {
+        id: true,
+        title: true,
+        price: true,
+        city: true,
+        condition: true,
+        createdAt: true,
+        game: {
+          select: {
+            id: true,
+            title: true,
+            imageUrl: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 6,
+    }),
   ]);
 
   if (!user) {
@@ -165,6 +211,9 @@ export async function getMyPlayerProfile(userId: string) {
       items: collectionItems,
     },
     groups: groupMemberships,
+    upcomingReservations,
+    activeLoans,
+    activeListings,
   };
 }
 

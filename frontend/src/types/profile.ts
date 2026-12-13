@@ -1,5 +1,7 @@
 import type { GameGroup } from './api'
+import type { ListingCondition } from './bazaar'
 import type { TournamentFormat, TournamentStatus } from './tournament'
+import type { VenueGameLoan, VenueReservation } from './venue'
 
 export type MatchOutcome = 'WIN' | 'DRAW' | 'LOSS'
 
@@ -132,6 +134,20 @@ export interface ProfileCollectionData {
   items: ProfileCollectionItem[]
 }
 
+export interface ProfileBazaarListing {
+  id: string
+  title: string
+  price: number
+  city: string | null
+  condition: ListingCondition
+  createdAt: string
+  game: {
+    id: string
+    title: string
+    imageUrl: string | null
+  } | null
+}
+
 export interface PlayerProfileResponse {
   player: ProfilePlayerInfo
   overallStats: PlayerOverallStats
@@ -145,6 +161,9 @@ export interface PlayerProfileResponse {
     joinedAt: string
     group: GameGroup
   }>
+  upcomingReservations?: VenueReservation[]
+  activeLoans?: VenueGameLoan[]
+  activeListings?: ProfileBazaarListing[]
 }
 
 export interface UpdateProfilePayload {

@@ -1,6 +1,8 @@
+import type { NotificationType } from '@prisma/client';
 import { prisma } from '../db.js';
+import { getIO } from '../realtime/socket.js';
 
-const notificationSelect = {
+export const notificationSelect = {
   id: true,
   type: true,
   title: true,
@@ -9,9 +11,22 @@ const notificationSelect = {
   groupId: true,
   sessionId: true,
   tournamentId: true,
+  bazaarListingId: true,
   readAt: true,
   createdAt: true,
 } as const;
+
+export interface CreateNotificationInput {
+  userId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  venueProfileId?: string | null;
+  groupId?: string | null;
+  sessionId?: string | null;
+  tournamentId?: string | null;
+  bazaarListingId?: string | null;
+}
 
 export class NotificationServiceError extends Error {
   constructor(
@@ -23,13 +38,40 @@ export class NotificationServiceError extends Error {
   }
 }
 
+export async function createNotification(input: CreateNotificationInput) {
+  const notification = await prisma.notification.create({
+    data: {
+      userId: input.userId,
+      type: input.type,
+      title: input.title,
+      message: input.message,
+      venueProfileId: input.venueProfileId ?? null,
+      groupId: input.groupId ?? null,
+      sessionId: input.sessionId ?? null,
+      tournamentId: input.tournamentId ?? null,
+      bazaarListingId: input.bazaarListingId ?? null,
+    },
+    select: notificationSelect,
+  });
+
+  getIO()?.to(`user:${input.userId}`).emit('notification:new', notification);
+  return notification;
+}
+
+export async function createNotifications(inputs: CreateNotificationInput[]): Promise<void> {
+  if (inputs.length === 0) return;
+
+  const created = await Promise.all(inputs.map((input) => createNotification(input)));
+  void created;
+}
+
 export async function listNotifications(userId: string) {
   const [notifications, unreadCount] = await Promise.all([
     prisma.notification.findMany({
       where: { userId },
       select: notificationSelect,
       orderBy: { createdAt: 'desc' },
-      take: 20,
+      take: 25,
     }),
     prisma.notification.count({ where: { userId, readAt: null } }),
   ]);
@@ -49,4 +91,12 @@ export async function markNotificationAsRead(userId: string, notificationId: str
     throw new NotificationServiceError('Notification not found.', 404);
   }
   return notification;
+}
+
+export async function markAllNotificationsAsRead(userId: string): Promise<{ updatedCount: number }> {
+  const result = await prisma.notification.updateMany({
+    where: { userId, readAt: null },
+    data: { readAt: new Date() },
+  });
+  return { updatedCount: result.count };
 }

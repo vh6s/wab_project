@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import type { SendBazaarMessageInput } from '../schemas/bazaar.schema.js';
+import { createNotification } from './notifications.service.js';
 
 const personSelect = { id: true, username: true, avatarUrl: true } satisfies Prisma.UserSelect;
 
@@ -21,17 +22,20 @@ export interface ConversationSummary {
 
 interface ThreadContext {
   buyerId: string;
+  sellerId: string;
+  listingTitle: string;
   isSeller: boolean;
 }
 
 const LISTING_NOT_FOUND = { ok: false, status: 404, error: 'Listing not found.' } as const;
 
-async function findSellerId(listingId: string): Promise<string | null> {
-  const listing = await prisma.bazaarListing.findUnique({
+async function findListingHeader(
+  listingId: string
+): Promise<{ sellerId: string; title: string } | null> {
+  return prisma.bazaarListing.findUnique({
     where: { id: listingId },
-    select: { sellerId: true },
+    select: { sellerId: true, title: true },
   });
-  return listing?.sellerId ?? null;
 }
 
 /**
@@ -43,20 +47,36 @@ async function resolveThread(
   userId: string,
   requestedBuyerId: string | undefined
 ): Promise<MessageResult<ThreadContext>> {
-  const sellerId = await findSellerId(listingId);
-  if (sellerId === null) {
+  const listing = await findListingHeader(listingId);
+  if (listing === null) {
     return LISTING_NOT_FOUND;
   }
 
-  if (sellerId !== userId) {
-    return { ok: true, value: { buyerId: userId, isSeller: false } };
+  if (listing.sellerId !== userId) {
+    return {
+      ok: true,
+      value: {
+        buyerId: userId,
+        sellerId: listing.sellerId,
+        listingTitle: listing.title,
+        isSeller: false,
+      },
+    };
   }
 
   if (!requestedBuyerId || requestedBuyerId === userId) {
     return { ok: false, status: 400, error: 'A buyer must be selected.' };
   }
 
-  return { ok: true, value: { buyerId: requestedBuyerId, isSeller: true } };
+  return {
+    ok: true,
+    value: {
+      buyerId: requestedBuyerId,
+      sellerId: listing.sellerId,
+      listingTitle: listing.title,
+      isSeller: true,
+    },
+  };
 }
 
 export async function listMessages(
@@ -109,6 +129,19 @@ export async function sendMessage(
     include: messageInclude,
   });
 
+  const recipientId = thread.value.isSeller ? thread.value.buyerId : thread.value.sellerId;
+  if (recipientId !== userId) {
+    const snippet =
+      input.content.length > 90 ? `${input.content.slice(0, 89).trimEnd()}…` : input.content;
+    await createNotification({
+      userId: recipientId,
+      type: 'BAZAAR_MESSAGE_RECEIVED',
+      title: 'Nová zpráva k inzerátu',
+      message: `${message.sender.username} napsal/a k „${thread.value.listingTitle}“: ${snippet}`,
+      bazaarListingId: listingId,
+    });
+  }
+
   return { ok: true, value: message };
 }
 
@@ -116,11 +149,11 @@ export async function listConversations(
   listingId: string,
   userId: string
 ): Promise<MessageResult<ConversationSummary[]>> {
-  const sellerId = await findSellerId(listingId);
-  if (sellerId === null) {
+  const listing = await findListingHeader(listingId);
+  if (listing === null) {
     return LISTING_NOT_FOUND;
   }
-  if (sellerId !== userId) {
+  if (listing.sellerId !== userId) {
     return { ok: false, status: 403, error: 'Only the seller can see conversations.' };
   }
 
