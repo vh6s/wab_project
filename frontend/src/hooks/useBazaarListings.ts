@@ -9,7 +9,11 @@ interface BazaarListingsState {
   hasError: boolean
 }
 
-export function useBazaarListings(filters: BazaarFilters, offset: number): BazaarListingsState {
+export function useBazaarListings(
+  filters: BazaarFilters,
+  offset: number,
+  refreshKey = 0
+): BazaarListingsState {
   const [state, setState] = useState<BazaarListingsState>({
     items: [],
     total: 0,
@@ -39,7 +43,7 @@ export function useBazaarListings(filters: BazaarFilters, offset: number): Bazaa
     return () => {
       isCancelled = true
     }
-  }, [filters, offset])
+  }, [filters, offset, refreshKey])
 
   return state
 }

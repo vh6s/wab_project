@@ -41,3 +41,12 @@ export interface BazaarFilters {
   minPrice: string
   maxPrice: string
 }
+
+export interface CreateBazaarListingPayload {
+  title: string
+  description?: string | null
+  price: number
+  city?: string | null
+  condition: ListingCondition
+  gameId?: string | null
+}
