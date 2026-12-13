@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ListingSellerActions } from '../components/bazaar/ListingSellerActions'
+import { ListingChat } from '../components/bazaar/ListingChat'
 import { ShoppingBagIcon, UserIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
 import { useBazaarListing } from '../hooks/useBazaarListing'
@@ -123,6 +124,8 @@ function ListingDetailPage() {
             </div>
           </div>
 
+          <ListingChat listing={listing} />
+          
           {isSeller && (
             <ListingSellerActions
               listing={listing}
