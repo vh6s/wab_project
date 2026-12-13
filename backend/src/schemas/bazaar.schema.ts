@@ -31,3 +31,14 @@ export const listListingsQuerySchema = z.object({
 export type CreateListingInput = z.infer<typeof createListingSchema>;
 export type UpdateListingInput = z.infer<typeof updateListingSchema>;
 export type ListListingsQuery = z.infer<typeof listListingsQuerySchema>;
+
+export const sendBazaarMessageSchema = z.object({
+  content: z.string().trim().min(1, 'Message cannot be empty.').max(1000),
+  buyerId: z.uuid().optional(),
+});
+
+export const bazaarThreadQuerySchema = z.object({
+  buyerId: z.uuid().optional(),
+});
+
+export type SendBazaarMessageInput = z.infer<typeof sendBazaarMessageSchema>;
