@@ -230,6 +230,7 @@ function GroupHubPage() {
             error={groupChat.error}
             emptyMessage="Zatím zde nejsou žádné zprávy. Začněte konverzaci nebo založte herní stůl!"
             disabledMessage="Načítání chatu…"
+            showSenderAvatar
             className="h-[520px]"
           />
         ) : (

@@ -1,7 +1,31 @@
-import { useEffect, useRef, type FormEventHandler } from 'react'
+import { useEffect, useRef, useState, type FormEventHandler } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { ChatMessage } from '../types/api'
-import { SwordsIcon, TrophyIcon } from './icons'
+import { SwordsIcon, TrophyIcon, UserIcon } from './icons'
+
+function ChatSenderAvatar({ avatarUrl, username }: { avatarUrl: string | null; username: string }) {
+  const [hasError, setHasError] = useState(false)
+
+  if (avatarUrl && !hasError) {
+    return (
+      <img
+        src={avatarUrl}
+        alt={username}
+        onError={() => setHasError(true)}
+        className="h-5 w-5 shrink-0 rounded-full border border-slate-700 object-cover"
+      />
+    )
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-300"
+    >
+      <UserIcon className="h-3 w-3" />
+    </span>
+  )
+}
 
 interface ChatPanelProps {
   title: string
@@ -17,6 +41,7 @@ interface ChatPanelProps {
   error?: string | null
   emptyMessage: string
   disabledMessage: string
+  showSenderAvatar?: boolean
   onClose?: () => void
   className?: string
 }
@@ -35,6 +60,7 @@ export function ChatPanel({
   error,
   emptyMessage,
   disabledMessage,
+  showSenderAvatar = false,
   onClose,
   className = '',
 }: ChatPanelProps) {
@@ -146,6 +172,12 @@ export function ChatPanel({
             return (
               <div key={message.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
                 <div className="mb-1 flex items-center gap-1.5 text-[11px] text-slate-400">
+                  {showSenderAvatar && (
+                    <ChatSenderAvatar
+                      avatarUrl={message.sender.avatarUrl}
+                      username={message.sender.username}
+                    />
+                  )}
                   <span className="font-semibold">{isMine ? 'Vy' : message.sender.username}</span>
                   <span>{time}</span>
                 </div>
