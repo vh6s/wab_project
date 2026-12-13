@@ -93,19 +93,26 @@ export function TournamentCard({ tournament }: TournamentCardProps) {
       </div>
 
       <div className="mt-5 space-y-3 border-t border-slate-800/80 pt-4">
-        <div className="flex items-center justify-between text-xs text-slate-400">
-          <span className="inline-flex items-center gap-1.5">
+        <div className="flex items-center justify-between gap-3 text-xs text-slate-400">
+          <span className="inline-flex min-w-0 flex-1 items-center gap-1.5">
             {isClubOrganizer && (
-              <StoreIcon className="h-3.5 w-3.5 text-amber-400" aria-label="Herní klub" />
+              <StoreIcon className="h-3.5 w-3.5 shrink-0 text-amber-400" aria-label="Herní klub" />
             )}
-            <span className="font-medium text-slate-300">{tournament.organizer.username}</span>
+            <span
+              title={tournament.organizer.username}
+              className="truncate font-medium text-slate-300"
+            >
+              {tournament.organizer.username}
+            </span>
             {isClubOrganizer && (
-              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+              <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
                 Klub
               </span>
             )}
           </span>
-          <span>{formatTournamentDateTime(tournament.startTime)}</span>
+          <span className="shrink-0 whitespace-nowrap text-right">
+            {formatTournamentDateTime(tournament.startTime)}
+          </span>
         </div>
 
         <div>

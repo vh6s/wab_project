@@ -4,7 +4,7 @@ import { ChatPanel } from '../components/ChatPanel'
 import { GroupMembersTab } from '../components/groups/GroupMembersTab'
 import { GroupTablesTab } from '../components/groups/GroupTablesTab'
 import { GroupTournamentsTab } from '../components/groups/GroupTournamentsTab'
-import { LockIcon, PlusCircleIcon, SwordsIcon, TrophyIcon, UsersIcon } from '../components/icons'
+import { LockIcon, PlusCircleIcon, UsersIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
 import { useGroupChat } from '../hooks/useGroupChat'
 import { useGroupHub } from '../hooks/useGroupHub'
@@ -18,7 +18,7 @@ type GroupHubTab = 'chat' | 'tables' | 'tournaments' | 'members'
 function GroupHubPage() {
   const { groupId } = Route.useParams()
   const { user, isAuthenticated, login } = useAuth()
-  const [activeTab, setActiveTab] = useState<GroupHubTab>('tables')
+  const [activeTab, setActiveTab] = useState<GroupHubTab>('chat')
 
   const hub = useGroupHub(groupId, isAuthenticated, user?.id)
   const groupChat = useGroupChat({
@@ -61,9 +61,9 @@ function GroupHubPage() {
   }
 
   const tabs: Array<{ id: GroupHubTab; label: string; count?: number }> = [
+    { id: 'chat', label: 'Skupinový chat' },
     { id: 'tables', label: 'Herní stoly', count: isPrivateLocked ? undefined : hub.sessions.length },
     { id: 'tournaments', label: 'Turnaje', count: isPrivateLocked ? undefined : hub.tournaments.length },
-    { id: 'chat', label: 'Skupinový chat' },
     { id: 'members', label: 'Členové', count: group._count.members },
   ]
 
@@ -102,36 +102,16 @@ function GroupHubPage() {
             </p>
           </div>
 
-          <div className="flex flex-col gap-2.5 sm:min-w-[240px]">
+          <div className="flex flex-col lg:items-end shrink-0">
             {hub.isMember ? (
-              <>
-                <div className="flex flex-wrap gap-2">
-                  <Link
-                    to="/sessions/new"
-                    search={{ groupId: group.id }}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
-                  >
-                    <SwordsIcon aria-hidden="true" className="h-4 w-4" />
-                    <span>Založit stůl</span>
-                  </Link>
-                  <Link
-                    to="/tournaments/new"
-                    search={{ groupId: group.id }}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20"
-                  >
-                    <TrophyIcon aria-hidden="true" className="h-4 w-4" />
-                    <span>Vytvořit turnaj</span>
-                  </Link>
-                </div>
-                <button
-                  type="button"
-                  onClick={hub.requestLeave}
-                  disabled={hub.isLeaving}
-                  className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-50"
-                >
-                  {hub.isLeaving ? 'Opouštím skupinu…' : 'Opustit skupinu'}
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={hub.requestLeave}
+                disabled={hub.isLeaving}
+                className="self-start lg:self-auto rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-xs font-semibold text-rose-200 transition hover:bg-rose-500/20 disabled:opacity-50"
+              >
+                {hub.isLeaving ? 'Opouštím skupinu…' : 'Opustit skupinu'}
+              </button>
             ) : (
               <div className="space-y-2.5">
                 {isAuthenticated && group.visibility === 'PRIVATE' && (
