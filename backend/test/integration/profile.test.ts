@@ -336,4 +336,66 @@ describe('Hráčský profil a statistiky (/api/users/me)', () => {
     expect(clearRes.body.user.bio).toBeNull();
     expect(clearRes.body.user.avatarUrl).toBeNull();
   });
+
+  it('401 Unauthorized / 200 OK – DELETE /api/users/me smaže i účet bez hesla vlastnící hernu s rezervací a plugin připojený ke stolu', async () => {
+    const anonRes = await request.delete('/api/users/me');
+    expect(anonRes.status).toBe(401);
+
+    const player = await createTestUser({ username: 'MazanyHrac' });
+    await prisma.user.update({ where: { id: player.id }, data: { passwordHash: null } });
+    const otherUser = await createTestUser({ username: 'JinyHrac' });
+    const game = await createTestGame({ title: 'Smazatelna Hra' });
+
+    const plugin = await prisma.plugin.create({
+      data: {
+        name: 'Plugin ke smazani',
+        gameId: game.id,
+        authorId: player.id,
+        status: 'APPROVED',
+        uiSchema: { html: '<div>Hi</div>' },
+      },
+    });
+    const session = await prisma.gameSession.create({
+      data: {
+        title: 'Stůl jiného hráče',
+        gameId: game.id,
+        pluginId: plugin.id,
+        hostId: otherUser.id,
+        inviteCode: 'DEL-SES1',
+        startTime: new Date(futureStart),
+      },
+    });
+    const venue = await prisma.venueProfile.create({
+      data: {
+        name: 'Herna ke smazání',
+        ownerId: player.id,
+        status: 'PUBLISHED',
+        tables: { create: { name: 'Stůl 1', capacity: 4 } },
+      },
+      include: { tables: true },
+    });
+    const reservation = await prisma.venueReservation.create({
+      data: {
+        venueTableId: venue.tables[0]!.id,
+        userId: otherUser.id,
+        startAt: new Date(futureStart),
+        endAt: new Date(new Date(futureStart).getTime() + 60 * 60 * 1000),
+        partySize: 2,
+      },
+    });
+
+    const delRes = await request
+      .delete('/api/users/me')
+      .set('Authorization', `Bearer ${player.token}`);
+    expect(delRes.status).toBe(200);
+
+    const deletedUser = await prisma.user.findUnique({ where: { id: player.id } });
+    const remainingSession = await prisma.gameSession.findUnique({ where: { id: session.id } });
+    const deletedReservation = await prisma.venueReservation.findUnique({ where: { id: reservation.id } });
+
+    expect(deletedUser).toBeNull();
+    expect(remainingSession).not.toBeNull();
+    expect(remainingSession?.pluginId).toBeNull();
+    expect(deletedReservation).toBeNull();
+  });
 });

@@ -144,8 +144,17 @@ export async function deleteMyAccount(req: Request, res: Response): Promise<void
     }
   }
 
-  await prisma.user.delete({
-    where: { id: userId },
+  await prisma.$transaction(async (tx) => {
+    await tx.gameSession.updateMany({
+      where: { plugin: { authorId: userId } },
+      data: { pluginId: null },
+    });
+    await tx.venueReservation.deleteMany({
+      where: { table: { venueProfile: { ownerId: userId } } },
+    });
+    await tx.user.delete({
+      where: { id: userId },
+    });
   });
 
   res.json({

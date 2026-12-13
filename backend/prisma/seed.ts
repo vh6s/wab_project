@@ -4,6 +4,7 @@ import { seedGames } from './seeds/games.seed.js';
 import { seedDevUsers } from './seeds/dev-users.seed.js';
 import { seedPlugins } from './seeds/plugins.seed.js';
 import { seedVenueDemoData } from './seeds/venue-stats.seed.js';
+import { seedGroups } from './seeds/groups.seed.js';
 
 async function main() {
   const isProdOnly = process.argv.includes('--prod');
@@ -25,6 +26,7 @@ async function main() {
     await seedDevUsers();
     await seedPlugins();
     await seedVenueDemoData();
+    await seedGroups();
   }
 
   console.log('🎉 Seeding completed successfully!');

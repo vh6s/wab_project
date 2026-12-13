@@ -2,6 +2,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { UserIcon } from '../components/icons'
 import { ProfileActivityAndRivals } from '../components/profile/ProfileActivityAndRivals'
 import { ProfileCollectionShowcase } from '../components/profile/ProfileCollectionShowcase'
+import { ProfileDangerZoneCard } from '../components/profile/ProfileDangerZoneCard'
+import { ProfileDeleteModal } from '../components/profile/ProfileDeleteModal'
 import { ProfileEditModal } from '../components/profile/ProfileEditModal'
 import { ProfileHeroCard } from '../components/profile/ProfileHeroCard'
 import { ProfileMostPlayedGames } from '../components/profile/ProfileMostPlayedGames'
@@ -22,10 +24,16 @@ function PlayerProfilePage() {
     isEditOpen,
     isSaving,
     saveError,
+    isDeleteOpen,
+    isDeleting,
+    deleteError,
     reloadProfile,
     openEditModal,
     closeEditModal,
     saveProfile,
+    openDeleteModal,
+    closeDeleteModal,
+    deleteProfile,
   } = usePlayerProfile()
 
   if (isLoading) {
@@ -108,6 +116,8 @@ function PlayerProfilePage() {
 
       <ProfileCollectionShowcase collection={profile.collection} />
 
+      <ProfileDangerZoneCard onDeleteClick={openDeleteModal} />
+
       <ProfileEditModal
         isOpen={isEditOpen}
         player={profile.player}
@@ -115,6 +125,15 @@ function PlayerProfilePage() {
         errorMessage={saveError}
         onClose={closeEditModal}
         onSubmit={(payload) => void saveProfile(payload)}
+      />
+
+      <ProfileDeleteModal
+        isOpen={isDeleteOpen}
+        username={profile.player.username}
+        isDeleting={isDeleting}
+        errorMessage={deleteError}
+        onClose={closeDeleteModal}
+        onConfirm={() => void deleteProfile()}
       />
     </main>
   )
