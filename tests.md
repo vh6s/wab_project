@@ -199,3 +199,19 @@ Tato sada ověřuje zakládání a filtrování turnajů, správu účastníků,
 | 8 | `/api/tournaments/:id/start` & `matches/:matchId/result` | `POST` / `PATCH` | **`200 OK`** | Liga (`ROUND_ROBIN`) | Rozpis všech vzájemných duelů, bodování tabulky (`3` za výhru, `1` za remízu, `0` za prohru) a uzavření ligy po posledním zápase. |
 | 9 | `/api/tournaments/:id/start` & `advance-playoff` | `POST` | **`200 OK` / `400`** | Skupiny + Play-off | Rozdělení do 2 skupin, blokování předčasného postupu před dohráním skupin a křížové nasazení do Play-off. |
 | 10 | `/api/tournaments/:id/matches/:matchId/session` & `/api/sessions/:id/finish` | `POST` | **`201` / `200`** | Propojení s herním stolem | Idempotentní otevření 2-hráčového soukromého stolu pro zápas a automatický zápis výsledků do turnaje po ukončení partie. |
+
+
+---
+
+## 9. Přehled testů: Zprávy v bazaru (`bazaar-messages.test.ts`)
+
+Tato sada ověřuje soukromé konverzace mezi zájemci a prodejcem u inzerátu.
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/bazaar/:id/messages` | `GET` / `POST` | **`401`** | Autentizace | Bez přihlášení nelze číst ani psát zprávy. |
+| 2 | `/api/bazaar/:id/messages` | `POST` | **`201`** | Happy Path | Zájemce napíše prodejci a vidí svou konverzaci. |
+| 3 | `/api/bazaar/:id/messages` | `POST` | **`400` / `404`** | Validace | Prázdná zpráva, neexistující inzerát. |
+| 4 | `/api/bazaar/:id/messages` | `GET` / `POST` | **`200` / `201`** | Soukromí | Prodejce odpoví zájemci, cizí hráč konverzaci nevidí. |
+| 5 | `/api/bazaar/:id/messages` | `GET` / `POST` | **`400` / `404`** | Doménové pravidlo | Prodejce musí zvolit zájemce a nemůže konverzaci začít. |
+| 6 | `/api/bazaar/:id/conversations` | `GET` | **`200` / `403`** | Autorizace | Seznam zájemců vidí jen prodejce. |
