@@ -1,9 +1,9 @@
 import { api } from './api'
 import type {
   BazaarFilters,
-  BazaarListing,
   BazaarListResponse,
-  CreateBazaarListingPayload,
+  BazaarListing,
+  ListingStatus,
 } from '../types/bazaar'
 
 export const BAZAAR_PAGE_SIZE = 12
@@ -20,8 +20,19 @@ export function fetchListings(filters: BazaarFilters, offset: number): Promise<B
   })
 }
 
-export function createListing(
-  payload: CreateBazaarListingPayload
-): Promise<{ listing: BazaarListing }> {
-  return api.post<{ listing: BazaarListing }>('/bazaar', payload)
+export async function fetchListing(listingId: string): Promise<BazaarListing> {
+  const data = await api.get<{ listing: BazaarListing }>(`/bazaar/${listingId}`)
+  return data.listing
+}
+
+export async function setListingStatus(
+  listingId: string,
+  status: ListingStatus
+): Promise<BazaarListing> {
+  const data = await api.patch<{ listing: BazaarListing }>(`/bazaar/${listingId}`, { status })
+  return data.listing
+}
+
+export async function deleteListing(listingId: string): Promise<void> {
+  await api.delete<unknown>(`/bazaar/${listingId}`)
 }
