@@ -125,7 +125,7 @@ function MarketIndexPage() {
         <button
           type="button"
           onClick={handleOpenCreate}
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400"
+          className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400"
         >
           <PlusCircleIcon className="h-5 w-5" />
           <span>Přidat inzerát</span>

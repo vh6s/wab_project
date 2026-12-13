@@ -193,9 +193,9 @@ export function GroupDetailModal({ group, onClose, onJoined, onLeft }: GroupDeta
       role="dialog"
       aria-modal="true"
       aria-labelledby="group-detail-title"
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/80 p-2 sm:p-4 backdrop-blur-sm"
     >
-      <div className="my-auto max-h-[92vh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl sm:p-8">
+      <div className="my-auto max-h-[92dvh] w-full max-w-6xl overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-8 shadow-2xl">
         <div className="mb-6 flex items-start justify-between gap-4 border-b border-slate-800 pb-5">
           <div className="space-y-2">
             <span

@@ -66,7 +66,7 @@ function CommunityPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8 sm:px-6 lg:px-8 space-y-6">
       <div className="border-b border-slate-800 pb-6 space-y-1">
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white">Herní skupiny a kluby</h1>
         <p className="text-sm text-slate-300 mt-1">
@@ -100,20 +100,18 @@ function CommunityPage() {
           </div>
 
           {isAuthenticated && (
-            <div>
-              <button
-                type="button"
-                onClick={() => {
-                  setCreateSuccess(false)
-                  setGroupDeletedNotice(false)
-                  setIsCreateModalOpen(true)
-                }}
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
-              >
-                <PlusCircleIcon aria-hidden="true" className="h-4 w-4" />
-                Vytvořit skupinu
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCreateSuccess(false)
+                setGroupDeletedNotice(false)
+                setIsCreateModalOpen(true)
+              }}
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-slate-950 transition hover:bg-amber-400"
+            >
+              <PlusCircleIcon aria-hidden="true" className="h-4 w-4" />
+              Vytvořit skupinu
+            </button>
           )}
         </div>
       </div>

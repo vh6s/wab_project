@@ -24,14 +24,14 @@ export function TournamentStandingsTable({
         <table className="w-full text-left text-sm">
           <thead className="bg-slate-950/70 text-xs uppercase text-slate-400">
             <tr>
-              <th className="px-4 py-3">#</th>
-              <th className="px-4 py-3">Hráč</th>
-              <th className="px-3 py-3 text-center">Z</th>
-              <th className="px-3 py-3 text-center">V</th>
-              <th className="px-3 py-3 text-center">R</th>
-              <th className="px-3 py-3 text-center">P</th>
-              <th className="px-3 py-3 text-center">Skóre</th>
-              <th className="px-4 py-3 text-right">Body</th>
+              <th className="px-2.5 sm:px-4 py-3">#</th>
+              <th className="min-w-[120px] px-2.5 sm:px-4 py-3">Hráč</th>
+              <th className="px-2 sm:px-3 py-3 text-center">Z</th>
+              <th className="px-2 sm:px-3 py-3 text-center">V</th>
+              <th className="px-2 sm:px-3 py-3 text-center">R</th>
+              <th className="px-2 sm:px-3 py-3 text-center">P</th>
+              <th className="px-2 sm:px-3 py-3 text-center">Skóre</th>
+              <th className="px-2.5 sm:px-4 py-3 text-right">Body</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/70">
@@ -42,8 +42,8 @@ export function TournamentStandingsTable({
                   key={row.participantId}
                   className={isAdvancing ? 'bg-emerald-500/5' : 'hover:bg-slate-800/30'}
                 >
-                  <td className="px-4 py-3 font-mono text-xs text-slate-400">{index + 1}.</td>
-                  <td className="px-4 py-3 font-medium text-white">
+                  <td className="px-2.5 sm:px-4 py-3 font-mono text-xs text-slate-400 whitespace-nowrap">{index + 1}.</td>
+                  <td className="min-w-[120px] px-2.5 sm:px-4 py-3 font-medium text-white whitespace-nowrap">
                     <span>{row.username}</span>
                     {isAdvancing && (
                       <span className="ml-2 rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-300">
@@ -51,14 +51,14 @@ export function TournamentStandingsTable({
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-3 text-center text-slate-300">{row.played}</td>
-                  <td className="px-3 py-3 text-center text-emerald-300">{row.wins}</td>
-                  <td className="px-3 py-3 text-center text-slate-400">{row.draws}</td>
-                  <td className="px-3 py-3 text-center text-red-300">{row.losses}</td>
-                  <td className="px-3 py-3 text-center font-mono text-xs text-slate-300">
+                  <td className="px-2 sm:px-3 py-3 text-center text-slate-300">{row.played}</td>
+                  <td className="px-2 sm:px-3 py-3 text-center text-emerald-300">{row.wins}</td>
+                  <td className="px-2 sm:px-3 py-3 text-center text-slate-400">{row.draws}</td>
+                  <td className="px-2 sm:px-3 py-3 text-center text-red-300">{row.losses}</td>
+                  <td className="px-2 sm:px-3 py-3 text-center font-mono text-xs text-slate-300 whitespace-nowrap">
                     {row.scoreFor}:{row.scoreAgainst}
                   </td>
-                  <td className="px-4 py-3 text-right font-bold text-amber-400">{row.points}</td>
+                  <td className="px-2.5 sm:px-4 py-3 text-right font-bold text-amber-400 whitespace-nowrap">{row.points}</td>
                 </tr>
               )
             })}

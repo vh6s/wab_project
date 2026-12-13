@@ -34,12 +34,12 @@ export function AdminPluginFilterBar({
   onResetFilters,
 }: AdminPluginFilterBarProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs">
-      <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1">
         <button
           type="button"
           onClick={() => onSelectStatus('PENDING')}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded font-medium transition-colors ${
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded font-medium transition-colors ${
             statusFilter === 'PENDING' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-amber-400 hover:bg-amber-500/10'
           }`}
         >
@@ -51,7 +51,7 @@ export function AdminPluginFilterBar({
         <button
           type="button"
           onClick={() => onSelectStatus('APPROVED')}
-          className={`px-2.5 py-1 rounded font-medium transition-colors ${
+          className={`px-2.5 py-1.5 rounded font-medium transition-colors ${
             statusFilter === 'APPROVED' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-emerald-400 hover:bg-emerald-500/10'
           }`}
         >
@@ -61,7 +61,7 @@ export function AdminPluginFilterBar({
         <button
           type="button"
           onClick={() => onSelectStatus('REJECTED')}
-          className={`px-2.5 py-1 rounded font-medium transition-colors ${
+          className={`px-2.5 py-1.5 rounded font-medium transition-colors ${
             statusFilter === 'REJECTED' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-rose-400 hover:bg-rose-500/10'
           }`}
         >
@@ -71,7 +71,7 @@ export function AdminPluginFilterBar({
         <button
           type="button"
           onClick={() => onSelectStatus('ALL')}
-          className={`px-2.5 py-1 rounded font-medium transition-colors ${
+          className={`px-2.5 py-1.5 rounded font-medium transition-colors ${
             statusFilter === 'ALL' ? 'bg-amber-500 text-slate-950 font-bold' : 'text-slate-400 hover:text-white hover:bg-slate-800'
           }`}
         >
@@ -79,15 +79,15 @@ export function AdminPluginFilterBar({
         </button>
       </div>
 
-      <div className="flex items-center gap-2">
-        <div className="relative">
+      <div className="flex w-full sm:w-auto flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[160px] sm:flex-initial">
           <SearchIcon className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-500" />
           <input
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Filtrovat..."
-            className="w-44 sm:w-52 rounded bg-slate-950 border border-slate-800 py-1 pl-7 pr-6 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+            className="w-full sm:w-52 rounded bg-slate-950 border border-slate-800 py-1.5 pl-7 pr-6 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
           />
           {search && (
             <button
@@ -103,7 +103,7 @@ export function AdminPluginFilterBar({
         <select
           value={selectedGameId}
           onChange={(e) => onGameSelect(e.target.value)}
-          className="rounded bg-slate-950 border border-slate-800 py-1 px-2 text-xs text-slate-300 focus:border-amber-500 focus:outline-none"
+          className="flex-1 sm:flex-initial rounded bg-slate-950 border border-slate-800 py-1.5 px-2 text-xs text-slate-300 focus:border-amber-500 focus:outline-none"
         >
           <option value="">Všechny hry</option>
           {games.map((g) => (
@@ -117,7 +117,7 @@ export function AdminPluginFilterBar({
           <button
             type="button"
             onClick={onResetFilters}
-            className="text-slate-400 hover:text-white px-1.5 py-1"
+            className="text-slate-400 hover:text-white px-2 py-1.5"
             title="Zrušit filtry"
           >
             ✕

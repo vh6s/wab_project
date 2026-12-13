@@ -29,9 +29,9 @@ function sanitizeState(raw: unknown): Record<string, unknown> | null {
     const jsonString = JSON.stringify(raw)
     if (jsonString.length > 65536) return null
     const parsed = JSON.parse(jsonString) as Record<string, unknown>
-    delete parsed.__proto__
-    delete parsed.constructor
-    delete parsed.prototype
+    Reflect.deleteProperty(parsed, '__proto__')
+    Reflect.deleteProperty(parsed, 'constructor')
+    Reflect.deleteProperty(parsed, 'prototype')
     return parsed
   } catch {
     return null

@@ -59,9 +59,9 @@ function Home() {
   ]
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-14">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:py-10 sm:px-6 lg:px-8 space-y-10 sm:space-y-14">
       {/* Clean Hero Section */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-10">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-10">
         <div className="max-w-3xl space-y-5">
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
             Najděte spoluhráče a hrajte deskové hry jednoduše
@@ -71,10 +71,10 @@ function Home() {
             Založte si herní stůl, připojte se k ostatním hráčům, veďte si přehled odehraných partií a využijte chytré herní pluginy přímo u stolu.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-3 pt-2">
             <Link
               to="/sessions"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-slate-950 hover:bg-amber-400 transition-colors"
             >
               <SwordsIcon className="h-5 w-5" />
               <span>Otevřené herní stoly</span>
@@ -82,7 +82,7 @@ function Home() {
 
             <Link
               to="/sessions/new"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700 transition-colors"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-5 py-3 text-sm font-semibold text-white hover:bg-slate-700 transition-colors"
             >
               <PlusCircleIcon className="h-5 w-5 text-amber-400" />
               <span>Založit nový stůl</span>
@@ -90,7 +90,7 @@ function Home() {
 
             <Link
               to="/games"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors"
+              className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950 px-5 py-3 text-sm font-semibold text-slate-200 hover:bg-slate-800 transition-colors"
             >
               <DiceIcon className="h-5 w-5 text-slate-400" />
               <span>Katalog her</span>

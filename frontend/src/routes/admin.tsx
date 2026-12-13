@@ -40,24 +40,24 @@ function AdminLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 pb-12">
+    <div className="min-h-dvh bg-slate-950 pb-12">
       {/* Slim Admin Header Bar */}
       <div className="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-16 z-30">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-12 items-center justify-between gap-4">
+          <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
             {/* Title & Tabs */}
-            <div className="flex items-center gap-6">
-              <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3 sm:gap-6">
+              <div className="flex shrink-0 items-center gap-2">
                 <span className="text-xs font-bold text-white tracking-wide uppercase">Administrace</span>
                 <span className="rounded bg-amber-500/15 text-amber-400 text-[10px] font-bold px-1.5 py-0.2 border border-amber-500/30">
                   Správce
                 </span>
               </div>
 
-              <nav className="flex items-center gap-1">
+              <nav aria-label="Navigace administrace" className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap">
                 <Link
                   to="/admin"
-                  className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+                  className={`px-2.5 py-1.5 rounded text-xs font-semibold transition-colors ${
                     pathname === '/admin' || pathname === '/admin/'
                       ? 'bg-amber-500 text-slate-950 font-bold'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -68,7 +68,7 @@ function AdminLayout() {
 
                 <Link
                   to="/admin/venues"
-                  className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+                  className={`px-2.5 py-1.5 rounded text-xs font-semibold transition-colors ${
                     pathname === '/admin/venues'
                       ? 'bg-amber-500 text-slate-950 font-bold'
                       : 'text-slate-400 hover:text-white hover:bg-slate-800'
@@ -78,14 +78,14 @@ function AdminLayout() {
                 </Link>
 
                 <span
-                  className="px-2.5 py-1 rounded text-xs text-slate-600 cursor-not-allowed select-none"
+                  className="px-2.5 py-1.5 rounded text-xs text-slate-600 cursor-not-allowed select-none"
                   title="Připravujeme"
                 >
                   Uživatelé
                 </span>
 
                 <span
-                  className="px-2.5 py-1 rounded text-xs text-slate-600 cursor-not-allowed select-none"
+                  className="px-2.5 py-1.5 rounded text-xs text-slate-600 cursor-not-allowed select-none"
                   title="Připravujeme"
                 >
                   Moderace
@@ -94,14 +94,14 @@ function AdminLayout() {
             </div>
 
             {/* User & Back link */}
-            <div className="flex items-center gap-4 text-xs">
+            <div className="flex shrink-0 items-center gap-4 text-xs">
               <span className="text-slate-400 hidden sm:inline">
                 Správce: <strong className="text-slate-200">{user.username}</strong>
               </span>
 
               <Link
                 to="/"
-                className="text-slate-400 hover:text-amber-400 transition-colors font-medium"
+                className="text-slate-400 hover:text-amber-400 transition-colors font-medium whitespace-nowrap"
               >
                 ← Zpět na portál
               </Link>

@@ -38,7 +38,7 @@ export function VenueOwnerScheduleCalendar({
       )}
 
       <div className="grid gap-5 lg:grid-cols-12 items-start">
-        <section className="lg:col-span-4 space-y-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+        <section className="min-w-0 lg:col-span-4 space-y-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
           <div className="flex items-center justify-between">
             <button type="button" onClick={() => s.setSelectedDate(`${shiftMonthString(month, -1)}-01`)} className="rounded-lg border border-slate-700 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:border-amber-500/50">←</button>
             <h2 className="text-sm font-bold text-white">{getMonthLabelCz(month)}</h2>
@@ -77,7 +77,7 @@ export function VenueOwnerScheduleCalendar({
           </div>
         </section>
 
-        <section className="lg:col-span-8 space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
+        <section className="min-w-0 lg:col-span-8 space-y-4 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-2 text-lg font-bold text-white">
@@ -104,7 +104,11 @@ export function VenueOwnerScheduleCalendar({
               V herně zatím nejsou žádné stoly. Přidejte je v záložce Otevírací doba a stoly.
             </p>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/50">
+            <>
+              <p className="text-[11px] text-slate-400 sm:hidden">
+                Posunutím do strany zobrazíte další časy →
+              </p>
+              <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/50">
               <table className="min-w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-800 text-slate-400">
@@ -160,6 +164,7 @@ export function VenueOwnerScheduleCalendar({
                 </tbody>
               </table>
             </div>
+            </>
           )}
 
           {s.selectedReservation && (

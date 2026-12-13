@@ -32,16 +32,19 @@ export function TournamentBracketView({
 
   if (stage === 'PLAYOFF') {
     return (
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
-        <h2 className="mb-4 text-lg font-bold text-white">{title}</h2>
-        <div className="flex gap-5 overflow-x-auto pb-2">
+      <section className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 sm:p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-white">{title}</h2>
+          <span className="text-xs text-slate-400 sm:hidden">Posunutím zobrazíte další kola →</span>
+        </div>
+        <div className="flex snap-x snap-mandatory gap-4 sm:gap-5 overflow-x-auto pb-2">
           {rounds.map((round) => {
             const roundMatches = matches
               .filter((m) => m.roundNumber === round)
               .sort((a, b) => a.matchOrder - b.matchOrder)
 
             return (
-              <div key={round} className="flex min-w-[260px] flex-1 flex-col gap-3">
+              <div key={round} className="flex min-w-[260px] snap-start flex-1 flex-col gap-3">
                 <h3 className="rounded-lg bg-slate-950/80 px-3 py-1.5 text-center text-xs font-semibold uppercase tracking-wider text-amber-300">
                   {getPlayoffRoundLabel(round, maxRound, stage)}
                 </h3>

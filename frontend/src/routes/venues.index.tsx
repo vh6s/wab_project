@@ -20,7 +20,7 @@ function VenuesPage() {
   )
 
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:py-8 sm:px-6 lg:px-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
@@ -33,16 +33,16 @@ function VenuesPage() {
           </p>
         </div>
         {isAuthenticated && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2">
             <Link
               to="/venues/loans"
-              className="inline-flex items-center justify-center rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-amber-500/50 hover:text-amber-300"
+              className="inline-flex w-full sm:w-auto items-center justify-center rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-200 hover:border-amber-500/50 hover:text-amber-300"
             >
               Moje rezervace a výpůjčky
             </Link>
             <Link
               to="/venues/manage"
-              className="inline-flex items-center justify-center rounded-xl bg-amber-500/15 border border-amber-500/40 px-4 py-2.5 text-sm font-semibold text-amber-300 hover:bg-amber-500/25"
+              className="inline-flex w-full sm:w-auto items-center justify-center rounded-xl bg-amber-500/15 border border-amber-500/40 px-4 py-2.5 text-sm font-semibold text-amber-300 hover:bg-amber-500/25"
             >
               Správa mých heren
             </Link>

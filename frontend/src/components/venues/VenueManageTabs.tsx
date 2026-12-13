@@ -48,7 +48,7 @@ export function VenueManageTabs({ tabs, activeTab, onSelectTab }: VenueManageTab
     <div
       role="tablist"
       aria-label="Sekce správy herny"
-      className="flex flex-wrap items-end gap-1 border-b border-slate-800 px-1 pt-1"
+      className="flex flex-nowrap sm:flex-wrap items-end gap-1 overflow-x-auto no-scrollbar border-b border-slate-800 px-1 pt-1"
     >
       {tabs.map((tab, index) => {
         const isActive = tab.id === activeTab

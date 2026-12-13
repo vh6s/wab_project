@@ -132,18 +132,18 @@ export function SessionHeaderCard({
       </div>
 
       {/* Center: Round / Active Turn / Target Pill */}
-      <div className="hidden md:flex items-center divide-x divide-slate-800 rounded-xl border border-slate-800/90 bg-[#121723] px-3.5 py-1.5 text-xs">
-        <div className="pr-3 flex items-center gap-1.5 text-slate-400">
+      <div className="flex w-full md:w-auto flex-wrap items-center justify-between md:justify-start md:divide-x divide-slate-800 gap-2 md:gap-0 rounded-xl border border-slate-800/90 bg-[#121723] px-3.5 py-1.5 text-xs">
+        <div className="md:pr-3 flex items-center gap-1.5 text-slate-400">
           <span>Kolo</span>
           <strong className="font-bold text-amber-400">{roundNumber}</strong>
         </div>
-        <div className="px-3 flex items-center gap-1.5 text-slate-400">
+        <div className="md:px-3 flex items-center gap-1.5 text-slate-400">
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
           <span>Na tahu</span>
           <strong className="font-bold text-white">{activePlayerLabel}</strong>
         </div>
         {targetScore !== null && (
-          <div className="pl-3 flex items-center gap-1.5 text-slate-400">
+          <div className="md:pl-3 flex items-center gap-1.5 text-slate-400">
             <span>Cíl</span>
             <strong className="font-bold text-slate-200">{targetScore.toLocaleString('cs-CZ')}</strong>
           </div>
@@ -151,7 +151,7 @@ export function SessionHeaderCard({
       </div>
 
       {/* Right: Call toggle + Primary CTA + Sidebar toggle + Menu */}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {isParticipant && (
           <button
             type="button"
@@ -159,7 +159,7 @@ export function SessionHeaderCard({
               if (!showSidebar && videoPlacement === 'sidebar') setShowSidebar(true)
               setShowCallPanel(!showCallPanel)
             }}
-            className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-colors ${
               showCallPanel
                 ? 'border-slate-700 bg-slate-800/90 text-white hover:bg-slate-700'
                 : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
@@ -171,7 +171,7 @@ export function SessionHeaderCard({
         )}
 
         {!isAuthenticated ? (
-          <Link to="/login" className="rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400">
+          <Link to="/login" className="inline-flex min-h-9 items-center rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400">
             Přihlásit se
           </Link>
         ) : isHost && (session.status === 'OPEN' || session.status === 'FULL') ? (
@@ -179,7 +179,7 @@ export function SessionHeaderCard({
             type="button"
             disabled={actionLoading}
             onClick={() => onStatusChange('IN_PROGRESS')}
-            className="rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+            className="min-h-9 rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
           >
             Zahájit hru
           </button>
@@ -188,7 +188,7 @@ export function SessionHeaderCard({
             type="button"
             disabled={actionLoading}
             onClick={onOpenFinishModal}
-            className="rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+            className="min-h-9 rounded-xl bg-amber-500 px-3.5 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
           >
             Zapsat výsledky
           </button>
@@ -197,7 +197,7 @@ export function SessionHeaderCard({
             type="button"
             disabled={actionLoading}
             onClick={() => onJoinOrLeave('join')}
-            className="rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+            className="min-h-9 rounded-xl bg-amber-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
           >
             Připojit se
           </button>
@@ -209,7 +209,7 @@ export function SessionHeaderCard({
           onClick={() => setShowSidebar(!showSidebar)}
           aria-label={showSidebar ? 'Skrýt pravý panel' : 'Zobrazit pravý panel'}
           title={showSidebar ? 'Skrýt pravý panel' : 'Zobrazit pravý panel'}
-          className={`flex h-8 w-8 items-center justify-center rounded-xl border text-xs transition-colors ${
+          className={`flex h-9 w-9 items-center justify-center rounded-xl border text-xs transition-colors ${
             showSidebar
               ? 'border-slate-700 bg-slate-800/90 text-white'
               : 'border-slate-800 bg-slate-900 text-slate-400 hover:text-white'
@@ -224,7 +224,7 @@ export function SessionHeaderCard({
             type="button"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Další možnosti stolu"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white transition-colors"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:text-white transition-colors"
           >
             •••
           </button>
