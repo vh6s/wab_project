@@ -40,6 +40,8 @@ model User {
   ownedGroups              GameGroup[]             @relation("OwnedGroups")
   groupMemberships         GroupMember[]
   bazaarListings           BazaarListing[]
+  bazaarMessagesAsBuyer BazaarMessage[]      @relation("BazaarBuyerMessages")
+  bazaarMessagesSent    BazaarMessage[]      @relation("BazaarSentMessages")
   organizedTournaments     Tournament[]            @relation("OrganizedTournaments")
   tournamentParticipations TournamentParticipant[]
   ownedVenueProfiles       VenueProfile[]          @relation("VenueProfileOwner")
@@ -489,6 +491,7 @@ model BazaarListing {
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
 
+  messages BazaarMessage[]
   @@index([status, createdAt])
   @@index([gameId])
   @@map("bazaar_listings")
@@ -610,4 +613,21 @@ model TournamentMatch {
 
   @@index([tournamentId, stage, roundNumber])
   @@map("tournament_matches")
+}
+
+
+/// Private message between a prospective buyer and the seller of a bazaar listing
+model BazaarMessage {
+  id        String        @id @default(uuid())
+  listingId String
+  listing   BazaarListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  buyerId   String
+  buyer     User          @relation("BazaarBuyerMessages", fields: [buyerId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User          @relation("BazaarSentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime      @default(now())
+
+  @@index([listingId, buyerId, createdAt])
+  @@map("bazaar_messages")
 }
