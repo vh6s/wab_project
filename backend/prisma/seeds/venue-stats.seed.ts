@@ -265,7 +265,8 @@ function buildReservationsData(
   tables: SeededTable[],
   guestIds: string[],
   now: Date,
-  rand: () => number
+  rand: () => number,
+  timeZone: string = VENUE_TIME_ZONE
 ) {
   const occupiedByTable = new Map<string, TimeInterval[]>(tables.map((t) => [t.id, []]));
   const reservations: Array<{
@@ -282,7 +283,7 @@ function buildReservationsData(
   for (let dayOffset = -350; dayOffset <= 10; dayOffset++) {
     if (dayOffset === 0) continue;
     const referenceDate = new Date(now.getTime() + dayOffset * DAY_MS);
-    const localDateStr = formatInTimeZone(referenceDate, VENUE_TIME_ZONE, 'yyyy-MM-dd');
+    const localDateStr = formatInTimeZone(referenceDate, timeZone, 'yyyy-MM-dd');
     const weekday = new Date(`${localDateStr}T12:00:00.000Z`).getUTCDay();
     const isFuture = dayOffset > 0;
     const targetBookings = isFuture
@@ -302,7 +303,7 @@ function buildReservationsData(
       if (maxDurationHours < 2) continue;
       const durationHours = maxDurationHours >= 3 && rand() < 0.45 ? 3 : 2;
       const hh = String(startHour).padStart(2, '0');
-      const startAt = fromZonedTime(`${localDateStr}T${hh}:00:00`, VENUE_TIME_ZONE);
+      const startAt = fromZonedTime(`${localDateStr}T${hh}:00:00`, timeZone);
       const endAt = new Date(startAt.getTime() + durationHours * HOUR_MS);
 
       if (!isFuture && startAt >= now) continue;
@@ -453,26 +454,20 @@ function buildLoansData(
   return loans;
 }
 
-export async function seedVenueDemoData(): Promise<void> {
-  console.log('🏠 Seeding demo venue, 1,000 catalog games, reservations & loans for statistics...');
+export interface SeedVenueOperationalOptions {
+  timeZone?: string;
+  targetCatalogSize?: number;
+  randomSeed?: number;
+  preserveOpeningHours?: boolean;
+}
 
-  const owner = await prisma.user.findUnique({
-    where: { email: OWNER_EMAIL },
-    select: { id: true, email: true, username: true },
-  });
-  if (!owner) {
-    throw new Error(`Owner user "${OWNER_EMAIL}" not found. Run dev-users seed first!`);
-  }
-
-  const userRole = await prisma.role.findUnique({
+async function ensureDemoGuestIds(): Promise<string[]> {
+  const userRole = await prisma.role.upsert({
     where: { name: 'USER' },
-    select: { id: true },
+    update: {},
+    create: { name: 'USER' },
   });
-  if (!userRole) {
-    throw new Error('Role "USER" not found. Run roles seed first!');
-  }
 
-  // 1. Upsert generated guest accounts (distinct from admin and honza@kostky.cz).
   const guestIds: string[] = [];
   for (const guest of DEMO_GUEST_USERS) {
     const user = await prisma.user.upsert({
@@ -489,9 +484,149 @@ export async function seedVenueDemoData(): Promise<void> {
     });
     guestIds.push(user.id);
   }
+  return guestIds;
+}
+
+/** Populates opening hours, tables, catalog games, reservations, and loans for a venue. */
+export async function seedVenueOperationalData(
+  venueId: string,
+  options: SeedVenueOperationalOptions = {}
+): Promise<void> {
+  const timeZone = options.timeZone ?? VENUE_TIME_ZONE;
+  const targetCatalogSize = options.targetCatalogSize ?? TARGET_CATALOG_SIZE;
+  const rand = createSeededRandom(options.randomSeed ?? 20261211);
+  const now = new Date();
+
+  const guestIds = await ensureDemoGuestIds();
   console.log(`  ✓ ${guestIds.length} demo guest accounts ready`);
 
-  // 2. Find or create Honza's published venue profile.
+  for (const hours of OPENING_HOURS_SPEC) {
+    await prisma.venueOpeningHours.upsert({
+      where: { venueProfileId_weekday: { venueProfileId: venueId, weekday: hours.weekday } },
+      update: options.preserveOpeningHours
+        ? {}
+        : { isClosed: hours.isClosed, openTime: hours.openTime, closeTime: hours.closeTime },
+      create: {
+        venueProfileId: venueId,
+        weekday: hours.weekday,
+        isClosed: hours.isClosed,
+        openTime: hours.openTime,
+        closeTime: hours.closeTime,
+      },
+    });
+  }
+
+  const tables: SeededTable[] = [];
+  for (const spec of TABLES_SPEC) {
+    const table = await prisma.venueTable.upsert({
+      where: { venueProfileId_name: { venueProfileId: venueId, name: spec.name } },
+      update: { capacity: spec.capacity, isActive: true },
+      create: {
+        venueProfileId: venueId,
+        name: spec.name,
+        capacity: spec.capacity,
+        isActive: true,
+      },
+      select: { id: true, name: true, capacity: true },
+    });
+    tables.push(table);
+  }
+  console.log(`  ✓ ${tables.length} tables & opening hours ready`);
+
+  const existingVenueGames = await prisma.venueProfileGame.findMany({
+    where: { venueProfileId: venueId },
+    select: { id: true, gameId: true, availableToRent: true, copyCount: true },
+  });
+
+  const existingGameIds = new Set(existingVenueGames.map((g) => g.gameId));
+  for (const existingGame of existingVenueGames) {
+    if (!existingGame.availableToRent || existingGame.copyCount < 2) {
+      await prisma.venueProfileGame.update({
+        where: { id: existingGame.id },
+        data: { availableToRent: true, copyCount: Math.max(2, existingGame.copyCount) },
+      });
+    }
+  }
+
+  const catalogGames = await prisma.game.findMany({
+    select: { id: true },
+    orderBy: [
+      { bggRank: { sort: 'asc', nulls: 'last' } },
+      { usersRated: 'desc' },
+      { title: 'asc' },
+    ],
+    take: targetCatalogSize,
+  });
+
+  const missingGames = catalogGames.filter((g) => !existingGameIds.has(g.id));
+  if (existingVenueGames.length === 0 && catalogGames.length === 0) {
+    console.warn('  ⚠️ No games found in catalog. Run games seed first to populate venue catalog.');
+    return;
+  }
+
+  const combinedGameIds = [
+    ...existingVenueGames.map((g) => g.gameId),
+    ...missingGames.map((g) => g.id),
+  ];
+  const venueGamesSpec: SeededVenueGame[] = combinedGameIds.map((gameId, index) => {
+    const existing = existingVenueGames.find((g) => g.gameId === gameId);
+    return {
+      gameId,
+      copyCount: existing ? Math.max(2, existing.copyCount) : getCopyCountForIndex(index, rand),
+    };
+  });
+
+  const newGamesSpec = venueGamesSpec.filter((g) => !existingGameIds.has(g.gameId));
+  const insertedGames = await prisma.venueProfileGame.createMany({
+    data: newGamesSpec.map(({ gameId, copyCount }) => ({
+      venueProfileId: venueId,
+      gameId,
+      availableToPlay: true,
+      availableToRent: true,
+      copyCount,
+    })),
+    skipDuplicates: true,
+  });
+  console.log(
+    `  ✓ Venue catalog ready: ${venueGamesSpec.length} games (${insertedGames.count} newly added)`
+  );
+
+  const existingReservationCount = await prisma.venueReservation.count({
+    where: { table: { venueProfileId: venueId } },
+  });
+  if (existingReservationCount === 0) {
+    const reservationsData = buildReservationsData(tables, guestIds, now, rand, timeZone);
+    const createdReservations = await prisma.venueReservation.createMany({ data: reservationsData });
+    console.log(
+      `  ✓ Seeded ${createdReservations.count} reservations across the past 350 days & upcoming week`
+    );
+  } else {
+    console.log(`  • Skipping reservations seed (${existingReservationCount} already exist for this venue)`);
+  }
+
+  const existingLoanCount = await prisma.venueGameLoan.count({
+    where: { venueProfileId: venueId },
+  });
+  if (existingLoanCount === 0) {
+    const loansData = buildLoansData(venueId, venueGamesSpec, guestIds, now, rand);
+    const createdLoans = await prisma.venueGameLoan.createMany({ data: loansData });
+    console.log(`  ✓ Seeded ${createdLoans.count} game loans (returned, active & overdue)`);
+  } else {
+    console.log(`  • Skipping loans seed (${existingLoanCount} already exist for this venue)`);
+  }
+}
+
+export async function seedVenueDemoData(): Promise<void> {
+  console.log('🏠 Seeding demo venue, 1,000 catalog games, reservations & loans for statistics...');
+
+  const owner = await prisma.user.findUnique({
+    where: { email: OWNER_EMAIL },
+    select: { id: true, email: true, username: true },
+  });
+  if (!owner) {
+    throw new Error(`Owner user "${OWNER_EMAIL}" not found. Run dev-users seed first!`);
+  }
+
   const now = new Date();
   const publishedAt = new Date(now.getTime() - 400 * DAY_MS);
   let venue = await prisma.venueProfile.findFirst({
@@ -524,116 +659,11 @@ export async function seedVenueDemoData(): Promise<void> {
     console.log(`  ✓ Venue "${venue.name}" already exists for ${owner.email}`);
   }
 
-  // 3. Upsert opening hours (all 7 days).
-  for (const hours of OPENING_HOURS_SPEC) {
-    await prisma.venueOpeningHours.upsert({
-      where: {
-        venueProfileId_weekday: {
-          venueProfileId: venue.id,
-          weekday: hours.weekday,
-        },
-      },
-      update: {
-        isClosed: hours.isClosed,
-        openTime: hours.openTime,
-        closeTime: hours.closeTime,
-      },
-      create: {
-        venueProfileId: venue.id,
-        weekday: hours.weekday,
-        isClosed: hours.isClosed,
-        openTime: hours.openTime,
-        closeTime: hours.closeTime,
-      },
-    });
-  }
-
-  // 4. Upsert physical tables.
-  const tables: SeededTable[] = [];
-  for (const spec of TABLES_SPEC) {
-    const table = await prisma.venueTable.upsert({
-      where: {
-        venueProfileId_name: {
-          venueProfileId: venue.id,
-          name: spec.name,
-        },
-      },
-      update: { capacity: spec.capacity, isActive: true },
-      create: {
-        venueProfileId: venue.id,
-        name: spec.name,
-        capacity: spec.capacity,
-        isActive: true,
-      },
-      select: { id: true, name: true, capacity: true },
-    });
-    tables.push(table);
-  }
-  console.log(`  ✓ ${tables.length} tables & opening hours ready`);
-
-  // 5. Attach up to 1,000 games (playable on spot + rentable with 1–7 copies).
-  const catalogGames = await prisma.game.findMany({
-    select: { id: true },
-    orderBy: [
-      { bggRank: { sort: 'asc', nulls: 'last' } },
-      { usersRated: 'desc' },
-      { title: 'asc' },
-    ],
-    take: TARGET_CATALOG_SIZE,
+  await seedVenueOperationalData(venue.id, {
+    timeZone: VENUE_TIME_ZONE,
+    targetCatalogSize: TARGET_CATALOG_SIZE,
+    randomSeed: 20261211,
   });
-
-  if (catalogGames.length === 0) {
-    console.warn('  ⚠️ No games found in catalog. Run games seed first to populate venue catalog.');
-    return;
-  }
-
-  const rand = createSeededRandom(20261211);
-  const venueGamesSpec: SeededVenueGame[] = catalogGames.map((game, index) => ({
-    gameId: game.id,
-    copyCount: getCopyCountForIndex(index, rand),
-  }));
-
-  const insertedGames = await prisma.venueProfileGame.createMany({
-    data: venueGamesSpec.map(({ gameId, copyCount }) => ({
-      venueProfileId: venue.id,
-      gameId,
-      availableToPlay: true,
-      availableToRent: true,
-      copyCount,
-    })),
-    skipDuplicates: true,
-  });
-  console.log(
-    `  ✓ Venue catalog ready: ${venueGamesSpec.length} games (${insertedGames.count} newly added, 1–7 copies each)`
-  );
-
-  // 6. Seed realistic reservations across past 350 days + upcoming 10 days (idempotent).
-  const existingReservationCount = await prisma.venueReservation.count({
-    where: { table: { venueProfileId: venue.id } },
-  });
-  if (existingReservationCount === 0) {
-    const reservationsData = buildReservationsData(tables, guestIds, now, rand);
-    const createdReservations = await prisma.venueReservation.createMany({
-      data: reservationsData,
-    });
-    console.log(`  ✓ Seeded ${createdReservations.count} reservations across the past 350 days & upcoming week`);
-  } else {
-    console.log(`  • Skipping reservations seed (${existingReservationCount} already exist for this venue)`);
-  }
-
-  // 7. Seed realistic game loans across past 340 days + active & overdue loans (idempotent).
-  const existingLoanCount = await prisma.venueGameLoan.count({
-    where: { venueProfileId: venue.id },
-  });
-  if (existingLoanCount === 0) {
-    const loansData = buildLoansData(venue.id, venueGamesSpec, guestIds, now, rand);
-    const createdLoans = await prisma.venueGameLoan.createMany({
-      data: loansData,
-    });
-    console.log(`  ✓ Seeded ${createdLoans.count} game loans (returned, active & overdue)`);
-  } else {
-    console.log(`  • Skipping loans seed (${existingLoanCount} already exist for this venue)`);
-  }
 
   console.log('✅ Demo venue statistics data ready!\n');
 }

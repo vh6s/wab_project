@@ -18,6 +18,7 @@
     "db:seed:games": "tsx prisma/seeds/games.seed.ts",
     "db:seed:users": "tsx prisma/seeds/dev-users.seed.ts",
     "db:seed:venue": "tsx prisma/seeds/venue-stats.seed.ts",
+    "db:seed:gamingarna": "tsx prisma/seeds/gamingarna.seed.ts",
     "db:seed:groups": "tsx prisma/seeds/groups.seed.ts",
     "db:studio": "prisma studio --schema=prisma/schema.prisma"
   },
