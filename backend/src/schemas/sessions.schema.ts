@@ -8,6 +8,7 @@ export const createSessionSchema = z.object({
   description: z.string().max(2000, 'Description cannot exceed 2000 characters.').optional(),
   gameId: z.string().uuid('Please select a valid board game ID.'),
   pluginId: z.string().uuid('Invalid plugin ID format.').optional(),
+  groupId: z.string().uuid('Invalid group ID format.').nullable().optional(),
   startTime: z.string().datetime({ message: 'Start time must be a valid ISO datetime string.' }),
   endTime: z.string().datetime({ message: 'End time must be a valid ISO datetime string.' }).optional(),
   locationType: z.enum(['OFFLINE', 'ONLINE']).optional().default('OFFLINE'),

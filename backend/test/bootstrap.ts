@@ -66,11 +66,12 @@ beforeAll(async () => {
  * Delete dependent group and session data before users and parent entities.
  */
 beforeEach(async () => {
+  await prisma.notification.deleteMany({});
+  await prisma.groupMessage.deleteMany({});
   await prisma.tournamentMatch.deleteMany({});
   await prisma.tournamentParticipant.deleteMany({});
   await prisma.tournament.deleteMany({});
   await prisma.venueGameLoan.deleteMany({});
-  await prisma.notification.deleteMany({});
   await prisma.venueReservation.deleteMany({});
   await prisma.venueOpeningHours.deleteMany({});
   await prisma.venueTable.deleteMany({});
@@ -78,7 +79,6 @@ beforeEach(async () => {
   await prisma.venueProfileGame.deleteMany({});
   await prisma.venueProfile.deleteMany({});
   await prisma.bazaarListing.deleteMany({});
-  await prisma.groupMessage.deleteMany({});
   await prisma.groupMember.deleteMany({});
   await prisma.gameGroup.deleteMany({});
   await prisma.sessionMessage.deleteMany({});

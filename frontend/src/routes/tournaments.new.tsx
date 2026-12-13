@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { GameSearchSelect } from '../components/games/GameSearchSelect'
+import { GroupEventVisibilityPicker } from '../components/groups/GroupEventVisibilityPicker'
 import { VenueLocationField } from '../components/venues/VenueLocationField'
 import { TrophyIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
@@ -16,6 +17,10 @@ import type {
 } from '../types/tournament'
 
 export const Route = createFileRoute('/tournaments/new')({
+  validateSearch: (search: Record<string, unknown>): { groupId?: string; gameId?: string } => ({
+    groupId: typeof search.groupId === 'string' ? search.groupId : undefined,
+    gameId: typeof search.gameId === 'string' ? search.gameId : undefined,
+  }),
   component: NewTournamentPage,
 })
 
@@ -29,9 +34,12 @@ function getDefaultStartInput(): string {
 function NewTournamentPage() {
   const navigate = useNavigate()
   const { isAuthenticated, isLoading: isAuthLoading, login } = useAuth()
+  const { groupId: initialGroupId } = Route.useSearch()
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [groupId, setGroupId] = useState(initialGroupId || '')
+  const [isPublic, setIsPublic] = useState(true)
   const [selectedGame, setSelectedGame] = useState<Game | null>(null)
   const [availablePlugins, setAvailablePlugins] = useState<Plugin[]>([])
   const [pluginId, setPluginId] = useState('')
@@ -102,6 +110,8 @@ function NewTournamentPage() {
         description: description.trim() || undefined,
         gameId: selectedGame.id,
         pluginId: pluginId || null,
+        groupId: groupId || null,
+        isPublic: groupId ? isPublic : true,
         format,
         locationType,
         location: location.trim() || undefined,
@@ -162,9 +172,19 @@ function NewTournamentPage() {
   return (
     <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
       <div className="mb-6">
-        <Link to="/tournaments" className="text-sm text-slate-400 hover:text-amber-400">
-          ← Zpět na turnaje a ligy
-        </Link>
+        {initialGroupId ? (
+          <Link
+            to="/community/$groupId"
+            params={{ groupId: initialGroupId }}
+            className="text-sm text-slate-400 hover:text-amber-400"
+          >
+            ← Zpět do herní skupiny
+          </Link>
+        ) : (
+          <Link to="/tournaments" className="text-sm text-slate-400 hover:text-amber-400">
+            ← Zpět na turnaje a ligy
+          </Link>
+        )}
         <h1 className="mt-2 text-3xl font-extrabold text-white">Založit nový turnaj</h1>
         <p className="mt-1 text-sm text-slate-400">
           Nastavte hru, soutěžní formát, kapacitu hráčů a otevřete registrace.
@@ -231,6 +251,14 @@ function NewTournamentPage() {
             </select>
           </div>
         )}
+
+        <GroupEventVisibilityPicker
+          groupId={groupId}
+          onGroupIdChange={setGroupId}
+          isPublic={isPublic}
+          onIsPublicChange={setIsPublic}
+          entityLabel="turnaj"
+        />
 
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-slate-200">Formát soutěže *</legend>

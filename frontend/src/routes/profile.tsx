@@ -5,6 +5,7 @@ import { ProfileCollectionShowcase } from '../components/profile/ProfileCollecti
 import { ProfileDangerZoneCard } from '../components/profile/ProfileDangerZoneCard'
 import { ProfileDeleteModal } from '../components/profile/ProfileDeleteModal'
 import { ProfileEditModal } from '../components/profile/ProfileEditModal'
+import { ProfileGroupsCard } from '../components/profile/ProfileGroupsCard'
 import { ProfileHeroCard } from '../components/profile/ProfileHeroCard'
 import { ProfileMostPlayedGames } from '../components/profile/ProfileMostPlayedGames'
 import { ProfileTournamentStatsCard } from '../components/profile/ProfileTournamentStatsCard'
@@ -113,6 +114,8 @@ function PlayerProfilePage() {
         recentMatches={profile.recentMatches}
         frequentPlayers={profile.frequentPlayers}
       />
+
+      <ProfileGroupsCard groups={profile.groups ?? []} />
 
       <ProfileCollectionShowcase collection={profile.collection} />
 

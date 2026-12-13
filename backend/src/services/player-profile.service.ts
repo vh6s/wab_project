@@ -52,6 +52,7 @@ export async function getMyPlayerProfile(userId: string) {
     totalOwned,
     totalFavorites,
     totalWishlist,
+    groupMemberships,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
@@ -99,6 +100,37 @@ export async function getMyPlayerProfile(userId: string) {
     prisma.userGameCollection.count({ where: { userId, isOwned: true } }),
     prisma.userGameCollection.count({ where: { userId, isFavorite: true } }),
     prisma.userGameCollection.count({ where: { userId, inWishlist: true } }),
+    prisma.groupMember.findMany({
+      where: { userId, status: 'JOINED' },
+      select: {
+        role: true,
+        joinedAt: true,
+        group: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            visibility: true,
+            ownerId: true,
+            createdAt: true,
+            updatedAt: true,
+            owner: {
+              select: {
+                id: true,
+                username: true,
+                avatarUrl: true,
+              },
+            },
+            _count: {
+              select: {
+                members: { where: { status: 'JOINED' } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { joinedAt: 'desc' },
+    }),
   ]);
 
   if (!user) {
@@ -132,6 +164,7 @@ export async function getMyPlayerProfile(userId: string) {
       },
       items: collectionItems,
     },
+    groups: groupMemberships,
   };
 }
 

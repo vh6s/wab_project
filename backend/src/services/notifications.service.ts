@@ -6,6 +6,9 @@ const notificationSelect = {
   title: true,
   message: true,
   venueProfileId: true,
+  groupId: true,
+  sessionId: true,
+  tournamentId: true,
   readAt: true,
   createdAt: true,
 } as const;

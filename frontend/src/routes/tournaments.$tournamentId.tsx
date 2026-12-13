@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { GroupMembersOnlyGate } from '../components/groups/GroupMembersOnlyGate'
 import { TournamentBracketView } from '../components/tournaments/TournamentBracketView'
 import { TournamentHeader } from '../components/tournaments/TournamentHeader'
 import { TournamentMatchResultModal } from '../components/tournaments/TournamentMatchResultModal'
@@ -18,6 +19,7 @@ function TournamentDetailPage() {
     detail,
     isLoading,
     loadError,
+    restrictedGroup,
     actionError,
     isActionBusy,
     openingSessionMatchId,
@@ -43,6 +45,17 @@ function TournamentDetailPage() {
         <div className="h-48 animate-pulse rounded-2xl border border-slate-800 bg-slate-900/60" />
         <div className="h-72 animate-pulse rounded-2xl border border-slate-800 bg-slate-900/60" />
       </main>
+    )
+  }
+
+  if (restrictedGroup) {
+    return (
+      <GroupMembersOnlyGate
+        group={restrictedGroup}
+        entityLabel="turnaj"
+        backTo="/tournaments"
+        backLabel="Zpět na turnaje"
+      />
     )
   }
 

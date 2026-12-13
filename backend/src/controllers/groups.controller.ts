@@ -178,3 +178,30 @@ export async function removeMember(
     }
   }
 }
+
+export async function getGroupSessions(req: Request<{ id: string }>, res: Response): Promise<void> {
+  try {
+    const viewer = req.user ? { id: req.user.id, role: req.user.role } : undefined;
+    const sessions = await groupsService.listGroupSessions(req.params.id, viewer);
+    res.json({ count: sessions.length, sessions });
+  } catch (error: unknown) {
+    if (!handleGroupServiceError(error, res)) {
+      throw error;
+    }
+  }
+}
+
+export async function getGroupTournaments(
+  req: Request<{ id: string }>,
+  res: Response
+): Promise<void> {
+  try {
+    const viewer = req.user ? { id: req.user.id, role: req.user.role } : undefined;
+    const tournaments = await groupsService.listGroupTournaments(req.params.id, viewer);
+    res.json({ count: tournaments.length, tournaments });
+  } catch (error: unknown) {
+    if (!handleGroupServiceError(error, res)) {
+      throw error;
+    }
+  }
+}

@@ -3,15 +3,19 @@ import { createFileRoute, useNavigate, Link } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
 import { SwordsIcon, PlusCircleIcon } from '../components/icons'
 import { GameSearchSelect } from '../components/games/GameSearchSelect'
+import { GroupEventVisibilityPicker } from '../components/groups/GroupEventVisibilityPicker'
 import { VenueLocationField } from '../components/venues/VenueLocationField'
 import { api, ApiError } from '../lib/api'
 import type { Game, GameSession } from '../types/api'
 import type { Plugin, PluginsListResponse } from '../types/plugin'
 
 export const Route = createFileRoute('/sessions/new')({
-  validateSearch: (search: Record<string, unknown>): { gameId?: string; pluginId?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>
+  ): { gameId?: string; pluginId?: string; groupId?: string } => ({
     gameId: typeof search.gameId === 'string' ? search.gameId : undefined,
     pluginId: typeof search.pluginId === 'string' ? search.pluginId : undefined,
+    groupId: typeof search.groupId === 'string' ? search.groupId : undefined,
   }),
   component: CreateSessionPage,
 })
@@ -19,10 +23,16 @@ export const Route = createFileRoute('/sessions/new')({
 function CreateSessionPage() {
   const { isAuthenticated, isLoading: authLoading, register } = useAuth()
   const navigate = useNavigate()
-  const { gameId: initialGameId, pluginId: initialPluginId } = Route.useSearch()
+  const {
+    gameId: initialGameId,
+    pluginId: initialPluginId,
+    groupId: initialGroupId,
+  } = Route.useSearch()
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
+  const [groupId, setGroupId] = useState<string>(initialGroupId || '')
+  const [isPublic, setIsPublic] = useState<boolean>(true)
 
   // Game selection state
   const [selectedGame, setSelectedGame] = useState<Game | null>(null)
@@ -114,12 +124,13 @@ function CreateSessionPage() {
         description: description.trim() || undefined,
         gameId,
         pluginId: pluginId || undefined,
+        groupId: groupId || undefined,
         startTime: new Date(startTime).toISOString(),
         locationType,
         location: locationType === 'OFFLINE' ? (location.trim() || undefined) : undefined,
         minPlayers: Number(minPlayers),
         maxPlayers: Number(maxPlayers),
-        isPublic: true,
+        isPublic: groupId ? isPublic : true,
         experienceLevel,
       })
       navigate({ to: '/sessions/$sessionId', params: { sessionId: res.session.id } })
@@ -177,9 +188,19 @@ function CreateSessionPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 space-y-6">
       <div>
-        <Link to="/sessions" className="text-sm font-semibold text-slate-300 hover:text-amber-400 transition-colors">
-          ← Zpět na herní stoly
-        </Link>
+        {initialGroupId ? (
+          <Link
+            to="/community/$groupId"
+            params={{ groupId: initialGroupId }}
+            className="text-sm font-semibold text-slate-300 hover:text-amber-400 transition-colors"
+          >
+            ← Zpět do herní skupiny
+          </Link>
+        ) : (
+          <Link to="/sessions" className="text-sm font-semibold text-slate-300 hover:text-amber-400 transition-colors">
+            ← Zpět na herní stoly
+          </Link>
+        )}
         <h1 className="text-2xl sm:text-3xl font-extrabold text-white mt-2">Založit nový herní stůl</h1>
         <p className="text-sm text-slate-300 mt-1">Vyberte hru, čas a pozvěte spoluhráče ke stolu.</p>
       </div>
@@ -246,6 +267,14 @@ function CreateSessionPage() {
             ) : null}
           </div>
         </div>
+
+        <GroupEventVisibilityPicker
+          groupId={groupId}
+          onGroupIdChange={setGroupId}
+          isPublic={isPublic}
+          onIsPublicChange={setIsPublic}
+          entityLabel="stůl"
+        />
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>

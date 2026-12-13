@@ -6,6 +6,7 @@ import {
   formatTournamentDateTime,
 } from '../../lib/tournament-labels'
 import type { Tournament } from '../../types/tournament'
+import { GroupBadge } from '../groups/GroupBadge'
 import { DiceIcon, PuzzleIcon, StoreIcon, TrophyIcon, UsersIcon } from '../icons'
 
 interface TournamentCardProps {
@@ -67,6 +68,13 @@ export function TournamentCard({ tournament }: TournamentCardProps) {
         )}
 
         <div className="flex flex-wrap gap-2 text-xs text-slate-300">
+          {tournament.group && (
+            <GroupBadge
+              group={tournament.group}
+              isMembersOnly={tournament.isPublic === false}
+              asLink={false}
+            />
+          )}
           <span className="inline-flex items-center gap-1 rounded-lg bg-slate-950/70 px-2.5 py-1 text-slate-300">
             <span>{LOCATION_TYPE_LABELS[tournament.locationType]}</span>
             {tournament.location && (

@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { api, ApiError } from '../../lib/api'
+import type { GameGroup } from '../../types/api'
 
 interface GroupCreateModalProps {
   onClose: () => void
-  onCreated: () => void
+  onCreated: (group: GameGroup) => void
 }
 
 export function GroupCreateModal({ onClose, onCreated }: GroupCreateModalProps) {
@@ -35,13 +36,13 @@ export function GroupCreateModal({ onClose, onCreated }: GroupCreateModalProps) 
     setIsSubmitting(true)
 
     try {
-      await api.post('/groups', {
+      const res = await api.post<{ group: GameGroup }>('/groups', {
         name: name.trim(),
         description: description.trim() || undefined,
         visibility,
         ...(visibility === 'PRIVATE' ? { passcode } : {}),
       })
-      onCreated()
+      onCreated(res.group)
     } catch (err: unknown) {
       setError(
         err instanceof ApiError

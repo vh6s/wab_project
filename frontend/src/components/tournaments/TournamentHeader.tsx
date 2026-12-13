@@ -7,6 +7,7 @@ import {
   formatTournamentDateTime,
 } from '../../lib/tournament-labels'
 import type { TournamentDetail } from '../../types/tournament'
+import { GroupBadge } from '../groups/GroupBadge'
 import { DiceIcon, PuzzleIcon, StoreIcon, TrophyIcon, UsersIcon } from '../icons'
 
 interface TournamentHeaderProps {
@@ -64,6 +65,12 @@ export function TournamentHeader({
           ← Všechny turnaje
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          {tournament.group && (
+            <GroupBadge
+              group={tournament.group}
+              isMembersOnly={tournament.isPublic === false}
+            />
+          )}
           <span
             className={`rounded-full border px-3 py-1 text-xs font-medium ${formatMeta.badgeClass}`}
           >

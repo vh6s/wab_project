@@ -18,6 +18,7 @@ export function useTournamentDetail(tournamentId: string) {
   const [detail, setDetail] = useState<TournamentDetailResponse | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [restrictedGroup, setRestrictedGroup] = useState<{ id: string; name: string } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [isActionBusy, setIsActionBusy] = useState(false)
   const [openingSessionMatchId, setOpeningSessionMatchId] = useState<string | null>(null)
@@ -29,15 +30,20 @@ export function useTournamentDetail(tournamentId: string) {
   const loadDetail = useCallback(async () => {
     setIsLoading(true)
     setLoadError(null)
+    setRestrictedGroup(null)
     try {
       const data = await api.get<TournamentDetailResponse>(`/tournaments/${tournamentId}`)
       setDetail(data)
     } catch (err) {
-      setLoadError(
-        err instanceof ApiError
-          ? err.message
-          : 'Turnaj se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.'
-      )
+      if (err instanceof ApiError && err.code === 'GROUP_MEMBERS_ONLY' && err.group) {
+        setRestrictedGroup(err.group)
+      } else {
+        setLoadError(
+          err instanceof ApiError
+            ? err.message
+            : 'Turnaj se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.'
+        )
+      }
     } finally {
       setIsLoading(false)
     }
@@ -159,6 +165,7 @@ export function useTournamentDetail(tournamentId: string) {
     detail,
     isLoading,
     loadError,
+    restrictedGroup,
     actionError,
     isActionBusy,
     openingSessionMatchId,

@@ -1,5 +1,7 @@
 import { useEffect, useRef, type FormEventHandler } from 'react'
+import { Link } from '@tanstack/react-router'
 import type { ChatMessage } from '../types/api'
+import { SwordsIcon, TrophyIcon } from './icons'
 
 interface ChatPanelProps {
   title: string
@@ -77,6 +79,69 @@ export function ChatPanel({
               hour: '2-digit',
               minute: '2-digit',
             })
+
+            if (message.type === 'SESSION_CREATED' || message.type === 'TOURNAMENT_CREATED') {
+              const isSession = message.type === 'SESSION_CREATED'
+              const linkedTitle = isSession
+                ? message.session?.title
+                : message.tournament?.title
+              const linkedGame = isSession
+                ? message.session?.game?.title
+                : message.tournament?.game?.title
+              const linkedStartTime = isSession
+                ? message.session?.startTime
+                : message.tournament?.startTime
+
+              return (
+                <div
+                  key={message.id}
+                  className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-amber-300">
+                    <span className="inline-flex items-center gap-1.5 font-bold">
+                      {isSession ? (
+                        <SwordsIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                      ) : (
+                        <TrophyIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                      )}
+                      <span>{isSession ? 'Nový herní stůl' : 'Nový turnaj'}</span>
+                    </span>
+                    <span className="text-slate-400">{time}</span>
+                  </div>
+                  <p className="text-slate-100 leading-relaxed">{message.content}</p>
+                  {linkedTitle && (
+                    <p className="text-[11px] text-slate-300">
+                      {linkedGame ? `${linkedGame}` : ''}
+                      {linkedStartTime
+                        ? ` · ${new Date(linkedStartTime).toLocaleString('cs-CZ', {
+                            day: 'numeric',
+                            month: 'short',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}`
+                        : ''}
+                    </p>
+                  )}
+                  {isSession && message.sessionId ? (
+                    <Link
+                      to="/sessions/$sessionId"
+                      params={{ sessionId: message.sessionId }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
+                    >
+                      Otevřít herní stůl →
+                    </Link>
+                  ) : !isSession && message.tournamentId ? (
+                    <Link
+                      to="/tournaments/$tournamentId"
+                      params={{ tournamentId: message.tournamentId }}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-amber-400"
+                    >
+                      Otevřít turnaj →
+                    </Link>
+                  ) : null}
+                </div>
+              )
+            }
 
             return (
               <div key={message.id} className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>

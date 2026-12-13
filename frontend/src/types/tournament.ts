@@ -1,3 +1,5 @@
+import type { GroupSummary } from './api'
+
 export type TournamentFormat = 'SINGLE_ELIMINATION' | 'ROUND_ROBIN' | 'GROUPS_AND_PLAYOFF'
 
 export type TournamentStatus =
@@ -87,6 +89,9 @@ export interface Tournament {
   gameId: string
   pluginId: string | null
   organizerId: string
+  groupId?: string | null
+  isPublic?: boolean
+  group?: GroupSummary | null
   format: TournamentFormat
   status: TournamentStatus
   locationType: TournamentLocationType
@@ -155,6 +160,8 @@ export interface CreateTournamentPayload {
   description?: string
   gameId: string
   pluginId?: string | null
+  groupId?: string | null
+  isPublic?: boolean
   format: TournamentFormat
   locationType: TournamentLocationType
   location?: string

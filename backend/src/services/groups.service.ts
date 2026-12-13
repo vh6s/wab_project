@@ -7,6 +7,15 @@ import type {
   TransferGroupOwnershipInput,
   UpdateGroupInput,
 } from '../schemas/groups.schema.js';
+import {
+  groupBadgeSelect,
+  groupChatMessageSelect,
+  isUserJoinedGroupMember,
+} from './group-activities.service.js';
+import {
+  formatTournamentListItem,
+  tournamentListInclude,
+} from './tournaments/tournaments.service.js';
 
 type GroupTransactionClient = Omit<
   typeof prisma,
@@ -41,21 +50,6 @@ export const groupSelect = {
   _count: {
     select: {
       members: { where: { status: 'JOINED' } },
-    },
-  },
-} as const;
-
-const groupMessageSelect = {
-  id: true,
-  groupId: true,
-  senderId: true,
-  content: true,
-  createdAt: true,
-  sender: {
-    select: {
-      id: true,
-      username: true,
-      avatarUrl: true,
     },
   },
 } as const;
@@ -152,7 +146,7 @@ export async function listGroupMessages(userId: string, groupId: string) {
 
   const messages = await prisma.groupMessage.findMany({
     where: { groupId },
-    select: groupMessageSelect,
+    select: groupChatMessageSelect,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: 100,
   });
@@ -168,8 +162,8 @@ export async function createGroupMessage(
   await requireActiveGroupMember(userId, groupId);
 
   return prisma.groupMessage.create({
-    data: { groupId, senderId: userId, content },
-    select: groupMessageSelect,
+    data: { groupId, senderId: userId, type: 'TEXT', content },
+    select: groupChatMessageSelect,
   });
 }
 
@@ -214,16 +208,118 @@ export async function updateGroup(userId: string, id: string, input: UpdateGroup
         ? await bcrypt.hash(input.passcode, 12)
         : undefined;
 
-  return prisma.gameGroup.update({
-    where: { id },
-    data: {
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.description !== undefined ? { description: input.description } : {}),
-      ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
-      ...(passcodeHash !== undefined ? { passcodeHash } : {}),
-    },
-    select: groupSelect,
+  const isTransitioningToPrivate =
+    existingGroup.visibility === 'PUBLIC' && nextVisibility === 'PRIVATE';
+
+  return prisma.$transaction(async (transaction: GroupTransactionClient) => {
+    const updatedGroup = await transaction.gameGroup.update({
+      where: { id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.description !== undefined ? { description: input.description } : {}),
+        ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
+        ...(passcodeHash !== undefined ? { passcodeHash } : {}),
+      },
+      select: groupSelect,
+    });
+
+    if (isTransitioningToPrivate) {
+      await Promise.all([
+        transaction.gameSession.updateMany({
+          where: { groupId: id, isPublic: true },
+          data: { isPublic: false },
+        }),
+        transaction.tournament.updateMany({
+          where: { groupId: id, isPublic: true },
+          data: { isPublic: false },
+        }),
+      ]);
+    }
+
+    return updatedGroup;
   });
+}
+
+async function resolveGroupActivityAccess(
+  groupId: string,
+  viewer?: { id: string; role: string }
+): Promise<{ isMemberOrAdmin: boolean }> {
+  const group = await prisma.gameGroup.findUnique({
+    where: { id: groupId },
+    select: { id: true, visibility: true },
+  });
+
+  if (!group) {
+    throw new GroupServiceError('Group not found.', 404);
+  }
+
+  const isMemberOrAdmin =
+    viewer?.role === 'ADMIN' ||
+    (viewer ? await isUserJoinedGroupMember(viewer.id, groupId) : false);
+
+  if (group.visibility === 'PRIVATE' && !isMemberOrAdmin) {
+    throw new GroupServiceError('Only group members can view private group activities.', 403);
+  }
+
+  return { isMemberOrAdmin };
+}
+
+export async function listGroupSessions(
+  groupId: string,
+  viewer?: { id: string; role: string }
+) {
+  const { isMemberOrAdmin } = await resolveGroupActivityAccess(groupId, viewer);
+
+  return prisma.gameSession.findMany({
+    where: {
+      groupId,
+      tournamentMatch: { is: null },
+      ...(isMemberOrAdmin ? {} : { isPublic: true }),
+    },
+    include: {
+      game: true,
+      group: { select: groupBadgeSelect },
+      host: {
+        select: {
+          id: true,
+          username: true,
+          avatarUrl: true,
+        },
+      },
+      participants: {
+        select: {
+          id: true,
+          userId: true,
+          role: true,
+          status: true,
+        },
+      },
+      _count: {
+        select: {
+          participants: true,
+        },
+      },
+    },
+    orderBy: { startTime: 'asc' },
+  });
+}
+
+export async function listGroupTournaments(
+  groupId: string,
+  viewer?: { id: string; role: string }
+) {
+  const { isMemberOrAdmin } = await resolveGroupActivityAccess(groupId, viewer);
+
+  const rows = await prisma.tournament.findMany({
+    where: {
+      groupId,
+      ...(isMemberOrAdmin ? {} : { isPublic: true }),
+    },
+    include: tournamentListInclude,
+    orderBy: [{ startTime: 'asc' }, { createdAt: 'desc' }],
+  });
+
+  return rows.map(formatTournamentListItem);
 }
 
 export async function deleteGroup(userId: string, id: string): Promise<void> {

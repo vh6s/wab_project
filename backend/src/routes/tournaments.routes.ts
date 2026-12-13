@@ -34,7 +34,7 @@ const router = Router();
  *     tags: [Tournaments]
  *     summary: List public tournaments and leagues with pagination
  */
-router.get('/', listTournaments);
+router.get('/', optionalAuthenticate, listTournaments);
 
 /**
  * @openapi

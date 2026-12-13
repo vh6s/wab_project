@@ -70,10 +70,27 @@ export function NotificationBell() {
         setUnreadCount((current) => Math.max(0, current - 1))
       }
       setIsOpen(false)
-      await navigate({
-        to: '/venues/manage/$venueProfileId',
-        params: { venueProfileId: notification.venueProfileId },
-      })
+      if (notification.type === 'GROUP_SESSION_CREATED' && notification.sessionId) {
+        await navigate({
+          to: '/sessions/$sessionId',
+          params: { sessionId: notification.sessionId },
+        })
+      } else if (notification.type === 'GROUP_TOURNAMENT_CREATED' && notification.tournamentId) {
+        await navigate({
+          to: '/tournaments/$tournamentId',
+          params: { tournamentId: notification.tournamentId },
+        })
+      } else if (notification.venueProfileId) {
+        await navigate({
+          to: '/venues/manage/$venueProfileId',
+          params: { venueProfileId: notification.venueProfileId },
+        })
+      } else if (notification.groupId) {
+        await navigate({
+          to: '/community/$groupId',
+          params: { groupId: notification.groupId },
+        })
+      }
     } catch {
       setErrorMessage('Upozornění se nepodařilo otevřít. Zkuste to prosím znovu.')
     }

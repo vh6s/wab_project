@@ -19,6 +19,8 @@ export const createTournamentSchema = z
     description: optionalTrimmedString(2000),
     gameId: z.string().uuid('Invalid board game UUID.'),
     pluginId: z.string().uuid('Invalid plugin UUID.').nullable().optional(),
+    groupId: z.string().uuid('Invalid group UUID.').nullable().optional(),
+    isPublic: z.boolean().optional().default(true),
     format: z
       .enum(['SINGLE_ELIMINATION', 'ROUND_ROBIN', 'GROUPS_AND_PLAYOFF'])
       .optional()
@@ -83,6 +85,8 @@ export const listTournamentsQuerySchema = z.object({
   format: z.enum(['SINGLE_ELIMINATION', 'ROUND_ROBIN', 'GROUPS_AND_PLAYOFF', 'ALL']).optional(),
   locationType: z.enum(['OFFLINE', 'ONLINE']).optional(),
   gameId: z.string().uuid().optional(),
+  groupId: z.string().uuid().optional(),
+  scope: z.enum(['all', 'my-groups']).optional(),
   search: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional().default(24),
   offset: z.coerce.number().int().min(0).optional().default(0),

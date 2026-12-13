@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { SwordsIcon, PlusCircleIcon, SearchIcon } from '../components/icons'
+import { GroupBadge } from '../components/groups/GroupBadge'
+import { SwordsIcon, PlusCircleIcon, SearchIcon, UsersIcon } from '../components/icons'
+import { useAuth } from '../context/AuthContext'
 import { api, ApiError } from '../lib/api'
 import type { GameSession } from '../types/api'
 
@@ -14,7 +16,9 @@ const EXPERIENCE_LABELS: Record<string, string> = {
 }
 
 function SessionsIndexPage() {
+  const { isAuthenticated } = useAuth()
   const [sessions, setSessions] = useState<GameSession[]>([])
+  const [scope, setScope] = useState<'all' | 'my-groups'>('all')
   const [locationType, setLocationType] = useState<string>('ALL')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -26,6 +30,7 @@ function SessionsIndexPage() {
     try {
       const response = await api.get<{ count?: number; sessions?: GameSession[] } | GameSession[]>('/sessions', {
         locationType: locationType === 'ALL' ? undefined : locationType,
+        scope: scope === 'my-groups' ? 'my-groups' : undefined,
       })
 
       const items = Array.isArray(response) ? response : (response?.sessions ?? [])
@@ -40,7 +45,7 @@ function SessionsIndexPage() {
     } finally {
       setLoading(false)
     }
-  }, [locationType])
+  }, [locationType, scope])
 
   useEffect(() => {
     fetchSessions()
@@ -80,6 +85,21 @@ function SessionsIndexPage() {
       {/* Filter Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtr podle místa hraní">
+          {isAuthenticated && (
+            <button
+              type="button"
+              aria-pressed={scope === 'my-groups'}
+              onClick={() => setScope((current) => (current === 'my-groups' ? 'all' : 'my-groups'))}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
+                scope === 'my-groups'
+                  ? 'bg-amber-500/20 border border-amber-400 text-amber-300 font-bold'
+                  : 'border border-slate-800 bg-slate-900 text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              <UsersIcon aria-hidden="true" className="h-4 w-4" />
+              <span>Moje skupiny</span>
+            </button>
+          )}
           {[
             { id: 'ALL', label: 'Všechny stoly' },
             { id: 'OFFLINE', label: 'Osobní setkání' },
@@ -193,6 +213,16 @@ function SessionsIndexPage() {
                   <h2 className="text-xl font-bold text-white group-hover:text-amber-400 transition-colors">
                     {session.title}
                   </h2>
+
+                  {session.group && (
+                    <div>
+                      <GroupBadge
+                        group={session.group}
+                        isMembersOnly={session.isPublic === false}
+                        asLink={false}
+                      />
+                    </div>
+                  )}
 
                   <div className="space-y-1 text-sm text-slate-300">
                     <p>

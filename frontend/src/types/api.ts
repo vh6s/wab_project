@@ -9,12 +9,21 @@ export interface User {
   updatedAt: string
 }
 
+export interface GroupSummary {
+  id: string
+  name: string
+  visibility: 'PUBLIC' | 'PRIVATE'
+}
+
 export interface AppNotification {
   id: string
-  type: 'VENUE_OWNER_INVITED'
+  type: 'VENUE_OWNER_INVITED' | 'GROUP_SESSION_CREATED' | 'GROUP_TOURNAMENT_CREATED'
   title: string
   message: string
-  venueProfileId: string
+  venueProfileId: string | null
+  groupId: string | null
+  sessionId: string | null
+  tournamentId: string | null
   readAt: string | null
   createdAt: string
 }
@@ -116,7 +125,30 @@ export interface ChatMessage {
     username: string
     avatarUrl: string | null
   }
+  type?: 'TEXT' | 'SESSION_CREATED' | 'TOURNAMENT_CREATED'
   content: string
+  sessionId?: string | null
+  tournamentId?: string | null
+  session?: {
+    id: string
+    title: string
+    startTime: string
+    status: string
+    game: {
+      id: string
+      title: string
+    }
+  } | null
+  tournament?: {
+    id: string
+    title: string
+    startTime: string
+    status: string
+    game: {
+      id: string
+      title: string
+    }
+  } | null
   createdAt: string
 }
 
@@ -176,6 +208,9 @@ export interface GameSession {
     username: string
     avatarUrl: string | null
   }
+  groupId?: string | null
+  group?: GroupSummary | null
+  isPublic?: boolean
   inviteCode: string
   startTime: string
   endTime: string | null
@@ -278,5 +313,18 @@ export interface GroupsListResponse {
     total: number
     limit: number
     offset: number
+  }
+}
+
+export interface GroupMemberItem {
+  id: string
+  userId: string
+  role: 'OWNER' | 'MEMBER'
+  status: 'JOINED' | 'PENDING' | 'REJECTED'
+  joinedAt: string
+  user: {
+    id: string
+    username: string
+    avatarUrl: string | null
   }
 }

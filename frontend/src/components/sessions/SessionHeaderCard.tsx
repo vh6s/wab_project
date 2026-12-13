@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Link } from '@tanstack/react-router'
+import { GroupBadge } from '../groups/GroupBadge'
 import { VideoIcon } from '../icons'
 import type { GameSession } from '../../types/api'
 
@@ -118,11 +119,17 @@ export function SessionHeaderCard({
           ‹
         </Link>
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-base font-bold text-white truncate">{session.title}</h1>
             <span className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusColor}`}>
               {statusLabel}
             </span>
+            {session.group && (
+              <GroupBadge
+                group={session.group}
+                isMembersOnly={session.isPublic === false}
+              />
+            )}
           </div>
           <p className="text-xs text-slate-400 truncate">
             {session.game?.title || 'Desková hra'}

@@ -1,3 +1,4 @@
+import type { GameGroup } from './api'
 import type { TournamentFormat, TournamentStatus } from './tournament'
 
 export type MatchOutcome = 'WIN' | 'DRAW' | 'LOSS'
@@ -139,6 +140,11 @@ export interface PlayerProfileResponse {
   recentMatches: RecentPlayerMatch[]
   tournamentStats: PlayerTournamentStats
   collection: ProfileCollectionData
+  groups?: Array<{
+    role: 'OWNER' | 'MEMBER'
+    joinedAt: string
+    group: GameGroup
+  }>
 }
 
 export interface UpdateProfilePayload {

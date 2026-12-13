@@ -1,12 +1,22 @@
 export class ApiError extends Error {
   status: number
   details?: Array<{ field: string; message: string }>
+  code?: string
+  group?: { id: string; name: string }
 
-  constructor(message: string, status: number, details?: Array<{ field: string; message: string }>) {
+  constructor(
+    message: string,
+    status: number,
+    details?: Array<{ field: string; message: string }>,
+    code?: string,
+    group?: { id: string; name: string }
+  ) {
     super(message)
     this.name = 'ApiError'
     this.status = status
     this.details = details
+    this.code = code
+    this.group = group
   }
 }
 
@@ -62,6 +72,8 @@ class ApiClient {
     if (!response.ok) {
       let errorMessage = `Požadavek selhal s kódem ${response.status}`
       let errorDetails: Array<{ field: string; message: string }> | undefined
+      let errorCode: string | undefined
+      let errorGroup: { id: string; name: string } | undefined
 
       try {
         const errorJson = await response.json()
@@ -71,12 +83,22 @@ class ApiClient {
         if (errorJson.details) {
           errorDetails = errorJson.details
         }
+        if (typeof errorJson.code === 'string') {
+          errorCode = errorJson.code
+        }
+        if (
+          errorJson.group &&
+          typeof errorJson.group.id === 'string' &&
+          typeof errorJson.group.name === 'string'
+        ) {
+          errorGroup = { id: errorJson.group.id, name: errorJson.group.name }
+        }
       } catch {
         // Fallback to HTTP status text if not JSON
         errorMessage = response.statusText || errorMessage
       }
 
-      throw new ApiError(errorMessage, response.status, errorDetails)
+      throw new ApiError(errorMessage, response.status, errorDetails, errorCode, errorGroup)
     }
 
     // Return empty object for 204 No Content

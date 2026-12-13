@@ -4,9 +4,11 @@ import {
   createGroupMessage,
   deleteGroup,
   getGroup,
-  getGroupMessages,
   getGroupMembers,
+  getGroupMessages,
   getGroups,
+  getGroupSessions,
+  getGroupTournaments,
   getMyGroups,
   joinGroup,
   leaveGroup,
@@ -81,6 +83,19 @@ router.delete(
   authenticate,
   validate({ params: groupMemberParamsSchema }),
   removeMember
+);
+
+router.get(
+  '/:id/sessions',
+  optionalAuthenticate,
+  validate({ params: groupIdParamsSchema }),
+  getGroupSessions
+);
+router.get(
+  '/:id/tournaments',
+  optionalAuthenticate,
+  validate({ params: groupIdParamsSchema }),
+  getGroupTournaments
 );
 
 export default router;

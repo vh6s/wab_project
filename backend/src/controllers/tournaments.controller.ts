@@ -9,8 +9,20 @@ import * as tournamentsService from '../services/tournaments/tournaments.service
 import * as tournamentMatchesService from '../services/tournaments/tournament-matches.service.js';
 import * as tournamentSessionSyncService from '../services/tournaments/tournament-session-sync.service.js';
 
-function sendFailure(res: Response, failure: { status: number; error: string }): void {
-  res.status(failure.status).json({ error: failure.error });
+function sendFailure(
+  res: Response,
+  failure: {
+    status: number;
+    error: string;
+    code?: string;
+    group?: { id: string; name: string };
+  }
+): void {
+  res.status(failure.status).json({
+    error: failure.error,
+    ...(failure.code ? { code: failure.code } : {}),
+    ...(failure.group ? { group: failure.group } : {}),
+  });
 }
 
 export async function listTournaments(req: Request, res: Response): Promise<void> {
@@ -20,8 +32,13 @@ export async function listTournaments(req: Request, res: Response): Promise<void
     return;
   }
 
-  const data = await tournamentsService.listTournaments(parsed.data);
-  res.json(data);
+  const viewer = req.user ? { id: req.user.id, role: req.user.role } : undefined;
+  const result = await tournamentsService.listTournaments(parsed.data, viewer);
+  if (!result.ok) {
+    sendFailure(res, result);
+    return;
+  }
+  res.json(result.value);
 }
 
 export async function getMyTournaments(req: Request, res: Response): Promise<void> {
@@ -30,12 +47,13 @@ export async function getMyTournaments(req: Request, res: Response): Promise<voi
 }
 
 export async function getTournamentDetail(req: Request<{ id: string }>, res: Response): Promise<void> {
-  const data = await tournamentsService.getTournamentDetail(req.params.id);
-  if (!data) {
-    res.status(404).json({ error: 'Tournament not found.' });
+  const viewer = req.user ? { id: req.user.id, role: req.user.role } : undefined;
+  const result = await tournamentsService.getTournamentDetail(req.params.id, viewer);
+  if (!result.ok) {
+    sendFailure(res, result);
     return;
   }
-  res.json(data);
+  res.json(result.value);
 }
 
 export async function createTournament(
@@ -77,7 +95,11 @@ export async function deleteTournament(req: Request<{ id: string }>, res: Respon
 }
 
 export async function registerForTournament(req: Request<{ id: string }>, res: Response): Promise<void> {
-  const result = await tournamentsService.registerForTournament(req.params.id, req.user!.id);
+  const result = await tournamentsService.registerForTournament(
+    req.params.id,
+    req.user!.id,
+    req.user!.role
+  );
   if (!result.ok) {
     sendFailure(res, result);
     return;

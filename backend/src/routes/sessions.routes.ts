@@ -21,7 +21,7 @@ import {
   transferHost,
 } from '../controllers/sessions.controller.js';
 import { validate } from '../middlewares/validate.js';
-import { authenticate } from '../middlewares/auth.js';
+import { authenticate, optionalAuthenticate } from '../middlewares/auth.js';
 import {
   createSessionSchema,
   updateSessionStatusSchema,
@@ -144,7 +144,7 @@ router.post('/', authenticate, validate({ body: createSessionSchema }), createSe
  *       200:
  *         description: List of gaming sessions
  */
-router.get('/', getSessions);
+router.get('/', optionalAuthenticate, getSessions);
 
 /**
  * @openapi
@@ -211,7 +211,7 @@ router.get('/my', authenticate, getMySessions);
  *       404:
  *         description: Session not found
  */
-router.get('/:id', getSessionById);
+router.get('/:id', optionalAuthenticate, getSessionById);
 
 /**
  * @openapi

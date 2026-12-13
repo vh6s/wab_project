@@ -8,6 +8,15 @@ import type {
   UpdateSessionStatusInput,
 } from '../../schemas/sessions.schema.js';
 import type { SessionLocationType, SessionStatus, ExperienceLevel } from '@prisma/client';
+import {
+  announceGroupSessionCreated,
+  checkGroupEventAccess,
+  getUserJoinedGroupIds,
+  groupBadgeSelect,
+  isUserJoinedGroupMember,
+  resolveGroupForEventCreation,
+  type GroupSummary,
+} from '../../services/group-activities.service.js';
 
 /**
  * Generates a short, human-readable invite code (e.g. "GAME-7X9B").
@@ -35,6 +44,7 @@ export async function createSession(
     description,
     gameId,
     pluginId,
+    groupId,
     startTime,
     endTime,
     locationType,
@@ -44,6 +54,18 @@ export async function createSession(
     isPublic,
     experienceLevel,
   } = req.body;
+
+  let effectiveIsPublic = isPublic ?? true;
+  let resolvedGroup: GroupSummary | null = null;
+  if (groupId) {
+    const groupCheck = await resolveGroupForEventCreation(userId, groupId, effectiveIsPublic);
+    if (!groupCheck.ok) {
+      res.status(groupCheck.status).json({ error: groupCheck.error });
+      return;
+    }
+    resolvedGroup = groupCheck.group;
+    effectiveIsPublic = groupCheck.effectiveIsPublic;
+  }
 
   // Verify that the requested game exists in catalog
   const game = await prisma.game.findUnique({
@@ -97,6 +119,7 @@ export async function createSession(
       gameId,
       pluginId: pluginId ?? null,
       hostId: userId,
+      groupId: resolvedGroup?.id ?? null,
       inviteCode,
       startTime: new Date(startTime),
       endTime: endTime ? new Date(endTime) : null,
@@ -104,7 +127,7 @@ export async function createSession(
       location: location ?? null,
       minPlayers: minPlayers ?? 2,
       maxPlayers: maxPlayers ?? 4,
-      isPublic: isPublic ?? true,
+      isPublic: effectiveIsPublic,
       experienceLevel: (experienceLevel as ExperienceLevel) || 'ALL',
       gameState: initialGameState,
       status: 'OPEN',
@@ -118,6 +141,7 @@ export async function createSession(
     },
     include: {
       game: true,
+      group: { select: groupBadgeSelect },
       plugin: {
         select: {
           id: true,
@@ -147,6 +171,18 @@ export async function createSession(
     },
   });
 
+  if (resolvedGroup) {
+    await announceGroupSessionCreated({
+      groupId: resolvedGroup.id,
+      groupName: resolvedGroup.name,
+      creatorId: userId,
+      creatorUsername: session.host.username,
+      sessionId: session.id,
+      sessionTitle: session.title,
+      gameTitle: session.game.title,
+    });
+  }
+
   res.status(201).json({
     message: 'Gaming session created successfully.',
     session,
@@ -157,44 +193,87 @@ export async function createSession(
  * Retrieves a list of public gaming sessions with optional filters.
  */
 export async function getSessions(req: Request, res: Response): Promise<void> {
-  const { gameId, status, locationType, experienceLevel, search } = req.query;
+  const { gameId, status, locationType, experienceLevel, search, groupId, scope } = req.query;
 
-  const whereClause: Prisma.GameSessionWhereInput = {
-    isPublic: true,
-  };
+  const andFilters: Prisma.GameSessionWhereInput[] = [
+    { tournamentMatch: { is: null } },
+  ];
+
+  if (scope === 'my-groups') {
+    if (!req.user) {
+      res.json({ count: 0, sessions: [] });
+      return;
+    }
+    const joinedGroupIds = await getUserJoinedGroupIds(req.user.id);
+    if (joinedGroupIds.length === 0) {
+      res.json({ count: 0, sessions: [] });
+      return;
+    }
+    andFilters.push({ groupId: { in: joinedGroupIds } });
+  } else if (groupId && typeof groupId === 'string') {
+    const targetGroup = await prisma.gameGroup.findUnique({
+      where: { id: groupId },
+      select: { id: true, visibility: true },
+    });
+    if (!targetGroup) {
+      res.json({ count: 0, sessions: [] });
+      return;
+    }
+    const isMemberOrAdmin =
+      req.user?.role === 'ADMIN' ||
+      (req.user ? await isUserJoinedGroupMember(req.user.id, groupId) : false);
+    if (targetGroup.visibility === 'PRIVATE' && !isMemberOrAdmin) {
+      res.status(403).json({ error: 'Only group members can view private group tables.' });
+      return;
+    }
+    andFilters.push({ groupId });
+    if (!isMemberOrAdmin) {
+      andFilters.push({ isPublic: true });
+    }
+  } else {
+    andFilters.push({ isPublic: true });
+    andFilters.push({
+      OR: [{ groupId: null }, { group: { visibility: 'PUBLIC' } }],
+    });
+  }
 
   if (gameId && typeof gameId === 'string') {
-    whereClause.gameId = gameId;
+    andFilters.push({ gameId });
   }
 
   if (status && typeof status === 'string') {
     if (status !== 'ALL') {
-      whereClause.status = status as SessionStatus;
+      andFilters.push({ status: status as SessionStatus });
     }
   } else {
-    whereClause.status = { notIn: ['COMPLETED', 'CANCELLED'] };
+    andFilters.push({ status: { notIn: ['COMPLETED', 'CANCELLED'] } });
   }
 
   if (locationType && typeof locationType === 'string') {
-    whereClause.locationType = locationType as SessionLocationType;
+    andFilters.push({ locationType: locationType as SessionLocationType });
   }
 
   if (experienceLevel && typeof experienceLevel === 'string') {
-    whereClause.experienceLevel = experienceLevel as ExperienceLevel;
+    andFilters.push({ experienceLevel: experienceLevel as ExperienceLevel });
   }
 
   if (search && typeof search === 'string') {
-    whereClause.OR = [
-      { title: { contains: search, mode: 'insensitive' } },
-      { description: { contains: search, mode: 'insensitive' } },
-      { location: { contains: search, mode: 'insensitive' } },
-    ];
+    andFilters.push({
+      OR: [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+        { location: { contains: search, mode: 'insensitive' } },
+      ],
+    });
   }
+
+  const whereClause: Prisma.GameSessionWhereInput = { AND: andFilters };
 
   const sessions = await prisma.gameSession.findMany({
     where: whereClause,
     include: {
       game: true,
+      group: { select: groupBadgeSelect },
       host: {
         select: {
           id: true,
@@ -237,6 +316,7 @@ export async function getMyHostedSessions(req: Request, res: Response): Promise<
     where: { hostId: userId },
     include: {
       game: true,
+      group: { select: groupBadgeSelect },
       participants: {
         include: {
           user: {
@@ -289,6 +369,7 @@ export async function getMySessions(req: Request, res: Response): Promise<void> 
     },
     include: {
       game: true,
+      group: { select: groupBadgeSelect },
       host: {
         select: {
           id: true,
@@ -342,6 +423,7 @@ export async function getSessionById(req: Request, res: Response): Promise<void>
     where: isUUID ? { id } : { inviteCode: id.toUpperCase() },
     include: {
       game: true,
+      group: { select: groupBadgeSelect },
       plugin: {
         select: {
           id: true,
@@ -377,6 +459,27 @@ export async function getSessionById(req: Request, res: Response): Promise<void>
 
   if (!session) {
     res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
+  const isParticipant = Boolean(
+    req.user && session.participants.some((participant) => participant.userId === req.user!.id)
+  );
+  const access = await checkGroupEventAccess({
+    group: session.group,
+    isPublic: session.isPublic,
+    userId: req.user?.id,
+    userRole: req.user?.role,
+    isParticipant,
+    notFoundMessage: 'Gaming session not found.',
+  });
+
+  if (!access.allowed) {
+    res.status(access.status).json({
+      error: access.error,
+      ...(access.code ? { code: access.code } : {}),
+      ...(access.group ? { group: access.group } : {}),
+    });
     return;
   }
 

@@ -157,6 +157,8 @@ model VenueProfile {
 
 enum NotificationType {
   VENUE_OWNER_INVITED
+  GROUP_SESSION_CREATED
+  GROUP_TOURNAMENT_CREATED
 }
 
 model Notification {
@@ -166,8 +168,14 @@ model Notification {
   type            NotificationType
   title           String
   message         String
-  venueProfileId  String
-  venueProfile    VenueProfile     @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  venueProfileId  String?
+  venueProfile    VenueProfile?    @relation(fields: [venueProfileId], references: [id], onDelete: Cascade)
+  groupId         String?
+  group           GameGroup?       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  sessionId       String?
+  session         GameSession?     @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tournamentId    String?
+  tournament      Tournament?      @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   readAt          DateTime?
   createdAt       DateTime         @default(now())
 
@@ -369,6 +377,8 @@ model GameSession {
   plugin          Plugin?             @relation(fields: [pluginId], references: [id])
   hostId          String
   host            User                @relation("HostedSessions", fields: [hostId], references: [id], onDelete: Cascade)
+  groupId         String?
+  group           GameGroup?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
   isPublic        Boolean             @default(true)
   inviteCode      String              @unique
   startTime       DateTime
@@ -385,8 +395,11 @@ model GameSession {
 
   participants    SessionParticipant[]
   messages        SessionMessage[]
+  groupMessages   GroupMessage[]
+  notifications   Notification[]
   tournamentMatch TournamentMatch?
 
+  @@index([groupId])
   @@map("game_sessions")
 }
 
@@ -448,8 +461,11 @@ model GameGroup {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  members  GroupMember[]
-  messages GroupMessage[]
+  members       GroupMember[]
+  messages      GroupMessage[]
+  sessions      GameSession[]
+  tournaments   Tournament[]
+  notifications Notification[]
 
   @@index([visibility])
   @@index([ownerId])
@@ -472,15 +488,26 @@ model GroupMember {
   @@map("group_members")
 }
 
+enum GroupMessageType {
+  TEXT
+  SESSION_CREATED
+  TOURNAMENT_CREATED
+}
+
 /// Message sent by a member in a community group chat
 model GroupMessage {
-  id        String    @id @default(uuid())
-  groupId   String
-  group     GameGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  senderId  String
-  sender    User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
-  content   String
-  createdAt DateTime  @default(now())
+  id           String           @id @default(uuid())
+  groupId      String
+  group        GameGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  senderId     String
+  sender       User             @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  type         GroupMessageType @default(TEXT)
+  content      String
+  sessionId    String?
+  session      GameSession?     @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  tournamentId String?
+  tournament   Tournament?      @relation(fields: [tournamentId], references: [id], onDelete: SetNull)
+  createdAt    DateTime         @default(now())
 
   @@index([groupId, createdAt])
   @@map("group_messages")
@@ -560,6 +587,9 @@ model Tournament {
   plugin            Plugin?             @relation(fields: [pluginId], references: [id], onDelete: SetNull)
   organizerId       String
   organizer         User                @relation("OrganizedTournaments", fields: [organizerId], references: [id], onDelete: Cascade)
+  groupId           String?
+  group             GameGroup?          @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  isPublic          Boolean             @default(true)
   format            TournamentFormat    @default(SINGLE_ELIMINATION)
   status            TournamentStatus    @default(REGISTRATION)
   locationType      SessionLocationType @default(OFFLINE)
@@ -575,12 +605,15 @@ model Tournament {
   createdAt         DateTime            @default(now())
   updatedAt         DateTime            @updatedAt
 
-  participants TournamentParticipant[]
-  matches      TournamentMatch[]
+  participants  TournamentParticipant[]
+  matches       TournamentMatch[]
+  groupMessages GroupMessage[]
+  notifications Notification[]
 
   @@index([status, startTime])
   @@index([gameId])
   @@index([organizerId])
+  @@index([groupId])
   @@map("tournaments")
 }
 

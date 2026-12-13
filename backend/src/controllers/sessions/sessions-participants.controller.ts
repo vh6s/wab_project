@@ -4,6 +4,10 @@ import { prisma } from '../../db.js';
 import { getIO } from '../../realtime/socket.js';
 import type { TransferHostInput } from '../../schemas/sessions.schema.js';
 import type { SessionTurnParticipant, SessionTurnState } from './sessions-gameplay.controller.js';
+import {
+  checkGroupEventAccess,
+  groupBadgeSelect,
+} from '../../services/group-activities.service.js';
 
 /**
  * Type guard verifying an entry inside `turnOrder` matches `SessionTurnParticipant`.
@@ -112,11 +116,30 @@ export async function joinSession(req: Request, res: Response): Promise<void> {
     where: { id },
     include: {
       participants: true,
+      group: { select: groupBadgeSelect },
     },
   });
 
   if (!session) {
     res.status(404).json({ error: 'Gaming session not found.' });
+    return;
+  }
+
+  const access = await checkGroupEventAccess({
+    group: session.group,
+    isPublic: session.isPublic,
+    userId,
+    userRole: req.user?.role,
+    isParticipant: session.participants.some((p) => p.userId === userId),
+    notFoundMessage: 'Gaming session not found.',
+  });
+
+  if (!access.allowed) {
+    res.status(access.status).json({
+      error: access.error,
+      ...(access.code ? { code: access.code } : {}),
+      ...(access.group ? { group: access.group } : {}),
+    });
     return;
   }
 

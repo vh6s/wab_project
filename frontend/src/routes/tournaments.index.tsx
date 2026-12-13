@@ -24,7 +24,7 @@ const PAGE_LIMIT = 12
 
 function TournamentsIndexPage() {
   const { isAuthenticated, login } = useAuth()
-  const [activeTab, setActiveTab] = useState<'all' | 'my'>('all')
+  const [activeTab, setActiveTab] = useState<'all' | 'my' | 'my-groups'>('all')
   const [search, setSearch] = useState('')
   const [formatFilter, setFormatFilter] = useState<TournamentFormat | ''>('')
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | ''>('')
@@ -49,6 +49,22 @@ function TournamentsIndexPage() {
         const data = await api.get<MyTournamentsResponse>('/tournaments/my')
         setTournaments(data.items)
         setTotal(data.items.length)
+      } else if (activeTab === 'my-groups') {
+        if (!isAuthenticated) {
+          setTournaments([])
+          setTotal(0)
+          return
+        }
+        const data = await api.get<TournamentsListResponse>('/tournaments', {
+          scope: 'my-groups',
+          search: search.trim() || undefined,
+          format: formatFilter || undefined,
+          status: statusFilter || undefined,
+          limit: PAGE_LIMIT,
+          offset,
+        })
+        setTournaments(data.items)
+        setTotal(data.pagination.total)
       } else {
         const data = await api.get<TournamentsListResponse>('/tournaments', {
           search: search.trim() || undefined,
@@ -75,7 +91,7 @@ function TournamentsIndexPage() {
     void loadTournaments()
   }, [loadTournaments])
 
-  const handleTabChange = (tab: 'all' | 'my') => {
+  const handleTabChange = (tab: 'all' | 'my' | 'my-groups') => {
     setActiveTab(tab)
     setOffset(0)
   }
@@ -138,9 +154,22 @@ function TournamentsIndexPage() {
         >
           Moje turnaje
         </button>
+        {isAuthenticated && (
+          <button
+            type="button"
+            onClick={() => handleTabChange('my-groups')}
+            className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+              activeTab === 'my-groups'
+                ? 'bg-amber-500/15 text-amber-300'
+                : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+            }`}
+          >
+            Moje skupiny
+          </button>
+        )}
       </nav>
 
-      {activeTab === 'all' && (
+      {(activeTab === 'all' || activeTab === 'my-groups') && (
         <section
           aria-label="Filtrování turnajů"
           className="mb-6 grid grid-cols-1 gap-3 rounded-2xl border border-slate-800 bg-slate-900/50 p-4 sm:grid-cols-2 lg:grid-cols-4"

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, type FormEvent } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useAuth } from '../context/AuthContext'
 import { SwordsIcon } from '../components/icons'
+import { GroupMembersOnlyGate } from '../components/groups/GroupMembersOnlyGate'
 import { SessionVideoCall } from '../components/SessionVideoCall'
 import { SessionTurnTracker } from '../components/SessionTurnTracker'
 import { PluginRenderer } from '../components/plugins/PluginRenderer'
@@ -26,6 +27,7 @@ function SessionRoomPage() {
   const [newMessage, setNewMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [restrictedGroup, setRestrictedGroup] = useState<{ id: string; name: string } | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState(false)
   const [showFinishModal, setShowFinishModal] = useState(false)
@@ -42,8 +44,15 @@ function SessionRoomPage() {
       const res = await api.get<{ session: GameSession }>(`/sessions/${routeSessionParam}`)
       setSession(res.session)
       setError(null)
+      setRestrictedGroup(null)
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : 'Nepodařilo se načíst detail herního stolu.')
+      if (err instanceof ApiError && err.code === 'GROUP_MEMBERS_ONLY' && err.group) {
+        setRestrictedGroup(err.group)
+        setError(null)
+      } else {
+        setRestrictedGroup(null)
+        setError(err instanceof ApiError ? err.message : 'Nepodařilo se načíst detail herního stolu.')
+      }
     } finally {
       setLoading(false)
     }
@@ -236,6 +245,17 @@ function SessionRoomPage() {
           <div className="h-[540px] bg-slate-900 rounded-2xl animate-pulse" />
         </div>
       </div>
+    )
+  }
+
+  if (restrictedGroup) {
+    return (
+      <GroupMembersOnlyGate
+        group={restrictedGroup}
+        entityLabel="herní stůl"
+        backTo="/sessions"
+        backLabel="Zpět na herní stoly"
+      />
     )
   }
 

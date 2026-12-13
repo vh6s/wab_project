@@ -23,6 +23,8 @@ import { Route as TournamentsRouteImport } from './routes/tournaments'
 import { Route as VenuesRouteImport } from './routes/venues'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminVenuesRouteImport } from './routes/admin.venues'
+import { Route as CommunityIndexRouteImport } from './routes/community.index'
+import { Route as CommunityGroupIdRouteImport } from './routes/community.$groupId'
 import { Route as GamesIndexRouteImport } from './routes/games.index'
 import { Route as GamesGameIdRouteImport } from './routes/games.$gameId'
 import { Route as GamesNewRouteImport } from './routes/games.new'
@@ -113,6 +115,16 @@ const AdminVenuesRoute = AdminVenuesRouteImport.update({
   id: '/venues',
   path: '/venues',
   getParentRoute: () => AdminRoute,
+} as any)
+const CommunityIndexRoute = CommunityIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => CommunityRoute,
+} as any)
+const CommunityGroupIdRoute = CommunityGroupIdRouteImport.update({
+  id: '/$groupId',
+  path: '/$groupId',
+  getParentRoute: () => CommunityRoute,
 } as any)
 const GamesIndexRoute = GamesIndexRouteImport.update({
   id: '/',
@@ -219,7 +231,7 @@ const VenuesManageVenueProfileIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/community': typeof CommunityRoute
+  '/community': typeof CommunityRouteWithChildren
   '/games': typeof GamesRouteWithChildren
   '/login': typeof LoginRoute
   '/market': typeof MarketRouteWithChildren
@@ -230,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/tournaments': typeof TournamentsRouteWithChildren
   '/venues': typeof VenuesRouteWithChildren
   '/admin/venues': typeof AdminVenuesRoute
+  '/community/$groupId': typeof CommunityGroupIdRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/games/new': typeof GamesNewRoute
   '/market/$listingId': typeof MarketListingIdRoute
@@ -243,6 +256,7 @@ export interface FileRoutesByFullPath {
   '/venues/loans': typeof VenuesLoansRoute
   '/venues/manage': typeof VenuesManageRouteWithChildren
   '/admin/': typeof AdminIndexRoute
+  '/community/': typeof CommunityIndexRoute
   '/games/': typeof GamesIndexRoute
   '/market/': typeof MarketIndexRoute
   '/plugins/': typeof PluginsIndexRoute
@@ -254,11 +268,11 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/community': typeof CommunityRoute
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/register': typeof RegisterRoute
   '/admin/venues': typeof AdminVenuesRoute
+  '/community/$groupId': typeof CommunityGroupIdRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/games/new': typeof GamesNewRoute
   '/market/$listingId': typeof MarketListingIdRoute
@@ -271,6 +285,7 @@ export interface FileRoutesByTo {
   '/venues/$venueProfileId': typeof VenuesVenueProfileIdRoute
   '/venues/loans': typeof VenuesLoansRoute
   '/admin': typeof AdminIndexRoute
+  '/community': typeof CommunityIndexRoute
   '/games': typeof GamesIndexRoute
   '/market': typeof MarketIndexRoute
   '/plugins': typeof PluginsIndexRoute
@@ -284,7 +299,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/admin': typeof AdminRouteWithChildren
-  '/community': typeof CommunityRoute
+  '/community': typeof CommunityRouteWithChildren
   '/games': typeof GamesRouteWithChildren
   '/login': typeof LoginRoute
   '/market': typeof MarketRouteWithChildren
@@ -295,6 +310,7 @@ export interface FileRoutesById {
   '/tournaments': typeof TournamentsRouteWithChildren
   '/venues': typeof VenuesRouteWithChildren
   '/admin/venues': typeof AdminVenuesRoute
+  '/community/$groupId': typeof CommunityGroupIdRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/games/new': typeof GamesNewRoute
   '/market/$listingId': typeof MarketListingIdRoute
@@ -308,6 +324,7 @@ export interface FileRoutesById {
   '/venues/loans': typeof VenuesLoansRoute
   '/venues/manage': typeof VenuesManageRouteWithChildren
   '/admin/': typeof AdminIndexRoute
+  '/community/': typeof CommunityIndexRoute
   '/games/': typeof GamesIndexRoute
   '/market/': typeof MarketIndexRoute
   '/plugins/': typeof PluginsIndexRoute
@@ -333,6 +350,7 @@ export interface FileRouteTypes {
     | '/tournaments'
     | '/venues'
     | '/admin/venues'
+    | '/community/$groupId'
     | '/games/$gameId'
     | '/games/new'
     | '/market/$listingId'
@@ -346,6 +364,7 @@ export interface FileRouteTypes {
     | '/venues/loans'
     | '/venues/manage'
     | '/admin/'
+    | '/community/'
     | '/games/'
     | '/market/'
     | '/plugins/'
@@ -357,11 +376,11 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/community'
     | '/login'
     | '/profile'
     | '/register'
     | '/admin/venues'
+    | '/community/$groupId'
     | '/games/$gameId'
     | '/games/new'
     | '/market/$listingId'
@@ -374,6 +393,7 @@ export interface FileRouteTypes {
     | '/venues/$venueProfileId'
     | '/venues/loans'
     | '/admin'
+    | '/community'
     | '/games'
     | '/market'
     | '/plugins'
@@ -397,6 +417,7 @@ export interface FileRouteTypes {
     | '/tournaments'
     | '/venues'
     | '/admin/venues'
+    | '/community/$groupId'
     | '/games/$gameId'
     | '/games/new'
     | '/market/$listingId'
@@ -410,6 +431,7 @@ export interface FileRouteTypes {
     | '/venues/loans'
     | '/venues/manage'
     | '/admin/'
+    | '/community/'
     | '/games/'
     | '/market/'
     | '/plugins/'
@@ -423,7 +445,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRouteWithChildren
-  CommunityRoute: typeof CommunityRoute
+  CommunityRoute: typeof CommunityRouteWithChildren
   GamesRoute: typeof GamesRouteWithChildren
   LoginRoute: typeof LoginRoute
   MarketRoute: typeof MarketRouteWithChildren
@@ -534,6 +556,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/venues'
       preLoaderRoute: typeof AdminVenuesRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/community/': {
+      id: '/community/'
+      path: '/'
+      fullPath: '/community/'
+      preLoaderRoute: typeof CommunityIndexRouteImport
+      parentRoute: typeof CommunityRoute
+    }
+    '/community/$groupId': {
+      id: '/community/$groupId'
+      path: '/$groupId'
+      fullPath: '/community/$groupId'
+      preLoaderRoute: typeof CommunityGroupIdRouteImport
+      parentRoute: typeof CommunityRoute
     }
     '/games/': {
       id: '/games/'
@@ -690,6 +726,20 @@ const AdminRouteChildren: AdminRouteChildren = {
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
 
+interface CommunityRouteChildren {
+  CommunityGroupIdRoute: typeof CommunityGroupIdRoute
+  CommunityIndexRoute: typeof CommunityIndexRoute
+}
+
+const CommunityRouteChildren: CommunityRouteChildren = {
+  CommunityGroupIdRoute: CommunityGroupIdRoute,
+  CommunityIndexRoute: CommunityIndexRoute,
+}
+
+const CommunityRouteWithChildren = CommunityRoute._addFileChildren(
+  CommunityRouteChildren,
+)
+
 interface GamesRouteChildren {
   GamesGameIdRoute: typeof GamesGameIdRoute
   GamesNewRoute: typeof GamesNewRoute
@@ -798,7 +848,7 @@ const VenuesRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRouteWithChildren,
-  CommunityRoute: CommunityRoute,
+  CommunityRoute: CommunityRouteWithChildren,
   GamesRoute: GamesRouteWithChildren,
   LoginRoute: LoginRoute,
   MarketRoute: MarketRouteWithChildren,
