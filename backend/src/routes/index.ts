@@ -11,6 +11,7 @@ import groupsRoutes from './groups.routes.js';
 import bazaarRoutes from './bazaar.routes.js';
 import tournamentsRoutes from './tournaments.routes.js';
 import venuesRoutes from './venues.routes.js';
+import bazaarMessagesRoutes from './bazaar-messages.routes.js';
 
 const apiRouter = Router();
 
@@ -25,6 +26,7 @@ apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/collection', collectionRoutes);
 apiRouter.use('/groups', groupsRoutes);
 apiRouter.use('/bazaar', bazaarRoutes);
+apiRouter.use('/bazaar', bazaarMessagesRoutes);
 apiRouter.use('/tournaments', tournamentsRoutes);
 apiRouter.use('/venues', venuesRoutes);
 
