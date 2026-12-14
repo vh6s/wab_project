@@ -116,4 +116,157 @@ describe('Bazaar messages API', () => {
     const asBuyer = await request.get(`/api/bazaar/${listingId}/conversations`).set(auth(buyerA.token));
     expect(asBuyer.status).toBe(403);
   });
+
+    it('GET /messages/unread vyžaduje přihlášení', async () => {
+    const res = await request.get('/api/bazaar/messages/unread');
+    expect(res.status).toBe(401);
+  });
+
+  it('otevření konverzace označí zprávy druhé strany jako přečtené', async () => {
+    const seller = await createTestUser();
+    const buyer = await createTestUser();
+    const listingId = await createListingFor(seller.token);
+
+    await writeMessage(listingId, buyer.token, { content: 'Mám zájem.' });
+
+    const before = await request.get('/api/bazaar/messages/unread').set(auth(seller.token));
+    expect(before.status).toBe(200);
+    expect(before.body.total).toBe(1);
+    expect(before.body.items).toHaveLength(1);
+    expect(before.body.items[0].role).toBe('seller');
+    expect(before.body.items[0].unreadCount).toBe(1);
+    expect(before.body.items[0].listing.id).toBe(listingId);
+    expect(before.body.items[0].buyer.id).toBe(buyer.id);
+    expect(before.body.items[0].sender.id).toBe(buyer.id);
+
+    const ownMessages = await request.get('/api/bazaar/messages/unread').set(auth(buyer.token));
+    expect(ownMessages.body.total).toBe(0);
+
+    await request
+      .get(`/api/bazaar/${listingId}/messages?buyerId=${buyer.id}`)
+      .set(auth(seller.token));
+
+    const after = await request.get('/api/bazaar/messages/unread').set(auth(seller.token));
+    expect(after.body.total).toBe(0);
+    expect(after.body.items).toEqual([]);
+  });
+
+  it('zájemce vidí nepřečtenou odpověď prodejce a po otevření konverzace zmizí', async () => {
+    const seller = await createTestUser();
+    const buyer = await createTestUser();
+    const listingId = await createListingFor(seller.token);
+
+    await writeMessage(listingId, buyer.token, { content: 'Dobrý den' });
+    await writeMessage(listingId, seller.token, { content: 'Dobrý den, ano.', buyerId: buyer.id });
+
+    const unread = await request.get('/api/bazaar/messages/unread').set(auth(buyer.token));
+    expect(unread.body.total).toBe(1);
+    expect(unread.body.items[0].role).toBe('buyer');
+    expect(unread.body.items[0].sender.id).toBe(seller.id);
+
+    await request.get(`/api/bazaar/${listingId}/messages`).set(auth(buyer.token));
+
+    const after = await request.get('/api/bazaar/messages/unread').set(auth(buyer.token));
+    expect(after.body.total).toBe(0);
+  });
+
+  it('na prodaný inzerát nelze založit novou konverzaci, existující pokračuje', async () => {
+    const seller = await createTestUser();
+    const oldBuyer = await createTestUser();
+    const newBuyer = await createTestUser();
+    const listingId = await createListingFor(seller.token);
+
+    await writeMessage(listingId, oldBuyer.token, { content: 'Mám zájem.' });
+    await request.patch(`/api/bazaar/${listingId}`).set(auth(seller.token)).send({ status: 'SOLD' });
+
+    const blocked = await writeMessage(listingId, newBuyer.token, { content: 'Je ještě volná?' });
+    expect(blocked.status).toBe(409);
+
+    const continued = await writeMessage(listingId, oldBuyer.token, { content: 'Domluvíme předání?' });
+    expect(continued.status).toBe(201);
+
+    const reply = await writeMessage(listingId, seller.token, {
+      content: 'Jasně, v pátek.',
+      buyerId: oldBuyer.id,
+    });
+    expect(reply.status).toBe(201);
+  });
+
+  it('GET /conversations vrací počet nepřečtených zpráv a po otevření vlákna ho vynuluje', async () => {
+    const seller = await createTestUser();
+    const buyerA = await createTestUser();
+    const buyerB = await createTestUser();
+    const listingId = await createListingFor(seller.token);
+
+    await writeMessage(listingId, buyerA.token, { content: 'A: první' });
+    await writeMessage(listingId, buyerA.token, { content: 'A: druhá' });
+    await writeMessage(listingId, buyerB.token, { content: 'B: první' });
+
+    async function loadUnreadByBuyer(): Promise<Map<string, number>> {
+      const res = await request.get(`/api/bazaar/${listingId}/conversations`).set(auth(seller.token));
+      expect(res.status).toBe(200);
+      return new Map(
+        res.body.items.map(
+          (item: { buyer: { id: string }; unreadCount: number }): [string, number] => [
+            item.buyer.id,
+            item.unreadCount,
+          ]
+        )
+      );
+    }
+
+    const before = await loadUnreadByBuyer();
+    expect(before.get(buyerA.id)).toBe(2);
+    expect(before.get(buyerB.id)).toBe(1);
+
+    await request
+      .get(`/api/bazaar/${listingId}/messages?buyerId=${buyerA.id}`)
+      .set(auth(seller.token));
+
+    const after = await loadUnreadByBuyer();
+    expect(after.get(buyerA.id)).toBe(0);
+    expect(after.get(buyerB.id)).toBe(1);
+  });
+
+  it('GET /chat-summary vrátí počty pro zájemce i prodejce a sám nic nepřečte', async () => {
+    const seller = await createTestUser();
+    const buyer = await createTestUser();
+    const listingId = await createListingFor(seller.token);
+    const summaryUrl = `/api/bazaar/${listingId}/chat-summary`;
+
+    const anonymous = await request.get(summaryUrl);
+    expect(anonymous.status).toBe(401);
+
+    const missing = await request
+      .get(`/api/bazaar/${crypto.randomUUID()}/chat-summary`)
+      .set(auth(buyer.token));
+    expect(missing.status).toBe(404);
+
+    const empty = await request.get(summaryUrl).set(auth(buyer.token));
+    expect(empty.status).toBe(200);
+    expect(empty.body).toEqual({ role: 'buyer', unreadCount: 0, hasThread: false, conversationCount: 0 });
+
+    await writeMessage(listingId, buyer.token, { content: 'Dobrý den' });
+
+    const sellerSummary = await request.get(summaryUrl).set(auth(seller.token));
+    expect(sellerSummary.body).toEqual({
+      role: 'seller',
+      unreadCount: 1,
+      hasThread: true,
+      conversationCount: 1,
+    });
+
+    const again = await request.get(summaryUrl).set(auth(seller.token));
+    expect(again.body.unreadCount).toBe(1);
+
+    await writeMessage(listingId, seller.token, { content: 'Dobrý den, ano.', buyerId: buyer.id });
+
+    const buyerSummary = await request.get(summaryUrl).set(auth(buyer.token));
+    expect(buyerSummary.body).toEqual({
+      role: 'buyer',
+      unreadCount: 1,
+      hasThread: true,
+      conversationCount: 1,
+    });
+  });
 });
