@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { io } from 'socket.io-client'
+import { useBazaarUnread } from '../hooks/useBazaarUnread'
 import { api } from '../lib/api'
+import { notifyBazaarUnreadChanged } from '../lib/bazaar-events'
 import type { AppNotification, AppNotificationType } from '../types/api'
+import { BazaarUnreadList } from './bazaar/BazaarUnreadList'
 import {
   BellIcon,
   ShoppingBagIcon,
@@ -23,11 +26,14 @@ function getSocketUrl(): string {
     : 'http://localhost:4000'
 }
 
+/** Bazaar messages are shown from their own unread state, not from generic notifications. */
+function isBazaarMessageNotification(notification: AppNotification): boolean {
+  return notification.type === 'BAZAAR_MESSAGE_RECEIVED'
+}
+
 function NotificationTypeIcon({ type }: { type: AppNotificationType }) {
   const iconClass = 'h-4 w-4'
   switch (type) {
-    case 'BAZAAR_MESSAGE_RECEIVED':
-      return <ShoppingBagIcon aria-hidden="true" className={iconClass} />
     case 'VENUE_OWNER_INVITED':
     case 'VENUE_EMPLOYEE_INVITED':
     case 'VENUE_RESERVATION_CANCELLED':
@@ -52,13 +58,18 @@ export function NotificationBell() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const bazaarUnread = useBazaarUnread(true)
 
   const loadNotifications = useCallback(async (showLoading: boolean) => {
     if (showLoading) setIsLoading(true)
     try {
       const result = await api.get<NotificationListResponse>('/notifications')
-      setNotifications(result.notifications)
-      setUnreadCount(result.unreadCount)
+      const visible = result.notifications.filter((item) => !isBazaarMessageNotification(item))
+      const hiddenUnreadCount = result.notifications.filter(
+        (item) => isBazaarMessageNotification(item) && !item.readAt
+      ).length
+      setNotifications(visible)
+      setUnreadCount(Math.max(0, result.unreadCount - hiddenUnreadCount))
       setErrorMessage(null)
     } catch {
       setErrorMessage('Upozornění se nepodařilo načíst. Zkuste to prosím znovu.')
@@ -81,6 +92,10 @@ export function NotificationBell() {
       : null
 
     socket?.on('notification:new', (incoming: AppNotification) => {
+      if (isBazaarMessageNotification(incoming)) {
+        notifyBazaarUnreadChanged()
+        return
+      }
       setNotifications((current) => {
         if (current.some((item) => item.id === incoming.id)) return current
         return [incoming, ...current].slice(0, 25)
@@ -147,12 +162,7 @@ export function NotificationBell() {
       }
       setIsOpen(false)
 
-      if (notification.type === 'BAZAAR_MESSAGE_RECEIVED' && notification.bazaarListingId) {
-        await navigate({
-          to: '/market/$listingId',
-          params: { listingId: notification.bazaarListingId },
-        })
-      } else if (notification.type === 'VENUE_EMPLOYEE_INVITED') {
+      if (notification.type === 'VENUE_EMPLOYEE_INVITED') {
         await navigate({ to: '/venues/manage' })
       } else if (notification.type === 'VENUE_RESERVATION_CANCELLED') {
         await navigate({ to: '/venues/loans' })
@@ -190,6 +200,9 @@ export function NotificationBell() {
     }
   }
 
+  const totalUnread = unreadCount + bazaarUnread.total
+  const hasBazaarUnread = bazaarUnread.items.length > 0
+
   return (
     <div ref={containerRef} className="relative">
       <button
@@ -198,15 +211,15 @@ export function NotificationBell() {
           setIsOpen((current) => !current)
           if (!isOpen) void loadNotifications(false)
         }}
-        aria-label={unreadCount > 0 ? `Upozornění, ${unreadCount} nepřečtených` : 'Upozornění'}
+        aria-label={totalUnread > 0 ? `Upozornění, ${totalUnread} nepřečtených` : 'Upozornění'}
         aria-expanded={isOpen}
         aria-controls="navbar-notifications"
         className="relative flex h-9 w-9 items-center justify-center text-slate-300 transition-colors hover:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
       >
         <BellIcon className="h-5 w-5" />
-        {unreadCount > 0 && (
+        {totalUnread > 0 && (
           <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] font-bold leading-4 text-white">
-            {unreadCount > 99 ? '99+' : unreadCount}
+            {totalUnread > 99 ? '99+' : totalUnread}
           </span>
         )}
       </button>
@@ -230,6 +243,17 @@ export function NotificationBell() {
               </button>
             )}
           </div>
+
+          {hasBazaarUnread && (
+            <div className="border-b border-slate-800 p-2">
+              <h3 className="flex items-center gap-1.5 px-2 pb-1 pt-1 text-xs font-bold uppercase tracking-wide text-slate-400">
+                <ShoppingBagIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                Zprávy z bazaru
+              </h3>
+              <BazaarUnreadList threads={bazaarUnread.items} onNavigate={() => setIsOpen(false)} />
+            </div>
+          )}
+
           {errorMessage && (
             <p role="alert" className="px-4 py-3 text-sm text-rose-300">
               {errorMessage}
@@ -238,9 +262,11 @@ export function NotificationBell() {
           {isLoading ? (
             <p className="px-4 py-5 text-center text-sm text-slate-400">Načítání…</p>
           ) : notifications.length === 0 ? (
-            <p className="px-4 py-5 text-center text-sm text-slate-400">
-              Zatím nemáte žádná upozornění.
-            </p>
+            !hasBazaarUnread && (
+              <p className="px-4 py-5 text-center text-sm text-slate-400">
+                Zatím nemáte žádná upozornění.
+              </p>
+            )
           ) : (
             <ul className="max-h-96 overflow-y-auto">
               {notifications.map((notification) => (
