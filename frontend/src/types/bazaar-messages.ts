@@ -10,6 +10,7 @@ export interface BazaarMessage {
   buyerId: string
   senderId: string
   content: string
+  readAt: string | null
   createdAt: string
   sender: BazaarPerson
 }
@@ -20,4 +21,32 @@ export interface BazaarConversation {
     content: string
     createdAt: string
   }
+  unreadCount: number
+}
+
+export interface BazaarChatSummary {
+  role: 'seller' | 'buyer'
+  unreadCount: number
+  hasThread: boolean
+  conversationCount: number
+}
+
+export interface BazaarUnreadThread {
+  role: 'seller' | 'buyer'
+  listing: {
+    id: string
+    title: string
+  }
+  buyer: BazaarPerson
+  sender: BazaarPerson
+  unreadCount: number
+  lastMessage: {
+    content: string
+    createdAt: string
+  }
+}
+
+export interface BazaarUnreadNotifications {
+  total: number
+  items: BazaarUnreadThread[]
 }

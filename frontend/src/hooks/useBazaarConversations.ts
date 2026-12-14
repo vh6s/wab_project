@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { subscribeBazaarUnreadChanged } from '../lib/bazaar-events'
 import { fetchConversations } from '../lib/bazaar-messages-api'
 import type { BazaarConversation } from '../types/bazaar-messages'
 
@@ -21,10 +22,12 @@ export function useBazaarConversations(listingId: string, isEnabled: boolean): B
 
     load()
     const timer = window.setInterval(load, POLL_INTERVAL_MS)
+    const unsubscribe = subscribeBazaarUnreadChanged(load)
 
     return () => {
       isCancelled = true
       window.clearInterval(timer)
+      unsubscribe()
     }
   }, [listingId, isEnabled])
 

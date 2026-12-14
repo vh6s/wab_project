@@ -6,7 +6,7 @@ import type {
   UpdateListingInput,
 } from '../schemas/bazaar.schema.js';
 
-const listingInclude = {
+export const listingInclude = {
   seller: { select: { id: true, username: true, avatarUrl: true } },
   game: { select: { id: true, title: true, imageUrl: true } },
 } satisfies Prisma.BazaarListingInclude;
@@ -101,7 +101,7 @@ export function findListing(listingId: string) {
   return prisma.bazaarListing.findUnique({ where: { id: listingId }, include: listingInclude });
 }
 
-async function authorizeChange(
+export async function authorizeChange(
   listingId: string,
   actor: Actor,
   allowAdmin: boolean

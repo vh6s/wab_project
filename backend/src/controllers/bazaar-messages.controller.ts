@@ -47,3 +47,18 @@ export async function getConversations(req: Request<{ id: string }>, res: Respon
 
   res.json({ items: result.value });
 }
+
+export async function getChatSummary(req: Request<{ id: string }>, res: Response): Promise<void> {
+  const result = await messagesService.getChatSummary(req.params.id, req.user!.id);
+  if (!result.ok) {
+    sendFailure(res, result);
+    return;
+  }
+
+  res.json(result.value);
+}
+
+export async function getUnreadNotifications(req: Request, res: Response): Promise<void> {
+  const notifications = await messagesService.listUnreadNotifications(req.user!.id);
+  res.json(notifications);
+}
