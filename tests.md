@@ -215,3 +215,7 @@ Tato sada ověřuje soukromé konverzace mezi zájemci a prodejcem u inzerátu.
 | 4 | `/api/bazaar/:id/messages` | `GET` / `POST` | **`200` / `201`** | Soukromí | Prodejce odpoví zájemci, cizí hráč konverzaci nevidí. |
 | 5 | `/api/bazaar/:id/messages` | `GET` / `POST` | **`400` / `404`** | Doménové pravidlo | Prodejce musí zvolit zájemce a nemůže konverzaci začít. |
 | 6 | `/api/bazaar/:id/conversations` | `GET` | **`200` / `403`** | Autorizace | Seznam zájemců vidí jen prodejce. |
+| 7 | `/api/bazaar/messages/unread` | `GET` | **`200` / `401`** | Notifikace | Nepřečtené konverzace prodejce i zájemce, po otevření vlákna zmizí. |
+| 8 | `/api/bazaar/:id/messages` | `POST` | **`409`** | Doménové pravidlo | Na prodaný inzerát nelze založit novou konverzaci, existující pokračuje. |
+| 9 | `/api/bazaar/:id/conversations` | `GET` | **`200`** | Nepřečtené | Počet nepřečtených zpráv u každého zájemce. |
+| 10 | `/api/bazaar/:id/chat-summary` | `GET` | **`200` / `401` / `404`** | Souhrn | Počty pro tlačítko chatu, souhrn zprávy sám nečte. |
