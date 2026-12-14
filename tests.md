@@ -219,3 +219,17 @@ Tato sada ověřuje soukromé konverzace mezi zájemci a prodejcem u inzerátu.
 | 8 | `/api/bazaar/:id/messages` | `POST` | **`409`** | Doménové pravidlo | Na prodaný inzerát nelze založit novou konverzaci, existující pokračuje. |
 | 9 | `/api/bazaar/:id/conversations` | `GET` | **`200`** | Nepřečtené | Počet nepřečtených zpráv u každého zájemce. |
 | 10 | `/api/bazaar/:id/chat-summary` | `GET` | **`200` / `401` / `404`** | Souhrn | Počty pro tlačítko chatu, souhrn zprávy sám nečte. |
+
+
+---
+
+## 10. Přehled testů: Fotky inzerátů (`bazaar-images.test.ts`)
+
+Tato sada ověřuje nahrání, zobrazení a smazání fotografie inzerátu.
+
+| # | HTTP Endpoint | Metoda | Stavový kód | Kategorie | Testovaná situace |
+| :-: | :--- | :---: | :---: | :--- | :--- |
+| 1 | `/api/bazaar/:id/image` | `PUT` / `GET` | **`200`** | Happy Path | Majitel nahraje fotku, ta je veřejně dostupná. |
+| 2 | `/api/bazaar/:id/image` | `PUT` | **`401` / `403` / `404`** | Autorizace | Fotku mění jen přihlášený majitel existujícího inzerátu. |
+| 3 | `/api/bazaar/:id/image` | `PUT` | **`400` / `413`** | Validace | Nepodporovaný typ, falešný obsah nebo příliš velký soubor. |
+| 4 | `/api/bazaar/:id/image` | `DELETE` | **`200` / `403`** | Mazání | Smazání fotky, cizí hráč to nesmí. |

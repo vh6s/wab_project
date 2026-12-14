@@ -1,10 +1,12 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { ListingChat } from '../components/bazaar/ListingChat'
+import { ListingFormModal } from '../components/bazaar/ListingFormModal'
 import { ListingSellerActions } from '../components/bazaar/ListingSellerActions'
 import { ShoppingBagIcon, UserIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
 import { useBazaarListing } from '../hooks/useBazaarListing'
+import { getListingImageUrl } from '../lib/bazaar-image'
 import { formatDate, formatPrice, getConditionLabel } from '../lib/bazaar-format'
 
 interface ListingDetailSearch {
@@ -53,6 +55,7 @@ function ListingDetailPage() {
   const navigate = useNavigate()
   const navigateInRoute = Route.useNavigate()
   const { listing, loadState, refresh } = useBazaarListing(listingId)
+  const [isEditing, setIsEditing] = useState(false)
 
   function openChat() {
     void navigateInRoute({ search: (previous) => ({ ...previous, chat: 'open' as const }) })
@@ -81,7 +84,7 @@ function ListingDetailPage() {
 
   const isSeller = user?.id === listing.sellerId
   const isSold = listing.status === 'SOLD'
-  const imageUrl = listing.game?.imageUrl ?? null
+  const imageUrl = getListingImageUrl(listing)
 
   return (
     <div className="space-y-6">
@@ -118,6 +121,7 @@ function ListingDetailPage() {
             {isSeller && (
               <ListingSellerActions
                 listing={listing}
+                onEdit={() => setIsEditing(true)}
                 onChanged={refresh}
                 onDeleted={() => void navigate({ to: '/market' })}
               />
@@ -174,6 +178,17 @@ function ListingDetailPage() {
           />
         </div>
       </article>
+
+      {isEditing && (
+        <ListingFormModal
+          listing={listing}
+          onClose={() => setIsEditing(false)}
+          onSaved={() => {
+            setIsEditing(false)
+            refresh()
+          }}
+        />
+      )}
     </div>
   )
 }

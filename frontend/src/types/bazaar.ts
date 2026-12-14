@@ -9,6 +9,7 @@ export interface BazaarListing {
   city: string | null
   condition: ListingCondition
   status: ListingStatus
+    hasImage: boolean
   gameId: string | null
   game: {
     id: string

@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ShoppingBagIcon } from '../icons'
+import { getListingImageUrl } from '../../lib/bazaar-image'
 import { formatDate, formatPrice, getConditionLabel } from '../../lib/bazaar-format'
 import type { BazaarListing } from '../../types/bazaar'
 
@@ -8,7 +9,7 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ listing }: ListingCardProps) {
-  const imageUrl = listing.game?.imageUrl ?? null
+  const imageUrl = getListingImageUrl(listing)
 
   return (
     <Link to="/market/$listingId" params={{ listingId: listing.id }} className="group block h-full">

@@ -13,6 +13,7 @@ import tournamentsRoutes from './tournaments.routes.js';
 import venuesRoutes from './venues.routes.js';
 import bazaarMessagesRoutes from './bazaar-messages.routes.js';
 import notificationsRoutes from './notifications.routes.js';
+import bazaarImagesRoutes from './bazaar-images.routes.js';
 
 const apiRouter = Router();
 
@@ -28,6 +29,7 @@ apiRouter.use('/collection', collectionRoutes);
 apiRouter.use('/groups', groupsRoutes);
 apiRouter.use('/bazaar', bazaarRoutes);
 apiRouter.use('/bazaar', bazaarMessagesRoutes);
+apiRouter.use('/bazaar', bazaarImagesRoutes);
 apiRouter.use('/tournaments', tournamentsRoutes);
 apiRouter.use('/venues', venuesRoutes);
 apiRouter.use('/notifications', notificationsRoutes);

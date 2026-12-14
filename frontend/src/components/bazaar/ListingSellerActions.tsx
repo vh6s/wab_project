@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { deleteListing, setListingStatus } from '../../lib/bazaar-api'
 import type { BazaarListing } from '../../types/bazaar'
-import { CheckCircleIcon, TrashIcon, UndoIcon } from './bazaar-icons'
+import { CheckCircleIcon, PencilIcon, TrashIcon, UndoIcon } from './bazaar-icons'
 
 interface ListingSellerActionsProps {
   listing: BazaarListing
+  onEdit: () => void
   onChanged: () => void
   onDeleted: () => void
 }
@@ -14,7 +15,7 @@ const iconButtonClass =
 const textButtonClass =
   'rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
-export function ListingSellerActions({ listing, onChanged, onDeleted }: ListingSellerActionsProps) {
+export function ListingSellerActions({ listing, onEdit, onChanged, onDeleted }: ListingSellerActionsProps) {
   const [isBusy, setIsBusy] = useState(false)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [hasError, setHasError] = useState(false)
@@ -75,6 +76,16 @@ export function ListingSellerActions({ listing, onChanged, onDeleted }: ListingS
         </div>
       ) : (
         <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={onEdit}
+            disabled={isBusy}
+            aria-label="Upravit inzerát"
+            title="Upravit inzerát"
+            className={iconButtonClass}
+          >
+            <PencilIcon className="h-5 w-5" />
+          </button>
           <button
             type="button"
             onClick={handleToggleSold}
