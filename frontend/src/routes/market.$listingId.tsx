@@ -1,13 +1,24 @@
 import type { ReactNode } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { ListingSellerActions } from '../components/bazaar/ListingSellerActions'
 import { ListingChat } from '../components/bazaar/ListingChat'
+import { ListingSellerActions } from '../components/bazaar/ListingSellerActions'
 import { ShoppingBagIcon, UserIcon } from '../components/icons'
 import { useAuth } from '../context/AuthContext'
 import { useBazaarListing } from '../hooks/useBazaarListing'
 import { formatDate, formatPrice, getConditionLabel } from '../lib/bazaar-format'
 
+interface ListingDetailSearch {
+  chat?: 'open'
+  buyerId?: string
+}
+
 export const Route = createFileRoute('/market/$listingId')({
+  validateSearch: (search: Record<string, unknown>): ListingDetailSearch => ({
+    ...(search.chat === 'open' ? { chat: 'open' as const } : {}),
+    ...(typeof search.buyerId === 'string' && search.buyerId !== ''
+      ? { buyerId: search.buyerId }
+      : {}),
+  }),
   component: ListingDetailPage,
 })
 
@@ -37,9 +48,26 @@ function Notice({ children }: { children: ReactNode }) {
 
 function ListingDetailPage() {
   const { listingId } = Route.useParams()
+  const { chat, buyerId } = Route.useSearch()
   const { user } = useAuth()
   const navigate = useNavigate()
+  const navigateInRoute = Route.useNavigate()
   const { listing, loadState, refresh } = useBazaarListing(listingId)
+
+  function openChat() {
+    void navigateInRoute({ search: (previous) => ({ ...previous, chat: 'open' as const }) })
+  }
+
+  function closeChat() {
+    void navigateInRoute({ search: {}, replace: true })
+  }
+
+  function selectBuyer(nextBuyerId: string | undefined) {
+    void navigateInRoute({
+      search: nextBuyerId ? { chat: 'open' as const, buyerId: nextBuyerId } : { chat: 'open' as const },
+      replace: true,
+    })
+  }
 
   if (loadState === 'notFound') {
     return <Notice>Tento inzerát už neexistuje.</Notice>
@@ -59,8 +87,8 @@ function ListingDetailPage() {
     <div className="space-y-6">
       <BackLink />
 
-      <article className="grid gap-6 rounded-3xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 md:grid-cols-2">
-        <div className="flex min-h-64 items-center justify-center overflow-hidden rounded-2xl bg-slate-900">
+      <article className="grid items-start gap-6 rounded-3xl border border-slate-800 bg-slate-900/60 p-4 sm:p-6 md:grid-cols-2">
+        <div className="flex aspect-square w-full items-center justify-center self-start overflow-hidden rounded-2xl bg-slate-900">
           {imageUrl ? (
             <img
               src={imageUrl}
@@ -68,19 +96,31 @@ function ListingDetailPage() {
               className="h-full w-full object-cover"
             />
           ) : (
-            <ShoppingBagIcon className="h-16 w-16 text-slate-600" />
+            <div className="flex flex-col items-center gap-2 text-slate-500">
+              <ShoppingBagIcon className="h-12 w-12" />
+              <span className="text-sm font-medium">Bez fotografie</span>
+            </div>
           )}
         </div>
 
         <div className="space-y-4">
-          <header className="space-y-1">
-            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              {listing.title}
-            </h1>
-            {listing.game && (
-              <Link to="/games/$gameId" params={{ gameId: listing.game.id }} className={linkClass}>
-                Detail hry: {listing.game.title}
-              </Link>
+          <header className="flex items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <h1 className="break-words text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                {listing.title}
+              </h1>
+              {listing.game && (
+                <Link to="/games/$gameId" params={{ gameId: listing.game.id }} className={linkClass}>
+                  Detail hry: {listing.game.title}
+                </Link>
+              )}
+            </div>
+            {isSeller && (
+              <ListingSellerActions
+                listing={listing}
+                onChanged={refresh}
+                onDeleted={() => void navigate({ to: '/market' })}
+              />
             )}
           </header>
 
@@ -103,7 +143,7 @@ function ListingDetailPage() {
           </div>
 
           {listing.description && (
-            <p className="whitespace-pre-line text-slate-300">{listing.description}</p>
+            <p className="whitespace-pre-line break-words text-slate-300">{listing.description}</p>
           )}
 
           <div className="flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-3">
@@ -124,15 +164,14 @@ function ListingDetailPage() {
             </div>
           </div>
 
-          <ListingChat listing={listing} />
-          
-          {isSeller && (
-            <ListingSellerActions
-              listing={listing}
-              onChanged={refresh}
-              onDeleted={() => void navigate({ to: '/market' })}
-            />
-          )}
+          <ListingChat
+            listing={listing}
+            isOpen={chat === 'open'}
+            selectedBuyerId={buyerId}
+            onOpen={openChat}
+            onClose={closeChat}
+            onSelectBuyer={selectBuyer}
+          />
         </div>
       </article>
     </div>

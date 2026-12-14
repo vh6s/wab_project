@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { deleteListing, setListingStatus } from '../../lib/bazaar-api'
 import type { BazaarListing } from '../../types/bazaar'
+import { CheckCircleIcon, TrashIcon, UndoIcon } from './bazaar-icons'
 
 interface ListingSellerActionsProps {
   listing: BazaarListing
@@ -8,14 +9,17 @@ interface ListingSellerActionsProps {
   onDeleted: () => void
 }
 
-const buttonClass =
-  'rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+const iconButtonClass =
+  'flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-200 transition-colors hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-50'
+const textButtonClass =
+  'rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 
 export function ListingSellerActions({ listing, onChanged, onDeleted }: ListingSellerActionsProps) {
   const [isBusy, setIsBusy] = useState(false)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
   const [hasError, setHasError] = useState(false)
   const isSold = listing.status === 'SOLD'
+  const soldLabel = isSold ? 'Znovu nabízet' : 'Označit jako prodané'
 
   async function runAction(action: () => Promise<void>) {
     setIsBusy(true)
@@ -44,53 +48,61 @@ export function ListingSellerActions({ listing, onChanged, onDeleted }: ListingS
   }
 
   return (
-    <section
-      aria-label="Správa inzerátu"
-      className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4"
-    >
-      <h2 className="text-sm font-bold uppercase tracking-wide text-slate-400">Váš inzerát</h2>
-
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={handleToggleSold} disabled={isBusy} className={buttonClass}>
-          {isSold ? 'Znovu nabízet' : 'Označit jako prodané'}
-        </button>
-
-        {isConfirmingDelete ? (
-          <>
-            <button
-              type="button"
-              onClick={handleDelete}
-              disabled={isBusy}
-              className="rounded-xl bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-400 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {isBusy ? 'Mažu...' : 'Ano, smazat'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsConfirmingDelete(false)}
-              disabled={isBusy}
-              className={buttonClass}
-            >
-              Zrušit
-            </button>
-          </>
-        ) : (
+    <div className="flex shrink-0 flex-col items-end gap-2">
+      {isConfirmingDelete ? (
+        <div
+          role="group"
+          aria-label="Potvrzení smazání inzerátu"
+          className="flex flex-wrap items-center justify-end gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-2"
+        >
+          <span className="px-1 text-xs font-semibold text-rose-200">Opravdu smazat?</span>
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={isBusy}
+            className="rounded-xl bg-rose-500 px-3 py-2 text-xs font-semibold text-white hover:bg-rose-400 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isBusy ? 'Mažu...' : 'Ano, smazat'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsConfirmingDelete(false)}
+            disabled={isBusy}
+            className={textButtonClass}
+          >
+            Zrušit
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={handleToggleSold}
+            disabled={isBusy}
+            aria-label={soldLabel}
+            title={soldLabel}
+            className={iconButtonClass}
+          >
+            {isSold ? <UndoIcon className="h-5 w-5" /> : <CheckCircleIcon className="h-5 w-5" />}
+          </button>
           <button
             type="button"
             onClick={() => setIsConfirmingDelete(true)}
             disabled={isBusy}
-            className={`${buttonClass} text-rose-300`}
+            aria-label="Smazat inzerát"
+            title="Smazat inzerát"
+            className={`${iconButtonClass} text-rose-300 hover:text-rose-200`}
           >
-            Smazat inzerát
+            <TrashIcon className="h-5 w-5" />
           </button>
-        )}
-      </div>
+        </div>
+      )}
 
       {hasError && (
-        <p role="alert" className="text-sm text-rose-300">
+        <p role="alert" className="text-xs text-rose-300">
           Změnu se nepodařilo uložit. Zkuste to prosím znovu.
         </p>
       )}
-    </section>
+    </div>
   )
 }

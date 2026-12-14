@@ -1,87 +1,94 @@
-import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
-import { useBazaarConversations } from '../../hooks/useBazaarConversations'
+import { useBazaarChatSummary } from '../../hooks/useBazaarChatSummary'
+import { formatUnreadMessages } from '../../lib/bazaar-chat-format'
 import type { BazaarListing } from '../../types/bazaar'
-import { MessageThread } from './MessageThread'
+import { ChatBubbleIcon } from './bazaar-icons'
+import { ListingChatDrawer } from './ListingChatDrawer'
 
 interface ListingChatProps {
   listing: BazaarListing
+  isOpen: boolean
+  selectedBuyerId: string | undefined
+  onOpen: () => void
+  onClose: () => void
+  onSelectBuyer: (buyerId: string | undefined) => void
 }
 
-const panelClass = 'space-y-3 rounded-2xl border border-slate-800 bg-slate-950/60 p-4'
-const headingClass = 'text-sm font-bold uppercase tracking-wide text-slate-400'
+const baseButtonClass =
+  'flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-colors'
 
-export function ListingChat({ listing }: ListingChatProps) {
-  const { user, login } = useAuth()
-  const [selectedBuyerId, setSelectedBuyerId] = useState<string | null>(null)
+export function ListingChat({
+  listing,
+  isOpen,
+  selectedBuyerId,
+  onOpen,
+  onClose,
+  onSelectBuyer,
+}: ListingChatProps) {
+  const { user, isLoading, login } = useAuth()
+  const summary = useBazaarChatSummary(listing.id, user !== null)
   const isSeller = user?.id === listing.sellerId
-  const conversations = useBazaarConversations(listing.id, isSeller)
 
-  if (!user) {
+  if (isLoading || (user && !summary)) {
+    return <div className="h-12 animate-pulse rounded-xl bg-slate-900" />
+  }
+
+  if (!user || !summary) {
     return (
-      <section aria-label="Zprávy prodejci" className={panelClass}>
-        <h2 className={headingClass}>Napsat prodejci</h2>
-        <p className="text-sm text-slate-300">Pro kontaktování prodejce se prosím přihlaste.</p>
-        <button
-          type="button"
-          onClick={() => void login()}
-          className="rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 hover:bg-amber-400 transition-colors"
-        >
-          Přihlásit se
-        </button>
-      </section>
+      <button
+        type="button"
+        onClick={() => void login()}
+        className={`${baseButtonClass} bg-amber-500 text-slate-950 hover:bg-amber-400`}
+      >
+        <ChatBubbleIcon className="h-5 w-5" />
+        Přihlásit se a napsat prodejci
+      </button>
     )
   }
 
-  if (!isSeller) {
+  if (!isSeller && listing.status === 'SOLD' && !summary.hasThread) {
     return (
-      <section aria-label="Zprávy prodejci" className={panelClass}>
-        <h2 className={headingClass}>Napsat prodejci</h2>
-        <MessageThread listingId={listing.id} currentUserId={user.id} />
-      </section>
+      <p className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-center text-sm text-slate-400">
+        Tento inzerát je již prodaný.
+      </p>
     )
   }
 
-  const selected = conversations.find((conversation) => conversation.buyer.id === selectedBuyerId)
+  const hasUnread = summary.unreadCount > 0
+  let label = 'Napsat prodejci'
+  if (hasUnread) {
+    label = formatUnreadMessages(summary.unreadCount)
+  } else if (isSeller) {
+    label = `Zprávy od zájemců (${summary.conversationCount})`
+  } else if (summary.hasThread) {
+    label = 'Otevřít konverzaci'
+  }
 
   return (
-    <section aria-label="Zprávy od zájemců" className={panelClass}>
-      <h2 className={headingClass}>Zprávy od zájemců</h2>
+    <>
+      <button
+        type="button"
+        onClick={onOpen}
+        className={`${baseButtonClass} ${
+          hasUnread
+            ? 'bg-amber-500 text-slate-950 hover:bg-amber-400'
+            : 'border border-slate-700 bg-slate-900 text-white hover:bg-slate-800'
+        }`}
+      >
+        <ChatBubbleIcon className="h-5 w-5" />
+        {label}
+      </button>
 
-      {conversations.length === 0 ? (
-        <p className="text-sm text-slate-300">Zatím vám nikdo nenapsal.</p>
-      ) : (
-        <ul className="flex flex-wrap gap-2">
-          {conversations.map((conversation) => (
-            <li key={conversation.buyer.id}>
-              <button
-                type="button"
-                onClick={() => setSelectedBuyerId(conversation.buyer.id)}
-                aria-pressed={conversation.buyer.id === selectedBuyerId}
-                className={`rounded-xl border px-3.5 py-2 text-left text-sm transition-colors ${
-                  conversation.buyer.id === selectedBuyerId
-                    ? 'border-amber-500 bg-amber-500/10 text-amber-300'
-                    : 'border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800'
-                }`}
-              >
-                <span className="block font-semibold">{conversation.buyer.username}</span>
-                <span className="block max-w-48 truncate text-xs text-slate-400">
-                  {conversation.lastMessage.content}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {selected && (
-        <MessageThread
-          key={selected.buyer.id}
-          listingId={listing.id}
+      {isOpen && (
+        <ListingChatDrawer
+          listing={listing}
           currentUserId={user.id}
-          buyerId={selected.buyer.id}
+          isSeller={isSeller}
+          selectedBuyerId={selectedBuyerId}
+          onSelectBuyer={onSelectBuyer}
+          onClose={onClose}
         />
       )}
-    </section>
+    </>
   )
 }
