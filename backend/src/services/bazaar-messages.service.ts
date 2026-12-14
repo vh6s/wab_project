@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
 import type { SendBazaarMessageInput } from '../schemas/bazaar.schema.js';
+import { createNotification } from './notifications.service.js';
 
 const personSelect = { id: true, username: true, avatarUrl: true } satisfies Prisma.UserSelect;
 
@@ -49,6 +50,8 @@ export interface UnreadNotifications {
 
 interface ThreadContext {
   buyerId: string;
+  sellerId: string;
+  listingTitle: string;
   isSeller: boolean;
   isListingSold: boolean;
 }
@@ -66,23 +69,27 @@ async function resolveThread(
 ): Promise<MessageResult<ThreadContext>> {
   const listing = await prisma.bazaarListing.findUnique({
     where: { id: listingId },
-    select: { sellerId: true, status: true },
+    select: { sellerId: true, status: true, title: true },
   });
   if (!listing) {
     return LISTING_NOT_FOUND;
   }
 
-  const isListingSold = listing.status === 'SOLD';
+  const context = {
+    sellerId: listing.sellerId,
+    listingTitle: listing.title,
+    isListingSold: listing.status === 'SOLD',
+  };
 
   if (listing.sellerId !== userId) {
-    return { ok: true, value: { buyerId: userId, isSeller: false, isListingSold } };
+    return { ok: true, value: { ...context, buyerId: userId, isSeller: false } };
   }
 
   if (!requestedBuyerId || requestedBuyerId === userId) {
     return { ok: false, status: 400, error: 'A buyer must be selected.' };
   }
 
-  return { ok: true, value: { buyerId: requestedBuyerId, isSeller: true, isListingSold } };
+  return { ok: true, value: { ...context, buyerId: requestedBuyerId, isSeller: true } };
 }
 
 async function markThreadAsRead(listingId: string, buyerId: string, readerId: string): Promise<void> {
@@ -125,7 +132,7 @@ export async function sendMessage(
     return thread;
   }
 
-  const { buyerId, isSeller, isListingSold } = thread.value;
+  const { buyerId, sellerId, listingTitle, isSeller, isListingSold } = thread.value;
   const existing = await prisma.bazaarMessage.findFirst({
     where: { listingId, buyerId },
     select: { id: true },
@@ -142,6 +149,19 @@ export async function sendMessage(
     data: { listingId, buyerId, senderId: userId, content: input.content },
     include: messageInclude,
   });
+
+  const recipientId = isSeller ? buyerId : sellerId;
+  if (recipientId !== userId) {
+    const snippet =
+      input.content.length > 90 ? `${input.content.slice(0, 89).trimEnd()}…` : input.content;
+    await createNotification({
+      userId: recipientId,
+      type: 'BAZAAR_MESSAGE_RECEIVED',
+      title: 'Nová zpráva k inzerátu',
+      message: `${message.sender.username} napsal/a k „${listingTitle}“: ${snippet}`,
+      bazaarListingId: listingId,
+    });
+  }
 
   return { ok: true, value: message };
 }

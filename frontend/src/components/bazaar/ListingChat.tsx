@@ -66,7 +66,7 @@ export function ListingChat({
 
   return (
     <>
-      <button
+            <button
         type="button"
         onClick={onOpen}
         className={`${baseButtonClass} ${
@@ -77,6 +77,14 @@ export function ListingChat({
       >
         <ChatBubbleIcon className="h-5 w-5" />
         {label}
+        {hasUnread && (
+          <span
+            aria-hidden="true"
+            className="rounded-full bg-slate-950 px-2 py-0.5 text-xs font-bold text-amber-400"
+          >
+            {summary.unreadCount}
+          </span>
+        )}
       </button>
 
       {isOpen && (
