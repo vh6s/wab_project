@@ -541,6 +541,7 @@ model BazaarListing {
   city        String?
   condition   ListingCondition @default(GOOD)
   status      ListingStatus    @default(ACTIVE)
+  hasImage    Boolean          @default(false)
   gameId      String?
   game        Game?            @relation(fields: [gameId], references: [id], onDelete: SetNull)
   sellerId    String
@@ -549,6 +550,7 @@ model BazaarListing {
   updatedAt   DateTime         @updatedAt
 
   messages      BazaarMessage[]
+  image    BazaarListingImage?
   notifications Notification[]
   @@index([status, createdAt])
   @@index([gameId])
@@ -697,4 +699,16 @@ model BazaarMessage {
   @@index([buyerId, readAt])
   @@index([listingId, readAt])
   @@map("bazaar_messages")
+}
+
+
+/// Photo uploaded by the seller, kept apart so that listing queries stay light
+model BazaarListingImage {
+  listingId String        @id
+  listing   BazaarListing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  mimeType  String
+  data      Bytes
+  updatedAt DateTime      @updatedAt
+
+  @@map("bazaar_listing_images")
 }
