@@ -53,13 +53,26 @@ npm -v    # Should print "11.x.x"
 
 ---
 
-## 🚀 Initial Setup (Step-by-Step)
+## 🚀 Quick Start (Single Docker Command)
 
-### 1. Start PostgreSQL & Keycloak
-Spin up the PostgreSQL database and preconfigured Keycloak OIDC server defined in `compose.yaml`:
+To build and start the entire system (**PostgreSQL**, **Keycloak**, **DB schema push + initial seed**, **Backend API + Socket.IO**, and **Frontend SPA**) in containers with zero manual `.env` setup:
+
 ```bash
-docker compose up -d
+docker compose up --build
 ```
+
+Once healthy, open the application at [http://localhost:3000](http://localhost:3000) (Swagger docs at [http://localhost:4000/api-docs](http://localhost:4000/api-docs), Keycloak at [http://localhost:8080](http://localhost:8080)).
+
+---
+
+## 🛠️ Local Development Setup (Step-by-Step)
+
+### 1. Start PostgreSQL & Keycloak Only
+Spin up only the database and Keycloak containers so you can run backend and frontend locally with hot-reload:
+```bash
+npm run db:up
+```
+*(Equivalent to `docker compose up -d postgres keycloak keycloak-init`.)*
 > Verify the containers are running:
 > ```bash
 > docker ps

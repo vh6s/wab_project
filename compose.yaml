@@ -11,6 +11,11 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d boardgames"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
@@ -28,13 +33,26 @@ services:
     volumes:
       - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
       - ./keycloak/themes/deskoverz:/opt/keycloak/themes/deskoverz:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bash",
+          "-c",
+          "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -qE '\"status\"[[:space:]]*:[[:space:]]*\"UP\"' <&3",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
 
   keycloak-init:
     image: quay.io/keycloak/keycloak:26.0
     container_name: boardgames_keycloak_init
     restart: "no"
     depends_on:
-      - keycloak
+      keycloak:
+        condition: service_healthy
     entrypoint: ["/bin/sh", "/opt/keycloak/scripts/init-google-idp.sh"]
     env_file:
       - path: ./backend/.env
@@ -45,6 +63,79 @@ services:
       KEYCLOAK_REALM: boardgames
     volumes:
       - ./keycloak/init-google-idp.sh:/opt/keycloak/scripts/init-google-idp.sh:ro
+
+  db-init:
+    image: deskoverz-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: boardgames_db_init
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:password@postgres:5432/boardgames?schema=public"
+      FORCE_SEED: "${FORCE_SEED:-false}"
+      SEED_GAMES_LIMIT: "${SEED_GAMES_LIMIT:-}"
+    command: ["npx", "tsx", "scripts/docker-init.ts"]
+
+  backend:
+    image: deskoverz-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: boardgames_backend
+    restart: always
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      DATABASE_URL: "postgresql://postgres:password@postgres:5432/boardgames?schema=public"
+      JWT_SECRET: "${JWT_SECRET:-deskoverz-docker-local-secret}"
+      KEYCLOAK_URL: "http://keycloak:8080"
+      KEYCLOAK_ISSUER: "http://localhost:8080/realms/boardgames"
+      KEYCLOAK_REALM: "boardgames"
+      KEYCLOAK_CLIENT_ID: "deskoverz-frontend"
+    ports:
+      - "4000:4000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4000/api/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  frontend:
+    image: deskoverz-frontend:local
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_KEYCLOAK_URL: "http://localhost:8080"
+        VITE_KEYCLOAK_REALM: "boardgames"
+        VITE_KEYCLOAK_CLIENT_ID: "deskoverz-frontend"
+    container_name: boardgames_frontend
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
 
 volumes:
   pgdata:

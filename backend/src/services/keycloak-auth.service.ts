@@ -9,7 +9,10 @@ const KEYCLOAK_CLIENT_ID = process.env.KEYCLOAK_CLIENT_ID || 'deskoverz-frontend
 const EXPECTED_ISSUER = process.env.KEYCLOAK_ISSUER || `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}`;
 const JWT_SECRET = process.env.JWT_SECRET || 'default-secret-change-me';
 
-const JWKS_URI = new URL(`${EXPECTED_ISSUER}/protocol/openid-connect/certs`);
+const JWKS_URI = new URL(
+  process.env.KEYCLOAK_JWKS_URI ||
+    `${KEYCLOAK_URL}/realms/${KEYCLOAK_REALM}/protocol/openid-connect/certs`
+);
 const remoteJwks = createRemoteJWKSet(JWKS_URI);
 
 const PLATFORM_ROLES = ['ADMIN', 'BUSINESS_OWNER', 'BUSINESS_EMPLOYEE', 'USER'] as const;

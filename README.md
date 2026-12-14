@@ -17,9 +17,25 @@ Podrobný instalační návod naleznete v [`SETUP.md`](SETUP.md) a kompletní do
 
 ## 🚀 Rychlé spuštění projektu
 
+### Varianta A: Celý systém jedním příkazem v Dockeru (doporučeno)
+
 ```bash
-# 1. Spustit PostgreSQL (:5432) a předkonfigurovaný Keycloak (:8080)
-docker compose up -d
+docker compose up --build
+```
+
+Tento jediný příkaz automaticky spustí a propojí celý systém v kontejnerech:
+- **PostgreSQL** (`:5432`) a jednorázovou inicializaci databáze (`db-init` – aplikuje Prisma schéma a při prvním startu nahraje kompletní katalog her i ukázková data; při dalších startech se seed automaticky přeskočí)
+- **Keycloak** (`http://localhost:8080`) s automatickým importem realmu `boardgames` a vývojových účtů
+- **Backend API + Socket.IO** (`http://localhost:4000`, Swagger na `http://localhost:4000/api-docs`)
+- **Frontend SPA + Nginx proxy** (`http://localhost:3000`)
+
+*(Pro spuštění na pozadí použijte `docker compose up -d --build`, pro zastavení `docker compose down`.)*
+
+### Varianta B: Lokální vývoj (hot-reload + integrační testy)
+
+```bash
+# 1. Spustit pouze PostgreSQL (:5432) a Keycloak (:8080) v Dockeru
+npm run db:up
 
 # 2. Vytvořit konfiguraci backendu z šablony
 cp backend/.env.template backend/.env
