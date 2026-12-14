@@ -690,8 +690,11 @@ model BazaarMessage {
   senderId  String
   sender    User          @relation("BazaarSentMessages", fields: [senderId], references: [id], onDelete: Cascade)
   content   String
+  readAt    DateTime?
   createdAt DateTime      @default(now())
 
   @@index([listingId, buyerId, createdAt])
+  @@index([buyerId, readAt])
+  @@index([listingId, readAt])
   @@map("bazaar_messages")
 }
