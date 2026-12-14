@@ -1,133 +1,225 @@
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../src/db.js';
+import {
+  loadShowcaseUserMap,
+  requireShowcaseUser,
+  SHOWCASE_OWNER_EMAIL,
+} from './seed-helpers.js';
 
-const GROUP_OWNER_EMAIL = 'vojtechbrenek173@gmail.com';
-const FALLBACK_OWNER_USERNAME = 'vojtechbrenek173';
+export const SHOWCASE_GROUP_NAMES = {
+  PRAHA_PUB: 'Pražské deskovky a pivo',
+  TURNAJOVY_KLUB: 'Turnajový klub Deskoverz',
+  KAMPANOVA_DRUZINA: 'Kampaňová družina: Gloomhaven & Duna',
+  BRNO_EURO: 'Brněnská liga těžkých Euroher',
+  NOCNI_STUL: 'Noční karetní a kostkový stůl',
+  RODINNE_HRY: 'Rodinné a párty hry pro začátečníky',
+  OSTRAVA_PEVNOST: 'Ostravská strategická pevnost',
+} as const;
 
 interface SeedGroupSpec {
   name: string;
   description: string;
   visibility: 'PUBLIC' | 'PRIVATE';
   passcode?: string;
-  messages: Array<{ fromOwner?: boolean; content: string }>;
+  ownerEmail: string;
+  memberEmails: readonly string[];
+  messages: ReadonlyArray<{ senderEmail: string; content: string }>;
 }
 
-const COMMUNITY_GROUPS: SeedGroupSpec[] = [
+const COMMUNITY_GROUPS: readonly SeedGroupSpec[] = [
   {
-    name: 'Brněnská liga těžkých Euroher',
+    name: SHOWCASE_GROUP_NAMES.PRAHA_PUB,
     description:
-      'Pravidelné večery u strategických a ekonomických her typu Brass: Birmingham, Ark Nova, Terraforming Mars nebo Duna: Impérium. Hrajeme každý čtvrtek od 18:00.',
+      'Otevřená pražská komunita pro všechny fanoušky moderních deskovek – domlouváme pravidelné stoly v herně Kostky & Káva na Vinohradech i ve Vršovicích.',
     visibility: 'PUBLIC',
+    ownerEmail: SHOWCASE_OWNER_EMAIL,
+    memberEmails: [
+      'klara@deskohry.cz',
+      'petra.novakova@hraci.cz',
+      'tomas.svoboda@hraci.cz',
+      'martin.cerny@hraci.cz',
+      'lucie.dvorakova@hraci.cz',
+      'jakub.kucera@hraci.cz',
+      'eva.vesela@hraci.cz',
+      'ondrej.horak@hraci.cz',
+      'filip.marek@hraci.cz',
+    ],
     messages: [
-      { fromOwner: true, content: 'Vítejte v brněnské lize! Tento čtvrtek otevíráme stůl na Brass: Birmingham od 18:00.' },
-      { content: 'Super, hlásím se! Mám vzít i rozšíření nebo kovové žetony?' },
-      { fromOwner: true, content: 'Kovové žetony se určitě hodí, vezmi je prosím s sebou.' },
+      {
+        senderEmail: SHOWCASE_OWNER_EMAIL,
+        content:
+          'Ahoj všichni! Tento týden rozjíždíme čtvrteční i páteční stoly v Kostky & Káva – mrkněte na záložku Herní stoly.',
+      },
+      {
+        senderEmail: 'klara@deskohry.cz',
+        content: 'Super, beru s sebou kovové žetony a klidně vysvětlím pravidla na Scythe novým členům.',
+      },
+      {
+        senderEmail: 'tomas.svoboda@hraci.cz',
+        content: 'Hlasím se na pátek, kolem 18:00 budu na místě!',
+      },
     ],
   },
   {
-    name: 'Pražské deskovky a pivo',
+    name: SHOWCASE_GROUP_NAMES.TURNAJOVY_KLUB,
     description:
-      'Otevřená pražská komunita pro všechny fanoušky moderních deskovek – domlouváme stoly v hernách na Vinohradech, Smíchově i v Karlíně.',
+      'Soutěžní a ligový klub pro organizaci vyřazovacích pavouků, dlouhodobých sezón a tréninkových partií v eurohrách i online kartách a kostkách.',
     visibility: 'PUBLIC',
+    ownerEmail: SHOWCASE_OWNER_EMAIL,
+    memberEmails: [
+      'klara@deskohry.cz',
+      'petra.novakova@hraci.cz',
+      'tomas.svoboda@hraci.cz',
+      'martin.cerny@hraci.cz',
+      'jakub.kucera@hraci.cz',
+      'ondrej.horak@hraci.cz',
+      'filip.marek@hraci.cz',
+      'david.pospisil@hraci.cz',
+    ],
     messages: [
-      { fromOwner: true, content: 'Ahoj všichni! Kdo má chuť zajít v pátek večer do herny na jednu partii Scythe a pár rychlovek?' },
-      { content: 'Já se určitě přidám kolem sedmé, klidně vezmu i Kaskádii na rozehrání.' },
+      {
+        senderEmail: SHOWCASE_OWNER_EMAIL,
+        content:
+          'Zimní klubová liga v Prší i interní liga v Ark Nově jsou v plném proudu – výsledky zapisujte hned po dohrání.',
+      },
+      {
+        senderEmail: 'ondrej.horak@hraci.cz',
+        content: 'Díky za perfektní rozlosování skupin, zítra odpoledne odehrajeme zbývající zápasy ve skupině A.',
+      },
     ],
   },
   {
-    name: 'Rodinné a párty hry pro začátečníky',
+    name: SHOWCASE_GROUP_NAMES.KAMPANOVA_DRUZINA,
     description:
-      'Přátelská skupina pro nové hráče i občasné deskovkáře. Pravidla vždy vysvětlíme na začátku – hrajeme Carcassonne, Osadníky z Katanu, Krycí jména nebo Azul.',
-    visibility: 'PUBLIC',
-    messages: [
-      { fromOwner: true, content: 'Nebojte se přijít i bez znalosti pravidel – vždy na začátku vše v klidu ukážeme na stole.' },
-      { content: 'Díky moc za včerejší hru Krycích jmen, příště přivedu ještě dva kamarády!' },
-    ],
-  },
-  {
-    name: 'Turnajový klub Deskoverz',
-    description:
-      'Organizace ligových kol, příprava na online i offline turnaje a sdílení statistik z odehraných partií v 7 Wonders Duel, Prší a dalších hrách.',
-    visibility: 'PUBLIC',
-    messages: [
-      { fromOwner: true, content: 'Příští týden spouštíme nový víkendový pavouk v 7 Wonders Duel – sledujte záložku Turnaje!' },
-      { content: 'Už trénuju, minule mi finále uteklo o dva body.' },
-    ],
-  },
-  {
-    name: 'Kampaňová družina: Gloomhaven & Nemesis',
-    description:
-      'Uzavřená skupina pro naši stálou kampaňovou partu. Domlouváme termíny dalších scénářů, správu postav a tajné cíle.',
+      'Uzavřená skupina pro naši stálou kampaňovou partu. Domlouváme termíny scénářů Gloomhavenu, správu postav a uzavřené duely v Duně.',
     visibility: 'PRIVATE',
     passcode: 'kampan2026',
+    ownerEmail: SHOWCASE_OWNER_EMAIL,
+    memberEmails: [
+      'klara@deskohry.cz',
+      'martin.cerny@hraci.cz',
+      'tomas.svoboda@hraci.cz',
+      'filip.marek@hraci.cz',
+    ],
     messages: [
-      { fromOwner: true, content: 'Další scénář Gloomhavenu pojedeme v neděli od 15:00 – nezapomeňte si připravit nové karty schopností.' },
-      { content: 'Zapsáno v kalendáři, na neděli mám volno až do večera.' },
+      {
+        senderEmail: SHOWCASE_OWNER_EMAIL,
+        content:
+          'V neděli pokračujeme scénářem #14 v Gloomhavenu – nezapomeňte si připravit vylepšené balíčky karet.',
+      },
+      {
+        senderEmail: 'martin.cerny@hraci.cz',
+        content: 'Zapsáno, přinesu i poznámky z minulého scénáře a náhradní obaly.',
+      },
     ],
   },
   {
-    name: 'Noční karetní a kostkový stůl',
+    name: SHOWCASE_GROUP_NAMES.BRNO_EURO,
     description:
-      'Pozdní online i živé partie karetních klasik a kostkových her (Prší, Farkle, Poker). Soukromý stůl pro zvané hráče.',
+      'Pravidelné večery u strategických a ekonomických her typu Brass: Birmingham, Ark Nova, Terraforming Mars nebo SETI. Hrajeme každý čtvrtek v Meeple Baru.',
+    visibility: 'PUBLIC',
+    ownerEmail: 'martin.cerny@hraci.cz',
+    memberEmails: [
+      SHOWCASE_OWNER_EMAIL,
+      'petra.novakova@hraci.cz',
+      'klara@deskohry.cz',
+      'filip.marek@hraci.cz',
+      'michal.ruzicka@hraci.cz',
+      'marketa.nemcova@hraci.cz',
+    ],
+    messages: [
+      {
+        senderEmail: 'martin.cerny@hraci.cz',
+        content:
+          'Vítejte v brněnské lize! Tento čtvrtek stavíme na stůl SETI a navazujeme na výsledky posledního poháru.',
+      },
+      {
+        senderEmail: SHOWCASE_OWNER_EMAIL,
+        content: 'Tento čtvrtek jedu pracovně do Brna, tak se k vám moc rád přidám ke stolu!',
+      },
+    ],
+  },
+  {
+    name: SHOWCASE_GROUP_NAMES.NOCNI_STUL,
+    description:
+      'Pozdní online i živé partie karetních klasik a kostkových her (Prší, Kostky, Poker) s interaktivními herními pluginy. Soukromý stůl pro zvané hráče.',
     visibility: 'PRIVATE',
     passcode: 'kostky2026',
+    ownerEmail: 'klara@deskohry.cz',
+    memberEmails: [
+      SHOWCASE_OWNER_EMAIL,
+      'ondrej.horak@hraci.cz',
+      'tomas.svoboda@hraci.cz',
+      'anna.jelinkova@hraci.cz',
+    ],
     messages: [
-      { fromOwner: true, content: 'Dnes po 21:00 otevíráme stůl na kostky a Prší s pluginem – kód ke vstupu zůstává stejný.' },
+      {
+        senderEmail: 'klara@deskohry.cz',
+        content: 'Dnes po 21:00 otevíráme soukromý online stůl na Prší s naším asistentem – heslo skupiny zůstává stejné.',
+      },
+      {
+        senderEmail: SHOWCASE_OWNER_EMAIL,
+        content: 'Dorazím hned po zavíračce v herně, počítejte se mnou!',
+      },
+    ],
+  },
+  {
+    name: SHOWCASE_GROUP_NAMES.RODINNE_HRY,
+    description:
+      'Přátelská skupina pro nové hráče i občasné deskovkáře. Pravidla vždy vysvětlíme na začátku – hrajeme Carcassonne, Katan, Krycí jména, Dixit nebo Azul.',
+    visibility: 'PUBLIC',
+    ownerEmail: 'lucie.dvorakova@hraci.cz',
+    memberEmails: [
+      'eva.vesela@hraci.cz',
+      'tereza.prochazkova@hraci.cz',
+      'barbora.pokorna@hraci.cz',
+      'kristyna.hajkova@hraci.cz',
+      'simona.benesova@hraci.cz',
+    ],
+    messages: [
+      {
+        senderEmail: 'lucie.dvorakova@hraci.cz',
+        content: 'Nebojte se přijít i bez znalosti pravidel – vše v klidu vysvětlíme přímo u stolu.',
+      },
+      {
+        senderEmail: 'eva.vesela@hraci.cz',
+        content: 'Díky moc za včerejší Krycí jména, příště vezmu i Na křídlech!',
+      },
+    ],
+  },
+  {
+    name: SHOWCASE_GROUP_NAMES.OSTRAVA_PEVNOST,
+    description:
+      'Uzavřená ostravská družina pro víkendové maratony těžkých strategií a válečných her v herně Dračí Doupě.',
+    visibility: 'PRIVATE',
+    passcode: 'ostrava2026',
+    ownerEmail: 'jakub.kucera@hraci.cz',
+    memberEmails: [
+      'vojta.kral@hraci.cz',
+      'radek.fiala@hraci.cz',
+      'michal.ruzicka@hraci.cz',
+      'david.pospisil@hraci.cz',
+    ],
+    messages: [
+      {
+        senderEmail: 'jakub.kucera@hraci.cz',
+        content: 'Sobotní maraton Scythe začíná v 13:00 v Dračím Doupěti, vstup do skupiny je na heslo.',
+      },
     ],
   },
 ];
 
-async function resolveGroupOwner() {
-  const existing = await prisma.user.findUnique({
-    where: { email: GROUP_OWNER_EMAIL },
-    select: { id: true, email: true, username: true },
-  });
-  if (existing) {
-    return existing;
-  }
-
-  const userRole = await prisma.role.upsert({
-    where: { name: 'USER' },
-    update: {},
-    create: { name: 'USER' },
-  });
-
-  const usernameConflict = await prisma.user.findUnique({
-    where: { username: FALLBACK_OWNER_USERNAME },
-    select: { id: true },
-  });
-  const username = usernameConflict
-    ? `${FALLBACK_OWNER_USERNAME}_${Date.now().toString(36).slice(-4)}`
-    : FALLBACK_OWNER_USERNAME;
-
-  return prisma.user.create({
-    data: {
-      email: GROUP_OWNER_EMAIL,
-      username,
-      passwordHash: null,
-      roleId: userRole.id,
-      bio: 'Správce komunitních deskoherních skupin na platformě Deskoverz.',
-    },
-    select: { id: true, email: true, username: true },
-  });
-}
-
 export async function seedGroups(): Promise<void> {
-  console.log('👥 Seeding community game groups...');
+  console.log('👥 Seeding community game groups (public & private around honza@kostky.cz)...');
 
-  const owner = await resolveGroupOwner();
-  const otherUsers = await prisma.user.findMany({
-    where: { id: { not: owner.id }, isBanned: false },
-    select: { id: true, username: true },
-    orderBy: { createdAt: 'asc' },
-    take: 8,
-  });
+  const userMap = await loadShowcaseUserMap();
 
   for (let index = 0; index < COMMUNITY_GROUPS.length; index++) {
     const spec = COMMUNITY_GROUPS[index]!;
+    const owner = requireShowcaseUser(userMap, spec.ownerEmail);
     const passcodeHash =
       spec.visibility === 'PRIVATE' && spec.passcode
-        ? await bcrypt.hash(spec.passcode, 12)
+        ? await bcrypt.hash(spec.passcode, 10)
         : null;
 
     const existing = await prisma.gameGroup.findFirst({
@@ -168,46 +260,52 @@ export async function seedGroups(): Promise<void> {
       create: { groupId: group.id, userId: owner.id, role: 'OWNER', status: 'JOINED' },
     });
 
-    const groupPeers =
-      otherUsers.length > 0
-        ? [
-            otherUsers[index % otherUsers.length]!,
-            ...(otherUsers.length > 1 ? [otherUsers[(index + 1) % otherUsers.length]!] : []),
-            ...(otherUsers.length > 2 && spec.visibility === 'PUBLIC'
-              ? [otherUsers[(index + 2) % otherUsers.length]!]
-              : []),
-          ]
-        : [];
-
-    for (const peer of groupPeers) {
+    const desiredMemberIds = new Set<string>([owner.id]);
+    for (const memberEmail of spec.memberEmails) {
+      const member = userMap.get(memberEmail);
+      if (!member || member.id === owner.id) continue;
+      desiredMemberIds.add(member.id);
       await prisma.groupMember.upsert({
-        where: { groupId_userId: { groupId: group.id, userId: peer.id } },
+        where: { groupId_userId: { groupId: group.id, userId: member.id } },
         update: { role: 'MEMBER', status: 'JOINED' },
-        create: { groupId: group.id, userId: peer.id, role: 'MEMBER', status: 'JOINED' },
+        create: { groupId: group.id, userId: member.id, role: 'MEMBER', status: 'JOINED' },
       });
     }
 
-    const existingMessageCount = await prisma.groupMessage.count({
-      where: { groupId: group.id },
+    // Ensure showcase non-member groups stay unjoined for Honza even if re-seeded over older data
+    const honza = userMap.get(SHOWCASE_OWNER_EMAIL);
+    if (honza && !desiredMemberIds.has(honza.id)) {
+      await prisma.groupMember.deleteMany({
+        where: { groupId: group.id, userId: honza.id },
+      });
+    }
+
+    const existingTextMessageCount = await prisma.groupMessage.count({
+      where: { groupId: group.id, type: 'TEXT' },
     });
 
-    if (existingMessageCount === 0) {
-      const peerSenderId = groupPeers[0]?.id ?? owner.id;
-      const baseTime = Date.now() - (COMMUNITY_GROUPS.length - index) * 3_600_000;
+    if (existingTextMessageCount === 0) {
+      const baseTime = Date.now() - (COMMUNITY_GROUPS.length - index + 2) * 3_600_000;
       await prisma.groupMessage.createMany({
-        data: spec.messages.map((msg, msgIndex) => ({
-          groupId: group.id,
-          senderId: msg.fromOwner ? owner.id : peerSenderId,
-          content: msg.content,
-          createdAt: new Date(baseTime + msgIndex * 300_000),
-        })),
+        data: spec.messages.map((msg, msgIndex) => {
+          const sender = userMap.get(msg.senderEmail) ?? owner;
+          return {
+            groupId: group.id,
+            senderId: sender.id,
+            type: 'TEXT' as const,
+            content: msg.content,
+            createdAt: new Date(baseTime + msgIndex * 420_000),
+          };
+        }),
       });
     }
 
-    console.log(`  ✓ Group ready: ${group.name} (${group.visibility}) — owner: ${owner.email}`);
+    console.log(
+      `  ✓ Group ready: ${group.name} (${group.visibility}) — owner: ${owner.username}, members: ${desiredMemberIds.size}`
+    );
   }
 
-  console.log(`✅ ${COMMUNITY_GROUPS.length} community groups seeded (owner: ${owner.username} <${owner.email}>).\n`);
+  console.log(`✅ ${COMMUNITY_GROUPS.length} community groups seeded successfully.\n`);
 }
 
 if (process.argv[1]?.endsWith('groups.seed.ts')) {

@@ -1,34 +1,30 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz';
 import { prisma } from '../../src/db.js';
+import {
+  DAY_MS,
+  DEFAULT_TIME_ZONE,
+  ensureDemoGuestUsers,
+  HOUR_MS,
+  SHOWCASE_OWNER_EMAIL,
+} from './seed-helpers.js';
 
-const OWNER_EMAIL = 'honza@kostky.cz';
-const DEMO_VENUE_NAME = 'Kostky & Káva — Herna U Honzy';
-const VENUE_TIME_ZONE = 'Europe/Prague';
+const OWNER_EMAIL = SHOWCASE_OWNER_EMAIL;
+export const FLAGSHIP_VENUE_NAME = 'Kostky & Káva — Herna U Honzy';
+const DEMO_VENUE_NAME = FLAGSHIP_VENUE_NAME;
+const VENUE_TIME_ZONE = DEFAULT_TIME_ZONE;
 const TARGET_CATALOG_SIZE = 1000;
 const LOAN_PERIOD_DAYS = 7;
-const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
-const DEMO_GUEST_USERS = [
-  { email: 'petra.novakova@hraci.cz', username: 'petra_novakova', bio: 'Milovnice euroher a kooperativních deskovek.' },
-  { email: 'tomas.svoboda@hraci.cz', username: 'tomas_svoboda', bio: 'Pravidelný návštěvník čtvrtečních herních večerů.' },
-  { email: 'lucie.dvorakova@hraci.cz', username: 'lucie_dvorakova', bio: 'Sběratelka rodinných a párty her.' },
-  { email: 'martin.cerny@hraci.cz', username: 'martin_cerny', bio: 'Fanoušek Duny, Marsu a dlouhých strategií.' },
-  { email: 'tereza.prochazkova@hraci.cz', username: 'tereza_prochazkova', bio: 'Ráda zkouší novinky z půjčovny.' },
-  { email: 'jakub.kucera@hraci.cz', username: 'jakub_kucera', bio: 'Organizuje víkendové herní party s přáteli.' },
-  { email: 'eva.vesela@hraci.cz', username: 'eva_vesela', bio: 'Hraje nejraději Na křídlech, Kaskádii a Azul.' },
-  { email: 'ondrej.horak@hraci.cz', username: 'ondrej_horak', bio: 'Soutěživý hráč karetních a deck-building her.' },
-  { email: 'marketa.nemcova@hraci.cz', username: 'marketa_nemcova', bio: 'Páteční deskovky a výběrová káva.' },
-  { email: 'filip.marek@hraci.cz', username: 'filip_marek', bio: 'Taktické a tematické hry pro 4–6 hráčů.' },
-  { email: 'barbora.pokorna@hraci.cz', username: 'barbora_pokorna', bio: 'Často si půjčuje hry na víkend domů.' },
-  { email: 'david.pospisil@hraci.cz', username: 'david_pospisil', bio: 'Herní nadšenec z Vinohrad.' },
-  { email: 'kristyna.hajkova@hraci.cz', username: 'kristyna_hajkova', bio: 'Občasná návštěvnice víkendových večerů.' },
-  { email: 'vojta.kral@hraci.cz', username: 'vojta_kral', bio: 'Přichází s partou na větší stoly.' },
-  { email: 'anna.jelinkova@hraci.cz', username: 'anna_jelinkova', bio: 'Ráda objevuje nové karetní hry.' },
-  { email: 'michal.ruzicka@hraci.cz', username: 'michal_ruzicka', bio: 'Hráč ekonomických a civilizačních her.' },
-  { email: 'simona.benesova@hraci.cz', username: 'simona_benesova', bio: 'Hledá tipy na lehčí strategie pro dva.' },
-  { email: 'radek.fiala@hraci.cz', username: 'radek_fiala', bio: 'Občasný výpůjčkář párty her na chatu.' },
-] as const;
+const FLAGSHIP_VENUE_TEAM: ReadonlyArray<{
+  email: string;
+  status: 'ACTIVE' | 'INVITED';
+  acceptedDaysAgo?: number;
+  invitedDaysAgo: number;
+}> = [
+  { email: 'petra.novakova@hraci.cz', status: 'ACTIVE', invitedDaysAgo: 122, acceptedDaysAgo: 120 },
+  { email: 'tomas.svoboda@hraci.cz', status: 'ACTIVE', invitedDaysAgo: 47, acceptedDaysAgo: 45 },
+  { email: 'lucie.dvorakova@hraci.cz', status: 'INVITED', invitedDaysAgo: 2 },
+];
 
 const OPENING_HOURS_SPEC = [
   { weekday: 0, isClosed: false, openTime: '12:00', closeTime: '21:00' },
@@ -462,29 +458,8 @@ export interface SeedVenueOperationalOptions {
 }
 
 async function ensureDemoGuestIds(): Promise<string[]> {
-  const userRole = await prisma.role.upsert({
-    where: { name: 'USER' },
-    update: {},
-    create: { name: 'USER' },
-  });
-
-  const guestIds: string[] = [];
-  for (const guest of DEMO_GUEST_USERS) {
-    const user = await prisma.user.upsert({
-      where: { email: guest.email },
-      update: { bio: guest.bio },
-      create: {
-        email: guest.email,
-        username: guest.username,
-        passwordHash: null,
-        roleId: userRole.id,
-        bio: guest.bio,
-      },
-      select: { id: true },
-    });
-    guestIds.push(user.id);
-  }
-  return guestIds;
+  const guests = await ensureDemoGuestUsers();
+  return guests.map((guest) => guest.id);
 }
 
 /** Populates opening hours, tables, catalog games, reservations, and loans for a venue. */
@@ -664,6 +639,30 @@ export async function seedVenueDemoData(): Promise<void> {
     targetCatalogSize: TARGET_CATALOG_SIZE,
     randomSeed: 20261211,
   });
+
+  for (const member of FLAGSHIP_VENUE_TEAM) {
+    const staffUser = await prisma.user.findUnique({
+      where: { email: member.email },
+      select: { id: true },
+    });
+    if (!staffUser || staffUser.id === owner.id) continue;
+
+    await prisma.venueProfileEmployee.upsert({
+      where: { venueProfileId_userId: { venueProfileId: venue.id, userId: staffUser.id } },
+      update: {},
+      create: {
+        venueProfileId: venue.id,
+        userId: staffUser.id,
+        status: member.status,
+        invitedAt: new Date(now.getTime() - member.invitedDaysAgo * DAY_MS),
+        acceptedAt:
+          member.status === 'ACTIVE' && member.acceptedDaysAgo !== undefined
+            ? new Date(now.getTime() - member.acceptedDaysAgo * DAY_MS)
+            : null,
+      },
+    });
+  }
+  console.log(`  ✓ Venue team ready (${FLAGSHIP_VENUE_TEAM.length} staff/invitations)`);
 
   console.log('✅ Demo venue statistics data ready!\n');
 }
