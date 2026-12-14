@@ -4,6 +4,7 @@ import { api, ApiError } from '../lib/api'
 import type { Plugin, PluginsListResponse } from '../types/plugin'
 import type { Game } from '../types/api'
 import { SearchIcon, PlusCircleIcon, DiceIcon, SwordsIcon } from '../components/icons'
+import { Pagination } from '../components/ui/Pagination'
 
 export const Route = createFileRoute('/plugins/')({
   validateSearch: (search: Record<string, unknown>): { submitted?: string } => ({
@@ -12,10 +13,14 @@ export const Route = createFileRoute('/plugins/')({
   component: PluginsCatalogPage,
 })
 
+const PAGE_SIZE = 12
+
 function PluginsCatalogPage() {
   const { submitted } = Route.useSearch()
   const [showSubmittedAlert, setShowSubmittedAlert] = useState<boolean>(submitted === 'true')
   const [plugins, setPlugins] = useState<Plugin[]>([])
+  const [total, setTotal] = useState<number>(0)
+  const [page, setPage] = useState<number>(1)
   const [games, setGames] = useState<Game[]>([])
   const [selectedGameId, setSelectedGameId] = useState<string>('')
   const [search, setSearch] = useState<string>('')
@@ -23,35 +28,59 @@ function PluginsCatalogPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    async function loadData() {
-      try {
-        setLoading(true)
-        setError(null)
-
-        const [pluginsRes, gamesRes] = await Promise.all([
-          api.get<PluginsListResponse>('/plugins', {
-            gameId: selectedGameId || undefined,
-            search: search || undefined,
-          }),
-          api.get<{ total?: number; games?: Game[] } | Game[]>('/games'),
-        ])
-
-        setPlugins(pluginsRes.plugins || [])
+    let active = true
+    api
+      .get<{ total?: number; games?: Game[] } | Game[]>('/games', { limit: 100 })
+      .then((gamesRes) => {
+        if (!active) return
         const gameItems = Array.isArray(gamesRes) ? gamesRes : (gamesRes?.games ?? [])
         setGames(gameItems)
-      } catch (err) {
-        if (err instanceof ApiError) {
-          setError(err.message)
-        } else {
-          setError('Nepodařilo se načíst herní pluginy. Zkontrolujte prosím připojení k síti.')
-        }
-      } finally {
-        setLoading(false)
-      }
+      })
+      .catch(() => {
+        // Keep game filter empty on non-critical lookup failure
+      })
+    return () => {
+      active = false
     }
+  }, [])
 
-    loadData()
-  }, [selectedGameId, search])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      async function loadPlugins() {
+        try {
+          setLoading(true)
+          setError(null)
+
+          const pluginsRes = await api.get<PluginsListResponse>('/plugins', {
+            gameId: selectedGameId || undefined,
+            search: search.trim() || undefined,
+            limit: PAGE_SIZE,
+            offset: (page - 1) * PAGE_SIZE,
+          })
+
+          const items = pluginsRes.plugins || []
+          setPlugins(items)
+          setTotal(pluginsRes.pagination?.total ?? pluginsRes.total ?? items.length)
+        } catch (err) {
+          if (err instanceof ApiError) {
+            setError(err.message)
+          } else {
+            setError('Nepodařilo se načíst herní pluginy. Zkontrolujte prosím připojení k síti.')
+          }
+          setPlugins([])
+          setTotal(0)
+        } finally {
+          setLoading(false)
+        }
+      }
+
+      void loadPlugins()
+    }, 200)
+
+    return () => clearTimeout(timer)
+  }, [page, selectedGameId, search])
+
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8 sm:px-6 lg:px-8 space-y-6">
@@ -112,7 +141,10 @@ function PluginsCatalogPage() {
             id="plugins-search"
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
             placeholder="Hledat herní plugin podle názvu nebo popisu..."
             className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none"
           />
@@ -125,7 +157,10 @@ function PluginsCatalogPage() {
           <select
             id="plugins-game-filter"
             value={selectedGameId}
-            onChange={(e) => setSelectedGameId(e.target.value)}
+            onChange={(e) => {
+              setSelectedGameId(e.target.value)
+              setPage(1)
+            }}
             className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
           >
             <option value="">Všechny deskové hry</option>
@@ -177,8 +212,9 @@ function PluginsCatalogPage() {
 
       {/* Plugins Grid */}
       {!loading && plugins.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {plugins.map((plugin) => (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {plugins.map((plugin) => (
             <article
               key={plugin.id}
               className="flex flex-col justify-between rounded-2xl border border-slate-800 bg-slate-900 p-6 hover:border-amber-500/60 transition-colors"
@@ -221,7 +257,17 @@ function PluginsCatalogPage() {
               </div>
             </article>
           ))}
-        </div>
+          </div>
+
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={total}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            ariaLabel="Stránkování herních pluginů"
+          />
+        </>
       )}
     </div>
   )

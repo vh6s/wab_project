@@ -318,6 +318,60 @@ describe('Herní pluginy (Plugins API & Admin Audit)', () => {
       expect(bySearchRes.body.plugins).toHaveLength(1);
       expect(bySearchRes.body.plugins[0].name).toBe('Karak Životy Hrdinů');
     });
+
+    it('200 OK – podporuje stránkování schválených pluginů pomocí limit a offset', async () => {
+      const author = await createTestUser();
+      const game = await createTestGame({ title: 'Scythe' });
+
+      await createTestPlugin({
+        gameId: game.id,
+        authorId: author.id,
+        name: 'Plugin A',
+        status: 'APPROVED',
+      });
+      await createTestPlugin({
+        gameId: game.id,
+        authorId: author.id,
+        name: 'Plugin B',
+        status: 'APPROVED',
+      });
+      await createTestPlugin({
+        gameId: game.id,
+        authorId: author.id,
+        name: 'Plugin C',
+        status: 'APPROVED',
+      });
+
+      const page1 = await request.get('/api/plugins').query({ limit: 2, offset: 0 });
+      expect(page1.status).toBe(200);
+      expect(page1.body.total).toBe(3);
+      expect(page1.body.plugins).toHaveLength(2);
+      expect(page1.body.pagination).toEqual({
+        total: 3,
+        limit: 2,
+        offset: 0,
+        hasMore: true,
+      });
+
+      const page2 = await request.get('/api/plugins').query({ limit: 2, offset: 2 });
+      expect(page2.status).toBe(200);
+      expect(page2.body.total).toBe(3);
+      expect(page2.body.plugins).toHaveLength(1);
+      expect(page2.body.pagination).toEqual({
+        total: 3,
+        limit: 2,
+        offset: 2,
+        hasMore: false,
+      });
+    });
+
+    it('400 Bad Request – odmítne neplatné parametry stránkování (limit/offset)', async () => {
+      const invalidLimit = await request.get('/api/plugins').query({ limit: 0 });
+      expect(invalidLimit.status).toBe(400);
+
+      const invalidOffset = await request.get('/api/plugins').query({ offset: -1 });
+      expect(invalidOffset.status).toBe(400);
+    });
   });
 
   /* ==========================================================================

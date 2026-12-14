@@ -2,11 +2,14 @@ import { useState, useEffect, useCallback } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { GroupBadge } from '../components/groups/GroupBadge'
 import { SwordsIcon, PlusCircleIcon, SearchIcon, UsersIcon } from '../components/icons'
+import { Pagination } from '../components/ui/Pagination'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError } from '../lib/api'
 import type { GameSession } from '../types/api'
 
 export const Route = createFileRoute('/sessions/')({ component: SessionsIndexPage })
+
+const PAGE_SIZE = 12
 
 const EXPERIENCE_LABELS: Record<string, string> = {
   ALL: 'Všichni hráči',
@@ -18,6 +21,8 @@ const EXPERIENCE_LABELS: Record<string, string> = {
 function SessionsIndexPage() {
   const { isAuthenticated } = useAuth()
   const [sessions, setSessions] = useState<GameSession[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
   const [scope, setScope] = useState<'all' | 'my-groups'>('all')
   const [locationType, setLocationType] = useState<string>('ALL')
   const [search, setSearch] = useState('')
@@ -28,13 +33,29 @@ function SessionsIndexPage() {
     setLoading(true)
     setError(null)
     try {
-      const response = await api.get<{ count?: number; sessions?: GameSession[] } | GameSession[]>('/sessions', {
+      const response = await api.get<
+        | {
+            count?: number
+            sessions?: GameSession[]
+            pagination?: { total: number; limit: number; offset: number; hasMore: boolean }
+          }
+        | GameSession[]
+      >('/sessions', {
         locationType: locationType === 'ALL' ? undefined : locationType,
         scope: scope === 'my-groups' ? 'my-groups' : undefined,
+        search: search.trim() || undefined,
+        limit: PAGE_SIZE,
+        offset: (page - 1) * PAGE_SIZE,
       })
 
-      const items = Array.isArray(response) ? response : (response?.sessions ?? [])
-      setSessions(items)
+      if (Array.isArray(response)) {
+        setSessions(response)
+        setTotal(response.length)
+      } else {
+        const items = response?.sessions ?? []
+        setSessions(items)
+        setTotal(response?.pagination?.total ?? response?.count ?? items.length)
+      }
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         setError(err.message)
@@ -42,25 +63,18 @@ function SessionsIndexPage() {
         setError('Nepodařilo se načíst herní stoly. Zkontrolujte prosím připojení k síti.')
       }
       setSessions([])
+      setTotal(0)
     } finally {
       setLoading(false)
     }
-  }, [locationType, scope])
+  }, [locationType, page, scope, search])
 
   useEffect(() => {
-    fetchSessions()
+    const timer = setTimeout(() => void fetchSessions(), 200)
+    return () => clearTimeout(timer)
   }, [fetchSessions])
 
-  const filteredSessions = sessions.filter((s) => {
-    if (s.status === 'COMPLETED' || s.status === 'CANCELLED') return false
-    if (!search.trim()) return true
-    const q = search.toLowerCase()
-    return (
-      s.title.toLowerCase().includes(q) ||
-      s.game?.title?.toLowerCase().includes(q) ||
-      (s.location && s.location.toLowerCase().includes(q))
-    )
-  })
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8 sm:px-6 lg:px-8 space-y-6">
@@ -89,7 +103,10 @@ function SessionsIndexPage() {
             <button
               type="button"
               aria-pressed={scope === 'my-groups'}
-              onClick={() => setScope((current) => (current === 'my-groups' ? 'all' : 'my-groups'))}
+              onClick={() => {
+                setScope((current) => (current === 'my-groups' ? 'all' : 'my-groups'))
+                setPage(1)
+              }}
               className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
                 scope === 'my-groups'
                   ? 'bg-amber-500/20 border border-amber-400 text-amber-300 font-bold'
@@ -111,7 +128,10 @@ function SessionsIndexPage() {
                 key={item.id}
                 type="button"
                 aria-pressed={isActive}
-                onClick={() => setLocationType(item.id)}
+                onClick={() => {
+                  setLocationType(item.id)
+                  setPage(1)
+                }}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
                   isActive
                     ? 'bg-amber-500 text-slate-950 font-bold'
@@ -133,7 +153,10 @@ function SessionsIndexPage() {
             id="sessions-search"
             type="search"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
             placeholder="Hledat podle hry nebo města..."
             className="w-full rounded-xl border border-slate-700 bg-slate-900 py-2.5 pl-10 pr-4 text-sm text-white placeholder-slate-400 focus:border-amber-500 focus:outline-none"
           />
@@ -164,7 +187,7 @@ function SessionsIndexPage() {
       )}
 
       {/* Empty State */}
-      {!loading && !error && filteredSessions.length === 0 && (
+      {!loading && !error && sessions.length === 0 && (
         <div className="rounded-2xl border border-slate-800 bg-slate-900 p-10 text-center space-y-3">
           <SwordsIcon className="mx-auto h-10 w-10 text-slate-500" />
           <h2 className="text-lg font-bold text-white">Žádný otevřený stůl</h2>
@@ -186,9 +209,10 @@ function SessionsIndexPage() {
       )}
 
       {/* Sessions Grid */}
-      {!loading && !error && filteredSessions.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredSessions.map((session) => {
+      {!loading && !error && sessions.length > 0 && (
+        <>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {sessions.map((session) => {
             const joinedCount = session.participants?.length || 1
             const formattedTime = new Date(session.startTime).toLocaleString('cs-CZ', {
               dateStyle: 'short',
@@ -254,7 +278,17 @@ function SessionsIndexPage() {
               </Link>
             )
           })}
-        </div>
+          </div>
+
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={total}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            ariaLabel="Stránkování herních stolů"
+          />
+        </>
       )}
     </div>
   )

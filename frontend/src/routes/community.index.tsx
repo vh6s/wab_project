@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { LockIcon, PlusCircleIcon, SearchIcon, UsersIcon } from '../components/icons'
 import { GroupCreateModal } from '../components/groups/GroupCreateModal'
+import { Pagination } from '../components/ui/Pagination'
 import { useAuth } from '../context/AuthContext'
 import { api, ApiError } from '../lib/api'
 import type { GameGroup, GroupsListResponse } from '../types/api'
@@ -189,29 +190,14 @@ function CommunityIndexPage() {
             ))}
           </div>
 
-          {totalPages > 1 && (
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                disabled={page === 1}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Předchozí
-              </button>
-              <span className="text-sm text-slate-400">
-                Strana {page} z {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page === totalPages}
-                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-                className="rounded-xl border border-slate-800 bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-300 transition-colors hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Další
-              </button>
-            </div>
-          )}
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            totalItems={total}
+            pageSize={PAGE_SIZE}
+            onPageChange={setPage}
+            ariaLabel="Stránkování herních skupin"
+          />
         </>
       )}
 

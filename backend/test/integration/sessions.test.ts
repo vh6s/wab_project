@@ -327,6 +327,69 @@ describe('Herní stoly (Gaming Sessions API)', () => {
       expect(res.body.sessions[0].title).toBe('Veřejný otevřený stůl');
     });
 
+    it('200 OK – GET /api/sessions podporuje stránkování (limit, offset) a vyhledávání i podle názvu hry', async () => {
+      const host = await createTestUser();
+      const duneGame = await createTestGame({ title: 'Dune: Imperium' });
+      const catanGame = await createTestGame({ title: 'Catan' });
+
+      const baseTime = Date.now() + 3600 * 1000;
+      await createTestSession({
+        hostId: host.id,
+        gameId: duneGame.id,
+        title: 'Stůl 1',
+        startTime: new Date(baseTime + 1000),
+      });
+      await createTestSession({
+        hostId: host.id,
+        gameId: catanGame.id,
+        title: 'Stůl 2',
+        startTime: new Date(baseTime + 2000),
+      });
+      await createTestSession({
+        hostId: host.id,
+        gameId: catanGame.id,
+        title: 'Stůl 3',
+        startTime: new Date(baseTime + 3000),
+      });
+
+      const page1 = await request.get('/api/sessions').query({ limit: 2, offset: 0 });
+      expect(page1.status).toBe(200);
+      expect(page1.body.count).toBe(3);
+      expect(page1.body.sessions).toHaveLength(2);
+      expect(page1.body.sessions.map((s: { title: string }) => s.title)).toEqual(['Stůl 1', 'Stůl 2']);
+      expect(page1.body.pagination).toEqual({
+        total: 3,
+        limit: 2,
+        offset: 0,
+        hasMore: true,
+      });
+
+      const page2 = await request.get('/api/sessions').query({ limit: 2, offset: 2 });
+      expect(page2.status).toBe(200);
+      expect(page2.body.count).toBe(3);
+      expect(page2.body.sessions).toHaveLength(1);
+      expect(page2.body.sessions[0].title).toBe('Stůl 3');
+      expect(page2.body.pagination).toEqual({
+        total: 3,
+        limit: 2,
+        offset: 2,
+        hasMore: false,
+      });
+
+      const searchByGame = await request.get('/api/sessions').query({ search: 'Dune' });
+      expect(searchByGame.status).toBe(200);
+      expect(searchByGame.body.count).toBe(1);
+      expect(searchByGame.body.sessions[0].title).toBe('Stůl 1');
+    });
+
+    it('400 Bad Request – GET /api/sessions odmítne neplatné parametry stránkování', async () => {
+      const invalidLimit = await request.get('/api/sessions').query({ limit: 0 });
+      expect(invalidLimit.status).toBe(400);
+
+      const invalidOffset = await request.get('/api/sessions').query({ offset: -5 });
+      expect(invalidOffset.status).toBe(400);
+    });
+
     it('200 OK – GET /api/sessions/:id najde stůl jak podle UUID, tak podle zvacího kódu (inviteCode)', async () => {
       // ARRANGE: Create a gaming session with a known invite code ('SES-99XYZ').
       const host = await createTestUser();

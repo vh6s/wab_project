@@ -164,6 +164,7 @@ export interface TestSessionOptions {
   maxPlayers?: number;
   isPublic?: boolean;
   inviteCode?: string;
+  startTime?: Date;
   gameState?: Record<string, unknown>;
 }
 
@@ -186,7 +187,7 @@ export async function createTestSession(options: TestSessionOptions) {
       pluginId: options.pluginId ?? null,
       hostId: options.hostId,
       inviteCode: options.inviteCode ?? `SES-T${String(counter).padStart(4, '0')}`,
-      startTime: new Date(Date.now() + 3600 * 1000),
+      startTime: options.startTime ?? new Date(Date.now() + 3600 * 1000),
       locationType: 'OFFLINE',
       location: 'Herna Brno',
       minPlayers: options.minPlayers ?? 2,

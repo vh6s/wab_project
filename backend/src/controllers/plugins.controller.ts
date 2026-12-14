@@ -1,7 +1,12 @@
 import type { Request, Response } from 'express';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../db.js';
-import type { CreatePluginInput, ReviewPluginInput, AdminUpdatePluginInput } from '../schemas/plugins.schema.js';
+import {
+  listPluginsPaginationSchema,
+  type CreatePluginInput,
+  type ReviewPluginInput,
+  type AdminUpdatePluginInput,
+} from '../schemas/plugins.schema.js';
 import type { PluginStatus } from '@prisma/client';
 
 /**
@@ -66,6 +71,13 @@ export async function submitPlugin(
 export async function getApprovedPlugins(req: Request, res: Response): Promise<void> {
   const { gameId, search } = req.query;
 
+  const parsedPagination = listPluginsPaginationSchema.safeParse(req.query);
+  if (!parsedPagination.success) {
+    res.status(400).json({ error: 'Invalid pagination parameters.' });
+    return;
+  }
+  const { limit, offset } = parsedPagination.data;
+
   const whereClause: {
     status: PluginStatus;
     gameId?: string;
@@ -89,37 +101,48 @@ export async function getApprovedPlugins(req: Request, res: Response): Promise<v
     ];
   }
 
-  const plugins = await prisma.plugin.findMany({
-    where: whereClause,
-    include: {
-      game: {
-        select: {
-          id: true,
-          title: true,
-          imageUrl: true,
+  const [plugins, total] = await Promise.all([
+    prisma.plugin.findMany({
+      where: whereClause,
+      include: {
+        game: {
+          select: {
+            id: true,
+            title: true,
+            imageUrl: true,
+          },
+        },
+        author: {
+          select: {
+            id: true,
+            username: true,
+            avatarUrl: true,
+          },
+        },
+        _count: {
+          select: {
+            sessions: true,
+          },
         },
       },
-      author: {
-        select: {
-          id: true,
-          username: true,
-          avatarUrl: true,
-        },
+      orderBy: {
+        createdAt: 'desc',
       },
-      _count: {
-        select: {
-          sessions: true,
-        },
-      },
-    },
-    orderBy: {
-      createdAt: 'desc',
-    },
-  });
+      take: limit,
+      skip: offset,
+    }),
+    prisma.plugin.count({ where: whereClause }),
+  ]);
 
   res.json({
-    total: plugins.length,
+    total,
     plugins,
+    pagination: {
+      total,
+      limit,
+      offset,
+      hasMore: offset + plugins.length < total,
+    },
   });
 }
 

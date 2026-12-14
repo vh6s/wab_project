@@ -3,9 +3,10 @@ import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../../db.js';
 import { getIO } from '../../realtime/socket.js';
-import type {
-  CreateSessionInput,
-  UpdateSessionStatusInput,
+import {
+  listSessionsPaginationSchema,
+  type CreateSessionInput,
+  type UpdateSessionStatusInput,
 } from '../../schemas/sessions.schema.js';
 import type { SessionLocationType, SessionStatus, ExperienceLevel } from '@prisma/client';
 import {
@@ -195,18 +196,30 @@ export async function createSession(
 export async function getSessions(req: Request, res: Response): Promise<void> {
   const { gameId, status, locationType, experienceLevel, search, groupId, scope } = req.query;
 
+  const parsedPagination = listSessionsPaginationSchema.safeParse(req.query);
+  if (!parsedPagination.success) {
+    res.status(400).json({ error: 'Invalid pagination parameters.' });
+    return;
+  }
+  const { limit, offset } = parsedPagination.data;
+  const emptyResponse = {
+    count: 0,
+    sessions: [],
+    pagination: { total: 0, limit, offset, hasMore: false },
+  };
+
   const andFilters: Prisma.GameSessionWhereInput[] = [
     { tournamentMatch: { is: null } },
   ];
 
   if (scope === 'my-groups') {
     if (!req.user) {
-      res.json({ count: 0, sessions: [] });
+      res.json(emptyResponse);
       return;
     }
     const joinedGroupIds = await getUserJoinedGroupIds(req.user.id);
     if (joinedGroupIds.length === 0) {
-      res.json({ count: 0, sessions: [] });
+      res.json(emptyResponse);
       return;
     }
     andFilters.push({ groupId: { in: joinedGroupIds } });
@@ -216,7 +229,7 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
       select: { id: true, visibility: true },
     });
     if (!targetGroup) {
-      res.json({ count: 0, sessions: [] });
+      res.json(emptyResponse);
       return;
     }
     const isMemberOrAdmin =
@@ -257,52 +270,65 @@ export async function getSessions(req: Request, res: Response): Promise<void> {
     andFilters.push({ experienceLevel: experienceLevel as ExperienceLevel });
   }
 
-  if (search && typeof search === 'string') {
+  if (search && typeof search === 'string' && search.trim() !== '') {
+    const q = search.trim();
     andFilters.push({
       OR: [
-        { title: { contains: search, mode: 'insensitive' } },
-        { description: { contains: search, mode: 'insensitive' } },
-        { location: { contains: search, mode: 'insensitive' } },
+        { title: { contains: q, mode: 'insensitive' } },
+        { description: { contains: q, mode: 'insensitive' } },
+        { location: { contains: q, mode: 'insensitive' } },
+        { game: { title: { contains: q, mode: 'insensitive' } } },
       ],
     });
   }
 
   const whereClause: Prisma.GameSessionWhereInput = { AND: andFilters };
 
-  const sessions = await prisma.gameSession.findMany({
-    where: whereClause,
-    include: {
-      game: true,
-      group: { select: groupBadgeSelect },
-      host: {
-        select: {
-          id: true,
-          username: true,
-          avatarUrl: true,
+  const [sessions, total] = await Promise.all([
+    prisma.gameSession.findMany({
+      where: whereClause,
+      include: {
+        game: true,
+        group: { select: groupBadgeSelect },
+        host: {
+          select: {
+            id: true,
+            username: true,
+            avatarUrl: true,
+          },
+        },
+        participants: {
+          select: {
+            id: true,
+            userId: true,
+            role: true,
+            status: true,
+          },
+        },
+        _count: {
+          select: {
+            participants: true,
+          },
         },
       },
-      participants: {
-        select: {
-          id: true,
-          userId: true,
-          role: true,
-          status: true,
-        },
+      orderBy: {
+        startTime: 'asc',
       },
-      _count: {
-        select: {
-          participants: true,
-        },
-      },
-    },
-    orderBy: {
-      startTime: 'asc',
-    },
-  });
+      take: limit,
+      skip: offset,
+    }),
+    prisma.gameSession.count({ where: whereClause }),
+  ]);
 
   res.json({
-    count: sessions.length,
+    count: total,
     sessions,
+    pagination: {
+      total,
+      limit,
+      offset,
+      hasMore: offset + sessions.length < total,
+    },
   });
 }
 

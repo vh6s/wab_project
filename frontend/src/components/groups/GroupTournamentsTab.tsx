@@ -1,7 +1,11 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { Tournament } from '../../types/tournament'
 import { PlusCircleIcon, TrophyIcon } from '../icons'
 import { TournamentCard } from '../tournaments/TournamentCard'
+import { Pagination } from '../ui/Pagination'
+
+const TOURNAMENTS_PAGE_SIZE = 6
 
 interface GroupTournamentsTabProps {
   groupId: string
@@ -20,6 +24,14 @@ export function GroupTournamentsTab({
   error,
   onRetry,
 }: GroupTournamentsTabProps) {
+  const [page, setPage] = useState(1)
+  const totalPages = Math.max(1, Math.ceil(tournaments.length / TOURNAMENTS_PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pagedTournaments = tournaments.slice(
+    (safePage - 1) * TOURNAMENTS_PAGE_SIZE,
+    safePage * TOURNAMENTS_PAGE_SIZE
+  )
+
   return (
     <section aria-label="Turnaje skupiny" className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -82,10 +94,20 @@ export function GroupTournamentsTab({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {tournaments.map((tournament) => (
-            <TournamentCard key={tournament.id} tournament={tournament} />
-          ))}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {pagedTournaments.map((tournament) => (
+              <TournamentCard key={tournament.id} tournament={tournament} />
+            ))}
+          </div>
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={tournaments.length}
+            pageSize={TOURNAMENTS_PAGE_SIZE}
+            onPageChange={setPage}
+            ariaLabel="Stránkování turnajů skupiny"
+          />
         </div>
       )}
     </section>

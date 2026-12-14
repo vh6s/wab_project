@@ -45,6 +45,12 @@ export interface CreatePluginPayload {
 export interface PluginsListResponse {
   total: number
   plugins: Plugin[]
+  pagination?: {
+    total: number
+    limit: number
+    offset: number
+    hasMore: boolean
+  }
 }
 
 export interface SinglePluginResponse {

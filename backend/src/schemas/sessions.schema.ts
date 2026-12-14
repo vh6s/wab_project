@@ -58,6 +58,11 @@ export const transferHostSchema = z.object({
   newHostUserId: z.string().uuid('Invalid user UUID for new host.'),
 });
 
+export const listSessionsPaginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional().default(50),
+  offset: z.coerce.number().int().min(0).optional().default(0),
+});
+
 export type CreateSessionInput = z.infer<typeof createSessionSchema>;
 export type UpdateSessionStatusInput = z.infer<typeof updateSessionStatusSchema>;
 export type UpdateGameStateInput = z.infer<typeof updateGameStateSchema>;
@@ -65,4 +70,5 @@ export type CreateSessionMessageInput = z.infer<typeof createSessionMessageSchem
 export type FinishSessionInput = z.infer<typeof finishSessionSchema>;
 export type SetTurnInput = z.infer<typeof setTurnSchema>;
 export type TransferHostInput = z.infer<typeof transferHostSchema>;
+export type ListSessionsPaginationInput = z.infer<typeof listSessionsPaginationSchema>;
 

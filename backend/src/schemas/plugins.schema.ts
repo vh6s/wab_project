@@ -51,7 +51,13 @@ export const adminUpdatePluginSchema = z.object({
   defaultState: z.record(z.string(), z.unknown()).optional(),
 });
 
+export const listPluginsPaginationSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(50).optional().default(50),
+  offset: z.coerce.number().int().min(0).optional().default(0),
+});
+
 export type CreatePluginInput = z.infer<typeof createPluginSchema>;
 export type ReviewPluginInput = z.infer<typeof reviewPluginSchema>;
 export type AdminUpdatePluginInput = z.infer<typeof adminUpdatePluginSchema>;
+export type ListPluginsPaginationInput = z.infer<typeof listPluginsPaginationSchema>;
 

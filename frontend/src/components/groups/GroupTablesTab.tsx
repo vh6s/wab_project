@@ -1,6 +1,10 @@
+import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import type { GameSession } from '../../types/api'
 import { LockIcon, PlusCircleIcon, SwordsIcon } from '../icons'
+import { Pagination } from '../ui/Pagination'
+
+const TABLES_PAGE_SIZE = 6
 
 interface GroupTablesTabProps {
   groupId: string
@@ -27,11 +31,28 @@ export function GroupTablesTab({
   error,
   onRetry,
 }: GroupTablesTabProps) {
+  const [activePage, setActivePage] = useState(1)
+  const [pastPage, setPastPage] = useState(1)
+
   const activeSessions = sessions.filter(
     (session) => session.status !== 'COMPLETED' && session.status !== 'CANCELLED'
   )
   const pastSessions = sessions.filter(
     (session) => session.status === 'COMPLETED' || session.status === 'CANCELLED'
+  )
+
+  const activeTotalPages = Math.max(1, Math.ceil(activeSessions.length / TABLES_PAGE_SIZE))
+  const safeActivePage = Math.min(activePage, activeTotalPages)
+  const pagedActiveSessions = activeSessions.slice(
+    (safeActivePage - 1) * TABLES_PAGE_SIZE,
+    safeActivePage * TABLES_PAGE_SIZE
+  )
+
+  const pastTotalPages = Math.max(1, Math.ceil(pastSessions.length / TABLES_PAGE_SIZE))
+  const safePastPage = Math.min(pastPage, pastTotalPages)
+  const pagedPastSessions = pastSessions.slice(
+    (safePastPage - 1) * TABLES_PAGE_SIZE,
+    safePastPage * TABLES_PAGE_SIZE
   )
 
   return (
@@ -98,23 +119,41 @@ export function GroupTablesTab({
       ) : (
         <div className="space-y-6">
           {activeSessions.length > 0 && (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {activeSessions.map((session) => (
-                <GroupSessionCard key={session.id} session={session} />
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {pagedActiveSessions.map((session) => (
+                  <GroupSessionCard key={session.id} session={session} />
+                ))}
+              </div>
+              <Pagination
+                currentPage={safeActivePage}
+                totalPages={activeTotalPages}
+                totalItems={activeSessions.length}
+                pageSize={TABLES_PAGE_SIZE}
+                onPageChange={setActivePage}
+                ariaLabel="Stránkování aktivních stolů skupiny"
+              />
             </div>
           )}
 
           {pastSessions.length > 0 && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Odehrané a ukončené stoly ({pastSessions.length})
               </h3>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 opacity-80">
-                {pastSessions.map((session) => (
+                {pagedPastSessions.map((session) => (
                   <GroupSessionCard key={session.id} session={session} />
                 ))}
               </div>
+              <Pagination
+                currentPage={safePastPage}
+                totalPages={pastTotalPages}
+                totalItems={pastSessions.length}
+                pageSize={TABLES_PAGE_SIZE}
+                onPageChange={setPastPage}
+                ariaLabel="Stránkování odehraných stolů skupiny"
+              />
             </div>
           )}
         </div>

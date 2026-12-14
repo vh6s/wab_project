@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { TournamentCard } from '../components/tournaments/TournamentCard'
 import { PlusCircleIcon, SearchIcon, TrophyIcon } from '../components/icons'
+import { Pagination } from '../components/ui/Pagination'
 import { useAuth } from '../context/AuthContext'
 import { ApiError, api } from '../lib/api'
 import {
@@ -102,6 +103,11 @@ function TournamentsIndexPage() {
     setStatusFilter('')
     setOffset(0)
   }
+
+  const currentPage = Math.floor(offset / PAGE_LIMIT) + 1
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT))
+  const visibleTournaments =
+    activeTab === 'my' ? tournaments.slice(offset, offset + PAGE_LIMIT) : tournaments
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
@@ -282,36 +288,21 @@ function TournamentsIndexPage() {
       ) : (
         <>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {tournaments.map((tournament) => (
+            {visibleTournaments.map((tournament) => (
               <TournamentCard key={tournament.id} tournament={tournament} />
             ))}
           </div>
 
-          {activeTab === 'all' && total > PAGE_LIMIT && (
-            <div className="mt-8 flex items-center justify-between border-t border-slate-800 pt-4 text-sm text-slate-400">
-              <span>
-                Zobrazeno {offset + 1}–{Math.min(offset + PAGE_LIMIT, total)} z {total}
-              </span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={offset === 0}
-                  onClick={() => setOffset((prev) => Math.max(0, prev - PAGE_LIMIT))}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Předchozí
-                </button>
-                <button
-                  type="button"
-                  disabled={offset + PAGE_LIMIT >= total}
-                  onClick={() => setOffset((prev) => prev + PAGE_LIMIT)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Další
-                </button>
-              </div>
-            </div>
-          )}
+          <div className="mt-8">
+            <Pagination
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={total}
+              pageSize={PAGE_LIMIT}
+              onPageChange={(nextPage) => setOffset((nextPage - 1) * PAGE_LIMIT)}
+              ariaLabel="Stránkování turnajů"
+            />
+          </div>
         </>
       )}
     </main>

@@ -2,6 +2,9 @@ import { useState } from 'react'
 import { api, ApiError } from '../../lib/api'
 import type { GroupMemberItem } from '../../types/api'
 import { UserIcon, UsersIcon } from '../icons'
+import { Pagination } from '../ui/Pagination'
+
+const MEMBERS_PAGE_SIZE = 12
 
 interface GroupMembersTabProps {
   groupId: string
@@ -26,6 +29,14 @@ export function GroupMembersTab({
 }: GroupMembersTabProps) {
   const [busyUserId, setBusyUserId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [page, setPage] = useState(1)
+
+  const totalPages = Math.max(1, Math.ceil(members.length / MEMBERS_PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+  const pagedMembers = members.slice(
+    (safePage - 1) * MEMBERS_PAGE_SIZE,
+    safePage * MEMBERS_PAGE_SIZE
+  )
 
   const handleRemoveMember = async (targetUserId: string) => {
     setActionError(null)
@@ -91,8 +102,9 @@ export function GroupMembersTab({
           ))}
         </div>
       ) : (
-        <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
-          {members.map((member) => {
+        <div className="space-y-4">
+          <ul className="divide-y divide-slate-800 overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+            {pagedMembers.map((member) => {
             const isSelf = member.userId === currentUserId
             const joinedDate = new Date(member.joinedAt).toLocaleDateString('cs-CZ', {
               day: 'numeric',
@@ -156,7 +168,16 @@ export function GroupMembersTab({
               </li>
             )
           })}
-        </ul>
+          </ul>
+          <Pagination
+            currentPage={safePage}
+            totalPages={totalPages}
+            totalItems={members.length}
+            pageSize={MEMBERS_PAGE_SIZE}
+            onPageChange={setPage}
+            ariaLabel="Stránkování členů skupiny"
+          />
+        </div>
       )}
     </section>
   )
